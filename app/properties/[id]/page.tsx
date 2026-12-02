@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     Bell,
+    BedDouble,
+    BookOpen,
     BriefcaseBusiness,
     CalendarDays,
     CarFront,
     Cctv,
-    CircleCheck,
     CircleHelp,
     CookingPot,
     Eye,
@@ -18,28 +19,25 @@ import {
     Flag,
     Heart,
     House,
-    KeyRound,
     LockKeyhole,
     LogIn,
     LogOut,
     Mail,
-    Map,
     MapPin,
     Menu,
     MessageCircle,
     MessageSquare,
     PawPrint,
     Phone,
+    Refrigerator,
     Search,
     Settings,
     Share2,
-    ShieldAlert,
-    Snowflake,
-    Tag,
     Tv,
     UserCircle,
     Wifi,
     X,
+    Snowflake,
 } from "lucide-react";
 import Toast, { type ToastType } from "../../components/toast";
 import ThemeToggle from "../../components/theme-toggle";
@@ -86,41 +84,71 @@ const propertyPhotos = [
 ];
 
 const amenities = [
+    { label: "Bed", icon: BedDouble },
     { label: "Kitchen", icon: CookingPot },
     { label: "WiFi", icon: Wifi },
-    { label: "Self check-in", icon: KeyRound },
+    { label: "Fridge", icon: Refrigerator },
     { label: "Free parking on premises", icon: CarFront },
     { label: "Pets allowed", icon: PawPrint },
     { label: "TV", icon: Tv },
-    { label: "Air conditioning", icon: Snowflake },
-    { label: "Exterior security cameras on property", icon: Cctv },
-    { label: "Carbon monoxide alarm", icon: ShieldAlert, unavailable: true },
-    { label: "Smoke alarm", icon: ShieldAlert, unavailable: true },
-];
-
-const reviewCategories = [
-    { label: "Cleanliness", icon: CircleCheck },
-    { label: "Accuracy", icon: CircleCheck },
-    { label: "Check-in", icon: KeyRound },
-    { label: "Communication", icon: MessageSquare },
-    { label: "Location", icon: Map },
-    { label: "Value", icon: Tag },
+    { label: "Study room", icon: BookOpen },
+    {
+        label: "Air conditioning",
+        icon: Snowflake,
+        unavailable: true,
+    },
+    {
+        label: "Exterior security cameras on property",
+        icon: Cctv,
+        unavailable: true,
+    },
 ];
 
 const guestReviews = [
     {
+        id: "isaac-cozy",
         name: "Isaac",
         location: "Accra, Ghana",
+        image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80",
         date: "February 2026",
         stay: "Stayed one night",
         comment: "Very cozy place to spend the weekend. Very neat.",
     },
     {
+        id: "isaac-comfortable",
         name: "Isaac",
         location: "Accra, Ghana",
+        image: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=120&q=80",
         date: "February 2026",
         stay: "Stayed one night",
         comment: "Very neat and comfortable. I had a good time there.",
+    },
+    {
+        id: "ama-mensah",
+        name: "Ama Mensah",
+        location: "Kumasi, Ghana",
+        image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
+        date: "January 2026",
+        stay: "Stayed two nights",
+        comment: "A peaceful place with everything we needed for our stay.",
+    },
+    {
+        id: "kwame-boateng",
+        name: "Kwame Boateng",
+        location: "Accra, Ghana",
+        image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80",
+        date: "January 2026",
+        stay: "Stayed one night",
+        comment: "The apartment was clean, comfortable, and easy to find.",
+    },
+    {
+        id: "efua-owusu",
+        name: "Efua Owusu",
+        location: "Tema, Ghana",
+        image: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=120&q=80",
+        date: "December 2025",
+        stay: "Stayed two nights",
+        comment: "We enjoyed our stay and appreciated the quiet location.",
     },
 ];
 
@@ -1721,12 +1749,12 @@ export default function PropertyDetailPage() {
                             6 guests · 2 bedrooms · 2 beds · 2 baths
                         </p>
                         <p className="mt-2 text-sm font-medium">
-                            ★ 5.0 ·{" "}
+                            <span className="text-yellow-500">★</span> 5.0 ·{" "}
                             <a
                                 href="#reviews"
                                 className="underline underline-offset-2"
                             >
-                                4 reviews
+                                5 reviews
                             </a>
                         </p>
 
@@ -1833,67 +1861,16 @@ export default function PropertyDetailPage() {
                                 className="border-t border-gray-200 pt-6 dark:border-gray-800"
                             >
                                 <h2 className="text-xl font-semibold">
-                                    <span aria-hidden="true">★</span> 5.0 · 4
-                                    reviews
+                                    <span className="text-yellow-500">★</span>{" "}
+                                    5.0 · 5 reviews
                                 </h2>
-
-                                <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                    <div className="border-gray-200 sm:border-r sm:pr-5 dark:border-gray-800">
-                                        <h3 className="text-sm font-semibold">
-                                            Overall rating
-                                        </h3>
-                                        <div className="mt-2 space-y-1">
-                                            {[5, 4, 3, 2, 1].map((rating) => (
-                                                <div
-                                                    key={rating}
-                                                    className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
-                                                >
-                                                    <span>{rating}</span>
-                                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                                                        <div
-                                                            className={`h-full rounded-full bg-gray-900 dark:bg-white ${
-                                                                rating === 5
-                                                                    ? "w-full"
-                                                                    : "w-0"
-                                                            }`}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {reviewCategories.map((category) => {
-                                        const CategoryIcon = category.icon;
-
-                                        return (
-                                            <div
-                                                key={category.label}
-                                                className="flex items-center justify-between border-gray-200 sm:border-r sm:pr-5 dark:border-gray-800"
-                                            >
-                                                <div>
-                                                    <h3 className="text-sm font-semibold">
-                                                        {category.label}
-                                                    </h3>
-                                                    <p className="mt-1 text-sm">
-                                                        5.0
-                                                    </p>
-                                                </div>
-                                                <CategoryIcon
-                                                    size={24}
-                                                    aria-hidden="true"
-                                                />
-                                            </div>
-                                        );
-                                    })}
-                                </div>
 
                                 <div className="mt-8 grid gap-7 border-t border-gray-200 pt-6 md:grid-cols-2 dark:border-gray-800">
                                     {guestReviews.map((review) => (
-                                        <article key={`${review.name}-${review.comment}`}>
+                                        <article key={review.id}>
                                             <div className="flex items-center gap-3">
                                                 <img
-                                                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80"
+                                                    src={review.image}
                                                     alt=""
                                                     className="h-12 w-12 rounded-full object-cover"
                                                 />
@@ -1907,7 +1884,10 @@ export default function PropertyDetailPage() {
                                                 </div>
                                             </div>
                                             <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                                                <span className="font-medium text-gray-900 dark:text-gray-100">
+                                                <span
+                                                    className="text-yellow-500"
+                                                    aria-label="5 out of 5 stars"
+                                                >
                                                     ★★★★★
                                                 </span>
                                                 {" · "}
