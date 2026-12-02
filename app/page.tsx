@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -298,6 +298,88 @@ function WhatsAppIcon() {
       >
         <path d="M20.52 3.48A11.83 11.83 0 0 0 12.08 0C5.53 0 .2 5.33.2 11.88c0 2.09.55 4.13 1.59 5.92L.1 23.9l6.24-1.64a11.85 11.85 0 0 0 5.74 1.47h.01c6.54 0 11.87-5.33 11.87-11.88 0-3.17-1.23-6.15-3.44-8.37Zm-8.44 18.2h-.01a9.82 9.82 0 0 1-5.01-1.37l-.36-.21-3.7.97.99-3.6-.23-.37a9.85 9.85 0 0 1-1.51-5.22C2.25 6.45 6.66 2.04 12.08 2.04a9.78 9.78 0 0 1 6.97 2.89 9.82 9.82 0 0 1 2.89 6.99c0 5.42-4.41 9.76-9.86 9.76Zm5.39-7.33c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.24-.46-2.36-1.47-.87-.78-1.46-1.74-1.63-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
       </svg>
+  );
+}
+
+function NotificationsButton() {
+  const [isOpen, setIsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (
+          event.target instanceof Node &&
+          !notificationsRef.current?.contains(event.target)
+      ) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  return (
+      <div ref={notificationsRef} className="relative">
+        <button
+            type="button"
+            onClick={() => setIsOpen((open) => !open)}
+            aria-label="Open notifications"
+            aria-expanded={isOpen}
+            aria-controls="home-notifications-popover"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+        >
+          <Bell size={18} className="md:h-5 md:w-5" />
+        </button>
+
+        {isOpen && (
+            <section
+                id="home-notifications-popover"
+                role="dialog"
+                aria-label="Your notifications"
+                className="absolute right-0 top-full z-[60] mt-3 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900"
+            >
+              <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+                <h2 className="font-semibold">Your notifications</h2>
+                <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    aria-label="Close notifications"
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                You&apos;re all caught up.
+              </p>
+
+              <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
+                <Link
+                    href="/notifications"
+                    onClick={() => setIsOpen(false)}
+                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
+                >
+                  View all notifications
+                </Link>
+              </div>
+            </section>
+        )}
+      </div>
   );
 }
 
@@ -662,11 +744,11 @@ function Footer() {
             <div>
               <Link
                   href="/"
-                  className="flex items-center justify-center gap-2 text-xl font-bold md:justify-start"
+                  className="flex items-center justify-center gap-1.5 text-lg font-bold md:justify-start md:gap-2 md:text-xl"
               >
                 <House
-                    size={25}
-                    className="text-yellow-500 dark:text-yellow-400"
+                    size={22}
+                    className="h-[22px] w-[22px] text-yellow-500 dark:text-yellow-400 md:h-[25px] md:w-[25px]"
                 />
                 StayFinder
               </Link>
@@ -1012,7 +1094,6 @@ export default function HomePage() {
               >
                 {isLoggedIn ? (
                     <>
-                      {/* Logged-in menu items */}
                       <Link
                           href="/properties?category=Favorites"
                           onClick={() => {
@@ -1026,8 +1107,6 @@ export default function HomePage() {
                         <span>Wishlists</span>
                       </Link>
 
-                      {/* These three links are shown only on desktop.
-                    They are already available in the mobile bottom navigation. */}
                       <Link
                           href="/messages"
                           onClick={() => setIsMenuOpen(false)}
@@ -1047,15 +1126,6 @@ export default function HomePage() {
                       </Link>
 
                       <Link
-                          href="/notifications"
-                          onClick={() => setIsMenuOpen(false)}
-                          className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                      >
-                        <Bell size={21} />
-                        <span>Notifications</span>
-                      </Link>
-
-                      <Link
                           href="/account-settings"
                           onClick={() => setIsMenuOpen(false)}
                           className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -1066,7 +1136,6 @@ export default function HomePage() {
 
                       <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
 
-                      {/* Help and feedback come after the account links */}
                       <Link
                           href="/help"
                           onClick={() => setIsMenuOpen(false)}
@@ -1085,12 +1154,10 @@ export default function HomePage() {
                         <span>Feedback</span>
                       </Link>
 
-                      {/* Dark mode */}
                       <ThemeToggle variant="menu" />
 
                       <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
 
-                      {/* Log out is the last menu item */}
                       <button
                           type="button"
                           onClick={() => {
@@ -1107,7 +1174,6 @@ export default function HomePage() {
                     </>
                 ) : (
                     <>
-                      {/* Logged-out menu */}
                       <Link
                           href="/help"
                           onClick={() => setIsMenuOpen(false)}
@@ -1129,6 +1195,7 @@ export default function HomePage() {
                       <ThemeToggle variant="menu" />
 
                       <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                       <Link
                           href="/signup"
                           onClick={() => setIsMenuOpen(false)}
@@ -1137,6 +1204,7 @@ export default function HomePage() {
                         <BriefcaseBusiness size={21} />
                         <span>Become an Advertiser</span>
                       </Link>
+
                       <button
                           type="button"
                           onClick={() => {
@@ -1167,8 +1235,8 @@ export default function HomePage() {
         {/* Desktop header */}
         <header className="sticky top-0 z-40 hidden bg-white backdrop-blur dark:bg-gray-950 md:block">
           <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
-            <Link href="/" className="flex items-center gap-2 text-2xl font-bold">
-              <Home size={30} className="text-yellow-500" />
+            <Link href="/" className="flex items-center gap-2 text-xl font-bold">
+              <Home size={26} className="text-yellow-500" />
               StayFinder
             </Link>
 
@@ -1190,14 +1258,16 @@ export default function HomePage() {
               </button>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <NotificationsButton />
+
               {isLoggedIn ? (
                   <Link
                       href="/profile"
                       aria-label="Open profile"
                       className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                   >
-                    <UserCircle size={21} />
+                    <UserCircle size={19} />
                   </Link>
               ) : (
                   <button
@@ -1206,7 +1276,7 @@ export default function HomePage() {
                       aria-label="Open login"
                       className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                   >
-                    <UserCircle size={21} />
+                    <UserCircle size={19} />
                   </button>
               )}
 
@@ -1216,7 +1286,7 @@ export default function HomePage() {
                   aria-label="Open menu"
                   className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
               >
-                {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
+                {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
               </button>
             </div>
           </div>
@@ -1232,32 +1302,34 @@ export default function HomePage() {
 
         {/* Mobile header */}
         <header className="sticky top-0 z-40 bg-white dark:bg-gray-950 md:hidden">
-          <div className="flex items-center gap-3 px-4 py-3">
+          <div className="flex items-center gap-2 px-4 py-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search for a place"
-                  className="h-12 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
+                  className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
               />
 
               <button
                   type="button"
                   aria-label="Search"
-                  className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
               >
-                <Search size={19} />
+                <Search size={17} />
               </button>
             </div>
+
+            <NotificationsButton />
 
             <button
                 type="button"
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 aria-label="Open menu"
-                className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
             >
-              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+              {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
 
@@ -1302,7 +1374,7 @@ export default function HomePage() {
               }}
               className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
           >
-            <Search size={22} />
+            <Search size={20} />
             <span className="text-xs font-medium">Explore</span>
           </button>
 
@@ -1312,23 +1384,15 @@ export default function HomePage() {
                     href="/messages"
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
-                  <MessageCircle size={22} />
+                  <MessageCircle size={20} />
                   <span className="text-xs font-medium">Messages</span>
-                </Link>
-
-                <Link
-                    href="/notifications"
-                    className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                >
-                  <Bell size={22} />
-                  <span className="text-xs font-medium">Notifications</span>
                 </Link>
 
                 <Link
                     href="/profile"
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
-                  <UserCircle size={22} />
+                  <UserCircle size={20} />
                   <span className="text-xs font-medium">Profile</span>
                 </Link>
               </>
@@ -1338,7 +1402,7 @@ export default function HomePage() {
                     href="/feedback"
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
-                  <MessageSquare size={22} />
+                  <MessageSquare size={20} />
                   <span className="text-xs font-medium">Feedback</span>
                 </Link>
 
@@ -1347,7 +1411,7 @@ export default function HomePage() {
                     onClick={() => setIsLoginOpen(true)}
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
-                  <UserCircle size={22} />
+                  <UserCircle size={20} />
                   <span className="text-xs font-medium">Log in</span>
                 </button>
               </>
