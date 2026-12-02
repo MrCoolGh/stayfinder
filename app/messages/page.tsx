@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useRef,
+    useState,
+    type FormEvent,
+    type ReactNode,
+} from "react";
 import Link from "next/link";
 import {
     ArrowLeft,
@@ -8,13 +14,10 @@ import {
     Bot,
     BriefcaseBusiness,
     CircleHelp,
-    Eye,
-    EyeOff,
+    Heart,
     House,
-    LockKeyhole,
     LogIn,
     LogOut,
-    Mail,
     Menu,
     MessageCircle,
     MessageSquare,
@@ -25,7 +28,6 @@ import {
     UserCircle,
     X,
 } from "lucide-react";
-import Toast, { type ToastType } from "../components/toast";
 import ThemeToggle from "../components/theme-toggle";
 
 type ChatMessage = {
@@ -229,7 +231,10 @@ function UserAvatar({
                     <Bot size={23} />
                 </span>
                 <span className="absolute -bottom-1 -right-1 rounded-full bg-white p-0.5 dark:bg-gray-900">
-                    <VerifiedBadge color="#16A34A" label="Verified AI assistant" />
+                    <VerifiedBadge
+                        color="#16A34A"
+                        label="Verified AI assistant"
+                    />
                 </span>
             </span>
         );
@@ -255,269 +260,6 @@ function UserAvatar({
                 </span>
             )}
         </span>
-    );
-}
-
-function GoogleIcon() {
-    return (
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-                fill="#4285F4"
-                d="M21.35 12.27c0-.74-.07-1.45-.2-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.29Z"
-            />
-            <path
-                fill="#34A853"
-                d="M12 21.75c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"
-            />
-            <path
-                fill="#FBBC05"
-                d="M6.53 13.84A5.86 5.86 0 0 1 6.22 12c0-.64.11-1.26.31-1.84V7.63H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.06 1.03 4.37l3.25-2.53Z"
-            />
-            <path
-                fill="#EA4335"
-                d="M12 6.13c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.23 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.38l3.25 2.53c.77-2.31 2.93-4.03 5.47-4.03Z"
-            />
-        </svg>
-    );
-}
-
-function AppleIcon() {
-    return (
-        <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-        >
-            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.09.8 1.19-.24 2.33-.93 3.6-.84 1.53.12 2.68.72 3.43 1.8-3.17 1.9-2.42 6.07.49 7.23-.58 1.52-1.33 3.01-2.61 3.98ZM12.03 7.25C11.88 4.99 13.71 3.13 15.87 3c.3 2.62-2.38 4.56-3.84 4.25Z" />
-        </svg>
-    );
-}
-
-function LoginModal({
-                        onClose,
-                        onLoginSuccess,
-                    }: {
-    onClose: () => void;
-    onLoginSuccess: () => void;
-}) {
-    const [showPassword, setShowPassword] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [toast, setToast] = useState<{
-        type: ToastType;
-        message: string;
-    } | null>(null);
-
-    function handleLogin(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-
-        const formData = new FormData(event.currentTarget);
-        const email = String(formData.get("email") ?? "").trim();
-        const password = String(formData.get("password") ?? "");
-
-        if (!email || !password) {
-            setToast({
-                type: "error",
-                message: "Please enter your email and password.",
-            });
-            return;
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setToast({
-                type: "error",
-                message: "Please enter a valid email address.",
-            });
-            return;
-        }
-
-        if (password.length < 6) {
-            setToast({
-                type: "error",
-                message: "Your password must be at least 6 characters.",
-            });
-            return;
-        }
-
-        setIsSubmitting(true);
-        setToast({
-            type: "success",
-            message: "Login successful. Welcome back to StayFinder!",
-        });
-
-        window.setTimeout(onLoginSuccess, 1200);
-    }
-
-    return (
-        <div
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 px-4 py-4"
-            onClick={onClose}
-        >
-            {toast && (
-                <Toast
-                    type={toast.type}
-                    message={toast.message}
-                    onClose={() => setToast(null)}
-                />
-            )}
-
-            <div
-                className="relative w-full max-w-sm rounded-3xl bg-white px-5 py-5 shadow-xl dark:bg-gray-900 sm:px-6"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close login"
-                    className="absolute right-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
-                >
-                    <X size={17} />
-                </button>
-
-                <div className="mb-4 flex justify-center">
-                    <Link
-                        href="/"
-                        onClick={onClose}
-                        className="flex items-center gap-2 text-lg font-bold"
-                    >
-                        <House size={21} className="text-yellow-500" />
-                        StayFinder
-                    </Link>
-                </div>
-
-                <h2 className="text-center text-xl font-bold">
-                    Sign in to your account
-                </h2>
-                <p className="mt-1.5 text-center text-xs text-gray-500">
-                    Continue exploring properties and managing your StayFinder
-                    account.
-                </p>
-
-                <form onSubmit={handleLogin} noValidate className="mt-4 space-y-3">
-                    <div>
-                        <label
-                            htmlFor="popup-email"
-                            className="mb-1.5 block text-xs font-semibold"
-                        >
-                            Email address
-                        </label>
-                        <div className="relative">
-                            <Mail
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                id="popup-email"
-                                name="email"
-                                type="email"
-                                placeholder="you@example.com"
-                                autoComplete="email"
-                                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <div className="mb-1.5 flex items-center justify-between">
-                            <label
-                                htmlFor="popup-password"
-                                className="text-xs font-semibold"
-                            >
-                                Password
-                            </label>
-                            <Link
-                                href="/forgot-password"
-                                onClick={onClose}
-                                className="text-[11px] font-semibold text-yellow-600"
-                            >
-                                Forgot password?
-                            </Link>
-                        </div>
-                        <div className="relative">
-                            <LockKeyhole
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                id="popup-password"
-                                name="password"
-                                type={showPassword ? "text" : "password"}
-                                placeholder="Enter your password"
-                                autoComplete="current-password"
-                                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800"
-                            />
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowPassword((current) => !current)
-                                }
-                                aria-label={
-                                    showPassword ? "Hide password" : "Show password"
-                                }
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                            >
-                                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                            </button>
-                        </div>
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full cursor-pointer rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                    >
-                        {isSubmitting ? "Signing in..." : "Sign in"}
-                    </button>
-                </form>
-
-                <div className="my-4 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                    <span className="text-[11px] text-gray-400">OR</span>
-                    <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                </div>
-
-                <div className="flex justify-center gap-3">
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setToast({
-                                type: "error",
-                                message: "Google login is not connected yet.",
-                            })
-                        }
-                        aria-label="Sign in with Google"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                    >
-                        <GoogleIcon />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setToast({
-                                type: "error",
-                                message: "Apple login is not connected yet.",
-                            })
-                        }
-                        aria-label="Sign in with Apple"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                    >
-                        <AppleIcon />
-                    </button>
-                </div>
-
-                <p className="mt-4 text-center text-xs text-gray-500">
-                    Don&apos;t have an account?{" "}
-                    <Link
-                        href="/signup"
-                        onClick={onClose}
-                        className="font-semibold text-yellow-600"
-                    >
-                        Create one
-                    </Link>
-                </p>
-            </div>
-        </div>
     );
 }
 
@@ -577,24 +319,90 @@ function NewChatModal({
     );
 }
 
+function MenuLink({
+                      href,
+                      onClick,
+                      children,
+                  }: {
+    href: string;
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <Link
+            href={href}
+            onClick={onClick}
+            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
+            {children}
+        </Link>
+    );
+}
+
 export default function MessagesPage() {
     const [conversations, setConversations] = useState(initialConversations);
     const [selectedConversationId, setSelectedConversationId] = useState<
         number | null
-    >(assistantConversation.id);
+    >(null);
     const [conversationSearch, setConversationSearch] = useState("");
     const [messageText, setMessageText] = useState("");
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isNewChatOpen, setIsNewChatOpen] = useState(false);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [isLoggedIn, setIsLoggedIn] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [chatError, setChatError] = useState("");
+
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
 
     const selectedConversation =
         conversations.find(
             (conversation) => conversation.id === selectedConversationId,
         ) ?? null;
+
+    useEffect(() => {
+        const panel = messagesContainerRef.current;
+        if (!panel) return;
+
+        const frameId = window.requestAnimationFrame(() => {
+            panel.scrollTo({
+                top: panel.scrollHeight,
+                behavior: "smooth",
+            });
+        });
+
+        return () => window.cancelAnimationFrame(frameId);
+    }, [
+        selectedConversationId,
+        selectedConversation?.messages.length,
+        isSending,
+        chatError,
+    ]);
+
+    useEffect(() => {
+        const viewport = window.visualViewport;
+
+        function updateViewportHeight() {
+            const height = viewport?.height ?? window.innerHeight;
+            document.documentElement.style.setProperty(
+                "--visual-viewport-height",
+                `${height}px`,
+            );
+        }
+
+        updateViewportHeight();
+        viewport?.addEventListener("resize", updateViewportHeight);
+        viewport?.addEventListener("scroll", updateViewportHeight);
+        window.addEventListener("resize", updateViewportHeight);
+
+        return () => {
+            viewport?.removeEventListener("resize", updateViewportHeight);
+            viewport?.removeEventListener("scroll", updateViewportHeight);
+            window.removeEventListener("resize", updateViewportHeight);
+            document.documentElement.style.removeProperty(
+                "--visual-viewport-height",
+            );
+        };
+    }, []);
 
     const filteredConversations = conversations.filter((conversation) => {
         const query = conversationSearch.trim().toLowerCase();
@@ -762,76 +570,57 @@ export default function MessagesPage() {
     }
 
     return (
-        <main className="min-h-screen bg-white pb-20 text-gray-900 dark:bg-gray-950 dark:text-gray-100 md:pb-0">
+        <main className="flex h-[var(--visual-viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
             {isMenuOpen && (
                 <div className="fixed inset-0 z-[70]" onClick={closeMenu}>
                     <div
                         className="absolute right-4 top-20 w-[290px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
+                        <MenuLink href="/" onClick={closeMenu}>
+                            <Search size={21} />
+                            <span>Explore</span>
+                        </MenuLink>
+
+                        <MenuLink href="/notifications" onClick={closeMenu}>
+                            <Bell size={21} />
+                            <span>Notifications</span>
+                        </MenuLink>
+
+                        <MenuLink href="/feedback" onClick={closeMenu}>
+                            <MessageSquare size={21} />
+                            <span>Feedback</span>
+                        </MenuLink>
+
+                        <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                         {isLoggedIn ? (
                             <>
-                                <Link
+                                <MenuLink
                                     href="/properties?category=Favorites"
                                     onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <span className="text-xl" aria-hidden="true">
-                                        ♡
-                                    </span>
+                                    <Heart size={21} />
                                     <span>Wishlists</span>
-                                </Link>
-                                <Link
-                                    href="/messages"
-                                    onClick={closeMenu}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
-                                    <MessageCircle size={21} />
-                                    <span>Messages</span>
-                                </Link>
-                                <Link
-                                    href="/profile"
-                                    onClick={closeMenu}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
-                                    <UserCircle size={21} />
-                                    <span>Profile</span>
-                                </Link>
-                                <Link
-                                    href="/notifications"
-                                    onClick={closeMenu}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
-                                    <Bell size={21} />
-                                    <span>Notifications</span>
-                                </Link>
-                                <Link
+                                </MenuLink>
+
+                                <MenuLink
                                     href="/account-settings"
                                     onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
                                     <Settings size={21} />
                                     <span>Account settings</span>
-                                </Link>
-                                <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-                                <Link
-                                    href="/help"
-                                    onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                </MenuLink>
+
+                                <MenuLink href="/help" onClick={closeMenu}>
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
-                                </Link>
-                                <Link
-                                    href="/feedback"
-                                    onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
-                                    <MessageSquare size={21} />
-                                    <span>Feedback</span>
-                                </Link>
+                                </MenuLink>
+
                                 <ThemeToggle variant="menu" />
+
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -846,57 +635,28 @@ export default function MessagesPage() {
                             </>
                         ) : (
                             <>
-                                <Link
-                                    href="/help"
-                                    onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <MenuLink href="/help" onClick={closeMenu}>
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
-                                </Link>
-                                <Link
-                                    href="/feedback"
-                                    onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
-                                    <MessageSquare size={21} />
-                                    <span>Feedback</span>
-                                </Link>
+                                </MenuLink>
+
                                 <ThemeToggle variant="menu" />
+
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-                                <Link
-                                    href="/signup"
-                                    onClick={closeMenu}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+
+                                <MenuLink href="/signup" onClick={closeMenu}>
                                     <BriefcaseBusiness size={21} />
                                     <span>Become an Advertiser</span>
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        closeMenu();
-                                        setIsLoginOpen(true);
-                                    }}
-                                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                </MenuLink>
+
+                                <MenuLink href="/login" onClick={closeMenu}>
                                     <LogIn size={21} />
                                     <span>Log in or sign up</span>
-                                </button>
+                                </MenuLink>
                             </>
                         )}
                     </div>
                 </div>
-            )}
-
-            {isLoginOpen && (
-                <LoginModal
-                    onClose={() => setIsLoginOpen(false)}
-                    onLoginSuccess={() => {
-                        setIsLoggedIn(true);
-                        setIsLoginOpen(false);
-                    }}
-                />
             )}
 
             {isNewChatOpen && (
@@ -906,8 +666,8 @@ export default function MessagesPage() {
                 />
             )}
 
-            <header className="relative z-40 bg-white backdrop-blur dark:bg-gray-950">
-                <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 md:h-24 md:px-6">
+            <header className="relative z-40 h-20 shrink-0 bg-white backdrop-blur dark:bg-gray-950">
+                <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
                     <Link
                         href="/"
                         className="flex shrink-0 items-center gap-2 text-xl font-bold md:text-2xl"
@@ -929,17 +689,16 @@ export default function MessagesPage() {
                                 />
                             </Link>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={() => setIsLoginOpen(true)}
-                                aria-label="Open login"
+                            <Link
+                                href="/login"
+                                aria-label="Log in"
                                 className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                             >
                                 <UserCircle
                                     size={25}
                                     className="md:h-[21px] md:w-[21px]"
                                 />
-                            </button>
+                            </Link>
                         )}
 
                         <button
@@ -949,60 +708,62 @@ export default function MessagesPage() {
                             className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                         >
                             {isMenuOpen ? (
-                                <X size={25} className="md:h-[21px] md:w-[21px]" />
+                                <X
+                                    size={25}
+                                    className="md:h-[21px] md:w-[21px]"
+                                />
                             ) : (
-                                <Menu size={25} className="md:h-[21px] md:w-[21px]" />
+                                <Menu
+                                    size={25}
+                                    className="md:h-[21px] md:w-[21px]"
+                                />
                             )}
                         </button>
                     </div>
                 </div>
             </header>
 
-            <section className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-6">
-                <div className="mb-4 text-center md:text-left">
-                    <h1 className="text-2xl font-bold md:text-3xl">Messages</h1>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Chat with property managers and hosts.
-                    </p>
-                </div>
-
-                <div className="grid h-[min(540px,calc(100dvh-250px))] min-h-[400px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 md:grid-cols-[340px_1fr]">
+            <section className="mx-auto flex min-h-0 w-full flex-1 flex-col md:block md:max-w-7xl md:px-6 md:py-4">
+                <div className="grid h-[calc(var(--visual-viewport-height,100dvh)-80px)] min-h-0 flex-1 overflow-hidden border-y border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 md:h-[min(620px,calc(100dvh-150px))] md:min-h-[400px] md:flex-none md:grid-cols-[340px_1fr] md:rounded-2xl md:border md:shadow-sm">
                     <aside
                         className={`${
                             selectedConversation ? "hidden md:flex" : "flex"
                         } min-h-0 flex-col border-r border-gray-200 dark:border-gray-800`}
                     >
                         <div className="border-b border-gray-200 p-4 dark:border-gray-800">
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="font-semibold">
-                                    Your conversations
-                                </h2>
+                            <h2 className="text-center font-semibold">
+                                Your conversations
+                            </h2>
+
+                            <div className="mt-3 flex items-center gap-2">
+                                <div className="relative min-w-0 flex-1">
+                                    <Search
+                                        size={17}
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                                    />
+                                    <input
+                                        type="search"
+                                        value={conversationSearch}
+                                        onChange={(event) =>
+                                            setConversationSearch(
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Search messages"
+                                        aria-label="Search conversations"
+                                        className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 md:text-sm"
+                                    />
+                                </div>
+
                                 <button
                                     type="button"
                                     onClick={() => setIsNewChatOpen(true)}
                                     aria-label="Start a new chat with an admin"
                                     title="Start a new chat with an admin"
-                                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900 transition hover:bg-yellow-500"
+                                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-yellow-400 text-gray-900 transition hover:bg-yellow-500"
                                 >
-                                    <Plus size={20} />
+                                    <Plus size={21} />
                                 </button>
-                            </div>
-
-                            <div className="relative mt-3">
-                                <Search
-                                    size={17}
-                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-                                <input
-                                    type="search"
-                                    value={conversationSearch}
-                                    onChange={(event) =>
-                                        setConversationSearch(event.target.value)
-                                    }
-                                    placeholder="Search messages"
-                                    aria-label="Search conversations"
-                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800"
-                                />
                             </div>
                         </div>
 
@@ -1082,9 +843,11 @@ export default function MessagesPage() {
                                     >
                                         <ArrowLeft size={19} />
                                     </button>
+
                                     <UserAvatar
                                         conversation={selectedConversation}
                                     />
+
                                     <div className="min-w-0">
                                         <h2 className="truncate font-semibold">
                                             {selectedConversation.name}
@@ -1093,6 +856,7 @@ export default function MessagesPage() {
                                             {selectedConversation.property}
                                         </p>
                                     </div>
+
                                     {selectedConversation.isAssistant && (
                                         <span className="ml-auto shrink-0 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700 dark:bg-green-950 dark:text-green-300">
                                             24/7
@@ -1100,7 +864,10 @@ export default function MessagesPage() {
                                     )}
                                 </div>
 
-                                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-gray-50/70 p-4 dark:bg-gray-950/40 md:p-6">
+                                <div
+                                    ref={messagesContainerRef}
+                                    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-gray-50/70 p-4 dark:bg-gray-950/40 md:p-6"
+                                >
                                     {selectedConversation.messages.map((message) => (
                                         <div
                                             key={message.id}
@@ -1149,7 +916,7 @@ export default function MessagesPage() {
 
                                 <form
                                     onSubmit={handleSendMessage}
-                                    className="flex shrink-0 items-center gap-2 border-t border-gray-200 p-3 dark:border-gray-800 md:p-4"
+                                    className="flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-gray-800 dark:bg-gray-900 md:p-4"
                                 >
                                     <input
                                         type="text"
@@ -1164,7 +931,7 @@ export default function MessagesPage() {
                                         }
                                         aria-label="Write a message"
                                         maxLength={4000}
-                                        className="min-w-0 flex-1 rounded-full border border-gray-200 bg-gray-50 px-4 py-3 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800"
+                                        className="min-w-0 flex-1 rounded-full border border-gray-200 bg-gray-50 px-4 py-3 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 md:text-sm"
                                     />
                                     <button
                                         type="submit"
@@ -1198,64 +965,6 @@ export default function MessagesPage() {
                     </section>
                 </div>
             </section>
-
-            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-950 md:hidden">
-                <Link
-                    href="/"
-                    className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                >
-                    <Search size={22} />
-                    <span className="text-xs font-medium">Explore</span>
-                </Link>
-
-                {isLoggedIn ? (
-                    <>
-                        <Link
-                            href="/messages"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
-                        >
-                            <MessageCircle size={22} />
-                            <span className="text-xs font-medium">Messages</span>
-                        </Link>
-                        <Link
-                            href="/notifications"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
-                            <Bell size={22} />
-                            <span className="text-xs font-medium">
-                                Notifications
-                            </span>
-                        </Link>
-                        <Link
-                            href="/profile"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Profile</span>
-                        </Link>
-                    </>
-                ) : (
-                    <>
-                        <Link
-                            href="/feedback"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
-                            <MessageSquare size={22} />
-                            <span className="text-xs font-medium">
-                                Feedback
-                            </span>
-                        </Link>
-                        <button
-                            type="button"
-                            onClick={() => setIsLoginOpen(true)}
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Log in</span>
-                        </button>
-                    </>
-                )}
-            </nav>
         </main>
     );
 }
