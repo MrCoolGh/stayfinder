@@ -582,11 +582,6 @@ export default function MessagesPage() {
                             <span>Explore</span>
                         </MenuLink>
 
-                        <MenuLink href="/notifications" onClick={closeMenu}>
-                            <Bell size={21} />
-                            <span>Notifications</span>
-                        </MenuLink>
-
                         <MenuLink href="/feedback" onClick={closeMenu}>
                             <MessageSquare size={21} />
                             <span>Feedback</span>
@@ -677,6 +672,17 @@ export default function MessagesPage() {
                     </Link>
 
                     <div className="flex items-center gap-3 md:gap-4">
+                        <Link
+                            href="/notifications"
+                            aria-label="Open notifications"
+                            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                        >
+                            <Bell
+                                size={25}
+                                className="md:h-[21px] md:w-[21px]"
+                            />
+                        </Link>
+
                         {isLoggedIn ? (
                             <Link
                                 href="/profile"
@@ -827,7 +833,7 @@ export default function MessagesPage() {
                     <section
                         className={`${
                             selectedConversation ? "flex" : "hidden md:flex"
-                        } min-h-0 min-w-0 flex-col`}
+                        } min-h-0 min-w-0 flex-col overflow-hidden`}
                         aria-label="Conversation"
                     >
                         {selectedConversation ? (
@@ -866,7 +872,7 @@ export default function MessagesPage() {
 
                                 <div
                                     ref={messagesContainerRef}
-                                    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-gray-50/70 p-4 dark:bg-gray-950/40 md:p-6"
+                                    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-gray-50/70 p-4 pb-6 dark:bg-gray-950/40 md:p-6"
                                 >
                                     {selectedConversation.messages.map((message) => (
                                         <div
@@ -916,7 +922,7 @@ export default function MessagesPage() {
 
                                 <form
                                     onSubmit={handleSendMessage}
-                                    className="flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-gray-800 dark:bg-gray-900 md:p-4"
+                                    className="sticky bottom-0 z-20 flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-gray-800 dark:bg-gray-900 md:p-4"
                                 >
                                     <input
                                         type="text"
