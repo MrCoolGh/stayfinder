@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type TouchEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -33,14 +33,16 @@ import {
     Search,
     Settings,
     Share2,
+    Snowflake,
     Tv,
     UserCircle,
     Wifi,
     X,
-    Snowflake,
 } from "lucide-react";
 import Toast, { type ToastType } from "../../components/toast";
 import ThemeToggle from "../../components/theme-toggle";
+
+type TourType = "In-person" | "Online";
 
 type TourDate = {
     weekday: string;
@@ -48,7 +50,15 @@ type TourDate = {
     label: string;
 };
 
-type TourType = "In-person" | "Online";
+type TourBooking = {
+    date: string;
+    time: string;
+    type: TourType;
+    name: string;
+    email: string;
+    phone: string;
+    message: string;
+};
 
 type ReportReason =
     | "It’s inaccurate or incorrect"
@@ -56,6 +66,49 @@ type ReportReason =
     | "It’s a scam"
     | "It’s offensive"
     | "It’s something else";
+
+type GuestReview = {
+    id: string;
+    userId?: string;
+    name: string;
+    location: string;
+    image: string;
+    date: string;
+    stay: string;
+    comment: string;
+    rating: number;
+    edited?: boolean;
+    editedAt?: string;
+};
+
+type UserAccount = {
+    id: string;
+    fullName: string;
+};
+
+type Listing = {
+    id: number;
+    title: string;
+    subtitle: string;
+    details: string;
+    price: string;
+    period: string;
+    rating: string;
+    reviews: number;
+    image: string;
+};
+
+type PropertyOwnership = {
+    id: number;
+    ownerId: string | null;
+};
+
+type ReportTarget = "listing" | "user";
+
+const propertyListing: PropertyOwnership = {
+    id: 1,
+    ownerId: null,
+};
 
 const reportReasons: ReportReason[] = [
     "It’s inaccurate or incorrect",
@@ -81,6 +134,8 @@ const propertyPhotos = [
     "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=800&q=85",
     "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=85",
     "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=800&q=85",
+    "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=800&q=85",
+    "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=800&q=85",
 ];
 
 const amenities = [
@@ -92,11 +147,7 @@ const amenities = [
     { label: "Pets allowed", icon: PawPrint },
     { label: "TV", icon: Tv },
     { label: "Study room", icon: BookOpen },
-    {
-        label: "Air conditioning",
-        icon: Snowflake,
-        unavailable: true,
-    },
+    { label: "Air conditioning", icon: Snowflake, unavailable: true },
     {
         label: "Exterior security cameras on property",
         icon: Cctv,
@@ -104,7 +155,7 @@ const amenities = [
     },
 ];
 
-const guestReviews = [
+const initialReviews: GuestReview[] = [
     {
         id: "isaac-cozy",
         name: "Isaac",
@@ -113,6 +164,7 @@ const guestReviews = [
         date: "February 2026",
         stay: "Stayed one night",
         comment: "Very cozy place to spend the weekend. Very neat.",
+        rating: 5,
     },
     {
         id: "isaac-comfortable",
@@ -122,6 +174,7 @@ const guestReviews = [
         date: "February 2026",
         stay: "Stayed one night",
         comment: "Very neat and comfortable. I had a good time there.",
+        rating: 5,
     },
     {
         id: "ama-mensah",
@@ -131,6 +184,7 @@ const guestReviews = [
         date: "January 2026",
         stay: "Stayed two nights",
         comment: "A peaceful place with everything we needed for our stay.",
+        rating: 5,
     },
     {
         id: "kwame-boateng",
@@ -140,6 +194,7 @@ const guestReviews = [
         date: "January 2026",
         stay: "Stayed one night",
         comment: "The apartment was clean, comfortable, and easy to find.",
+        rating: 5,
     },
     {
         id: "efua-owusu",
@@ -149,8 +204,66 @@ const guestReviews = [
         date: "December 2025",
         stay: "Stayed two nights",
         comment: "We enjoyed our stay and appreciated the quiet location.",
+        rating: 5,
     },
 ];
+
+const hostListings: Listing[] = [
+    {
+        id: 24,
+        title: "Patrick’s Garden Apartment",
+        subtitle: "A furnished apartment in a peaceful area",
+        details: "1 bedroom · 1 bed · 1 bath",
+        price: "GHC700",
+        period: "per week",
+        rating: "4.8",
+        reviews: 8,
+        image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85",
+    },
+    {
+        id: 25,
+        title: "Family Home in North Legon",
+        subtitle: "Spacious house with secure parking",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        price: "GHC1,300",
+        period: "per week",
+        rating: "4.9",
+        reviews: 11,
+        image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=85",
+    },
+    {
+        id: 26,
+        title: "Patrick’s City Apartment",
+        subtitle: "Modern apartment close to local shops",
+        details: "2 bedrooms · 2 beds · 1 bath",
+        price: "GHC950",
+        period: "per week",
+        rating: "4.7",
+        reviews: 14,
+        image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=85",
+    },
+    {
+        id: 27,
+        title: "Bright Home in Adenta",
+        subtitle: "Comfortable home with a spacious living area",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        price: "GHC1,100",
+        period: "per week",
+        rating: "4.8",
+        reviews: 10,
+        image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=85",
+    },
+];
+
+function formatTourDate(dateLabel: string) {
+    const date = new Date(`${dateLabel}T00:00:00`);
+
+    return new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+    }).format(date);
+}
 
 function VerifiedBadge() {
     return (
@@ -266,15 +379,8 @@ function WhatsAppIcon() {
     );
 }
 
-function LoginModal({
-                        onClose,
-                        onLoginSuccess,
-                    }: {
-    onClose: () => void;
-    onLoginSuccess: () => void;
-}) {
+function LoginModal({ onClose }: { onClose: () => void }) {
     const [showPassword, setShowPassword] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
@@ -282,8 +388,6 @@ function LoginModal({
 
     function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
-        if (isSubmitting) return;
 
         const formData = new FormData(event.currentTarget);
         const email = String(formData.get("email") ?? "").trim();
@@ -313,14 +417,10 @@ function LoginModal({
             return;
         }
 
-        setIsSubmitting(true);
-
         setToast({
-            type: "success",
-            message: "Login successful. Welcome back to StayFinder!",
+            type: "error",
+            message: "Sign-in is not connected yet. Connect Supabase to continue.",
         });
-
-        window.setTimeout(onLoginSuccess, 1200);
     }
 
     return (
@@ -363,7 +463,6 @@ function LoginModal({
                 <h2 className="text-center text-xl font-bold text-gray-900 dark:text-white">
                     Sign in to your account
                 </h2>
-
                 <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-gray-400">
                     Continue exploring properties and managing your StayFinder
                     account.
@@ -381,13 +480,11 @@ function LoginModal({
                         >
                             Email address
                         </label>
-
                         <div className="relative">
                             <Mail
                                 size={16}
                                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                             />
-
                             <input
                                 id="properties-popup-email"
                                 name="email"
@@ -407,7 +504,6 @@ function LoginModal({
                             >
                                 Password
                             </label>
-
                             <Link
                                 href="/forgot-password"
                                 onClick={onClose}
@@ -416,13 +512,11 @@ function LoginModal({
                                 Forgot password?
                             </Link>
                         </div>
-
                         <div className="relative">
                             <LockKeyhole
                                 size={16}
                                 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                             />
-
                             <input
                                 id="properties-popup-password"
                                 name="password"
@@ -431,7 +525,6 @@ function LoginModal({
                                 autoComplete="current-password"
                                 className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                             />
-
                             <button
                                 type="button"
                                 onClick={() =>
@@ -455,10 +548,9 @@ function LoginModal({
 
                     <button
                         type="submit"
-                        disabled={isSubmitting}
-                        className="w-full cursor-pointer rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-gray-900"
+                        className="w-full cursor-pointer rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 dark:bg-white dark:text-gray-900"
                     >
-                        {isSubmitting ? "Signing in..." : "Sign in"}
+                        Sign in
                     </button>
                 </form>
 
@@ -484,7 +576,6 @@ function LoginModal({
                     >
                         <GoogleIcon />
                     </button>
-
                     <button
                         type="button"
                         onClick={() =>
@@ -515,10 +606,12 @@ function LoginModal({
     );
 }
 
-function ReportListingModal({
-                                onClose,
-                                onSuccess,
-                            }: {
+function ReportModal({
+                         target,
+                         onClose,
+                         onSuccess,
+                     }: {
+    target: ReportTarget;
     onClose: () => void;
     onSuccess: () => void;
 }) {
@@ -526,15 +619,11 @@ function ReportListingModal({
         useState<ReportReason | null>(null);
     const [details, setDetails] = useState("");
     const [step, setStep] = useState<1 | 2>(1);
-
     const isOtherReason = selectedReason === "It’s something else";
     const canContinue =
         selectedReason !== null && (!isOtherReason || details.trim().length > 0);
-
-    function handleContinue() {
-        if (!canContinue) return;
-        setStep(2);
-    }
+    const reportedSubject =
+        target === "user" ? "Patrick Otabil" : "this listing";
 
     return (
         <div
@@ -544,7 +633,7 @@ function ReportListingModal({
             <section
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="report-listing-title"
+                aria-labelledby="report-dialog-title"
                 className="flex max-h-[82vh] w-full max-w-lg flex-col rounded-t-2xl bg-white text-gray-900 shadow-2xl dark:bg-gray-900 dark:text-gray-100 sm:rounded-2xl"
                 onClick={(event) => event.stopPropagation()}
             >
@@ -557,17 +646,18 @@ function ReportListingModal({
                     >
                         <X size={19} />
                     </button>
-
                     <h2
-                        id="report-listing-title"
+                        id="report-dialog-title"
                         className="text-lg font-bold sm:text-xl"
                     >
                         {step === 1
-                            ? "Why are you reporting this listing?"
+                            ? `Why are you reporting ${reportedSubject}?`
                             : "Review your report"}
                     </h2>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                        This won’t be shared with the Host.
+                        {target === "user"
+                            ? "Your report about this user will be reviewed by StayFinder."
+                            : "This won’t be shared with the Host."}
                     </p>
                 </header>
 
@@ -576,7 +666,7 @@ function ReportListingModal({
                         <div className="min-h-0 flex-1 overflow-y-auto px-5 sm:px-6">
                             <fieldset>
                                 <legend className="sr-only">
-                                    Choose a reason for reporting this listing
+                                    Choose a reason for reporting
                                 </legend>
                                 {reportReasons.map((reason) => (
                                     <label
@@ -605,7 +695,6 @@ function ReportListingModal({
                                         className="mb-2 block text-sm font-semibold"
                                     >
                                         Tell us why you’re reporting this
-                                        listing
                                     </label>
                                     <textarea
                                         id="report-details"
@@ -621,11 +710,10 @@ function ReportListingModal({
                                 </div>
                             )}
                         </div>
-
                         <footer className="flex shrink-0 justify-end border-t border-gray-200 p-4 dark:border-gray-800 sm:px-6">
                             <button
                                 type="button"
-                                onClick={handleContinue}
+                                onClick={() => canContinue && setStep(2)}
                                 disabled={!canContinue}
                                 className="min-w-28 cursor-pointer rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200 dark:disabled:bg-gray-700 dark:disabled:text-gray-500"
                             >
@@ -637,7 +725,7 @@ function ReportListingModal({
                     <>
                         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
                             <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
-                                You’re reporting this listing because:
+                                You’re reporting {reportedSubject} because:
                             </p>
                             <p className="mt-3 font-semibold">{selectedReason}</p>
                             {isOtherReason && (
@@ -646,7 +734,6 @@ function ReportListingModal({
                                 </p>
                             )}
                         </div>
-
                         <footer className="flex shrink-0 items-center justify-between border-t border-gray-200 p-4 dark:border-gray-800 sm:px-6">
                             <button
                                 type="button"
@@ -674,16 +761,24 @@ function TourBookingModal({
                               onClose,
                               onSuccess,
                               initialTourType,
+                              existingBooking,
                           }: {
     onClose: () => void;
-    onSuccess: () => void;
+    onSuccess: (booking: TourBooking) => void;
     initialTourType: TourType;
+    existingBooking: TourBooking | null;
 }) {
     const [step, setStep] = useState<1 | 2>(1);
     const [dates, setDates] = useState<TourDate[]>([]);
-    const [selectedDate, setSelectedDate] = useState("");
-    const [selectedTime, setSelectedTime] = useState("");
-    const [tourType, setTourType] = useState<TourType>(initialTourType);
+    const [selectedDate, setSelectedDate] = useState(
+        existingBooking?.date ?? "",
+    );
+    const [selectedTime, setSelectedTime] = useState(
+        existingBooking?.time ?? "",
+    );
+    const [tourType, setTourType] = useState(
+        existingBooking?.type ?? initialTourType,
+    );
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
@@ -711,8 +806,19 @@ function TourBookingModal({
             };
         });
 
+        if (
+            existingBooking &&
+            !nextDates.some((date) => date.label === existingBooking.date)
+        ) {
+            nextDates.unshift({
+                weekday: "Current",
+                date: formatTourDate(existingBooking.date),
+                label: existingBooking.date,
+            });
+        }
+
         setDates(nextDates);
-    }, []);
+    }, [existingBooking]);
 
     function handleContinue() {
         if (!selectedDate || !selectedTime) {
@@ -734,6 +840,7 @@ function TourBookingModal({
         const name = String(formData.get("name") ?? "").trim();
         const email = String(formData.get("email") ?? "").trim();
         const phone = String(formData.get("phone") ?? "").trim();
+        const message = String(formData.get("message") ?? "").trim();
 
         if (!name || !email || !phone) {
             setToast({
@@ -760,7 +867,15 @@ function TourBookingModal({
             return;
         }
 
-        onSuccess();
+        onSuccess({
+            date: selectedDate,
+            time: selectedTime,
+            type: tourType,
+            name,
+            email,
+            phone,
+            message,
+        });
     }
 
     const chosenDate = dates.find((date) => date.label === selectedDate);
@@ -777,7 +892,6 @@ function TourBookingModal({
                     onClose={() => setToast(null)}
                 />
             )}
-
             <section
                 role="dialog"
                 aria-modal="true"
@@ -790,7 +904,7 @@ function TourBookingModal({
                         id="tour-modal-title"
                         className="text-lg font-bold sm:text-xl"
                     >
-                        Book a tour
+                        {existingBooking ? "Edit your tour" : "Book a tour"}
                     </h2>
                     <button
                         type="button"
@@ -809,8 +923,7 @@ function TourBookingModal({
                                 <div
                                     className="h-20 w-28 shrink-0 rounded-lg bg-cover bg-center sm:w-36"
                                     style={{
-                                        backgroundImage:
-                                            'url("https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=800&q=85")',
+                                        backgroundImage: `url("${propertyPhotos[0]}")`,
                                     }}
                                 />
                                 <div>
@@ -827,29 +940,23 @@ function TourBookingModal({
                             <div className="mt-4">
                                 <div className="grid grid-cols-2 gap-2">
                                     {(["In-person", "Online"] as const).map(
-                                        (type) => {
-                                            const isSelected = tourType === type;
-
-                                            return (
-                                                <button
-                                                    key={type}
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setTourType(type)
-                                                    }
-                                                    aria-pressed={isSelected}
-                                                    className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-                                                        isSelected
-                                                            ? "border-yellow-500 bg-yellow-100 dark:bg-yellow-950"
-                                                            : "border-gray-300 hover:border-yellow-500 dark:border-gray-700"
-                                                    }`}
-                                                >
-                                                    {type === "In-person"
-                                                        ? "In-person tour"
-                                                        : "Online tour"}
-                                                </button>
-                                            );
-                                        },
+                                        (type) => (
+                                            <button
+                                                key={type}
+                                                type="button"
+                                                onClick={() =>
+                                                    setTourType(type)
+                                                }
+                                                aria-pressed={tourType === type}
+                                                className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                                                    tourType === type
+                                                        ? "border-yellow-500 bg-yellow-100 dark:bg-yellow-950"
+                                                        : "border-gray-300 hover:border-yellow-500 dark:border-gray-700"
+                                                }`}
+                                            >
+                                                {type} tour
+                                            </button>
+                                        ),
                                     )}
                                 </div>
 
@@ -863,38 +970,36 @@ function TourBookingModal({
                                     Select a tour date and time
                                 </h3>
                                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                                    Your tour will be booked after confirming
-                                    your contact details.
+                                    {existingBooking
+                                        ? "Choose a new date, time, or tour type."
+                                        : "Your tour will be booked after confirming your contact details."}
                                 </p>
 
                                 <div className="mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                    {dates.map((date) => {
-                                        const isSelected =
-                                            selectedDate === date.label;
-
-                                        return (
-                                            <button
-                                                key={date.label}
-                                                type="button"
-                                                onClick={() =>
-                                                    setSelectedDate(date.label)
-                                                }
-                                                aria-pressed={isSelected}
-                                                className={`flex min-w-[105px] shrink-0 snap-start flex-col items-center justify-center rounded-xl border-2 px-3 py-3 transition ${
-                                                    isSelected
-                                                        ? "border-yellow-500 bg-yellow-100 dark:bg-yellow-950"
-                                                        : "border-gray-300 bg-white hover:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
-                                                }`}
-                                            >
-                                                <span className="font-bold">
-                                                    {date.weekday}
-                                                </span>
-                                                <span className="mt-0.5 text-xs font-semibold">
-                                                    {date.date}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
+                                    {dates.map((date) => (
+                                        <button
+                                            key={date.label}
+                                            type="button"
+                                            onClick={() =>
+                                                setSelectedDate(date.label)
+                                            }
+                                            aria-pressed={
+                                                selectedDate === date.label
+                                            }
+                                            className={`flex min-w-[105px] shrink-0 snap-start flex-col items-center justify-center rounded-xl border-2 px-3 py-3 transition ${
+                                                selectedDate === date.label
+                                                    ? "border-yellow-500 bg-yellow-100 dark:bg-yellow-950"
+                                                    : "border-gray-300 bg-white hover:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
+                                            }`}
+                                        >
+                                            <span className="font-bold">
+                                                {date.weekday}
+                                            </span>
+                                            <span className="mt-0.5 text-xs font-semibold">
+                                                {date.date}
+                                            </span>
+                                        </button>
+                                    ))}
                                 </div>
 
                                 <label
@@ -942,22 +1047,14 @@ function TourBookingModal({
                         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5">
                             <div className="rounded-xl bg-yellow-50 p-3 text-sm dark:bg-yellow-950/40">
                                 <p className="font-semibold">
-                                    {tourType === "In-person"
-                                        ? "In-person tour"
-                                        : "Online tour"}{" "}
-                                    appointment
+                                    {tourType} tour appointment
                                 </p>
                                 <p className="mt-1 text-gray-600 dark:text-gray-300">
                                     {chosenDate
                                         ? `${chosenDate.weekday}, ${chosenDate.date}`
-                                        : ""}{" "}
+                                        : formatTourDate(selectedDate)}{" "}
                                     · {selectedTime}
                                 </p>
-                                {tourType === "Online" && (
-                                    <p className="mt-1 text-gray-600 dark:text-gray-300">
-                                        Live online tour led by the advertiser.
-                                    </p>
-                                )}
                             </div>
 
                             <div>
@@ -973,8 +1070,9 @@ function TourBookingModal({
                                     name="name"
                                     type="text"
                                     autoComplete="name"
+                                    defaultValue={existingBooking?.name ?? ""}
                                     placeholder="Your full name"
-                                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-yellow-950"
+                                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
                                 />
                             </div>
 
@@ -992,11 +1090,11 @@ function TourBookingModal({
                                         name="email"
                                         type="email"
                                         autoComplete="email"
+                                        defaultValue={existingBooking?.email ?? ""}
                                         placeholder="you@example.com"
-                                        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-yellow-950"
+                                        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
                                     />
                                 </div>
-
                                 <div>
                                     <label
                                         htmlFor="tour-phone"
@@ -1010,8 +1108,9 @@ function TourBookingModal({
                                         name="phone"
                                         type="tel"
                                         autoComplete="tel"
+                                        defaultValue={existingBooking?.phone ?? ""}
                                         placeholder="+233 54 000 0000"
-                                        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-yellow-950"
+                                        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
                                     />
                                 </div>
                             </div>
@@ -1021,54 +1120,81 @@ function TourBookingModal({
                                     htmlFor="tour-message"
                                     className="mb-1.5 block text-sm font-semibold"
                                 >
-                                    Message{" "}
-                                    <span className="font-normal text-gray-500">
-                                        (optional)
-                                    </span>
+                                    Message (optional)
                                 </label>
                                 <textarea
                                     id="tour-message"
                                     name="message"
                                     rows={3}
-                                    defaultValue="I'm looking forward to touring with you!"
-                                    className="w-full resize-y rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100 dark:border-gray-700 dark:bg-gray-900 dark:focus:ring-yellow-950"
+                                    defaultValue={
+                                        existingBooking?.message ??
+                                        "I'm looking forward to touring with you!"
+                                    }
+                                    className="w-full resize-y rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900"
                                 />
                             </div>
-
-                            <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
-                                By contacting this property, you agree to our{" "}
-                                <Link
-                                    href="/terms"
-                                    onClick={onClose}
-                                    className="underline hover:text-yellow-600"
-                                >
-                                    Terms of Use
-                                </Link>
-                                .
-                            </p>
                         </div>
 
                         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 p-3 dark:border-gray-800 sm:px-5">
                             <button
                                 type="button"
                                 onClick={() => setStep(1)}
-                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-2 py-3 font-semibold text-yellow-700 transition hover:bg-yellow-50 dark:text-yellow-300 dark:hover:bg-gray-800"
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-xl px-2 py-3 font-semibold text-yellow-700 dark:text-yellow-300"
                             >
                                 <ArrowLeft size={20} />
                                 Back
                             </button>
-
                             <button
                                 type="submit"
-                                className="cursor-pointer rounded-xl bg-yellow-400 px-5 py-3 text-sm font-bold text-gray-900 transition hover:bg-yellow-500"
+                                className="cursor-pointer rounded-xl bg-yellow-400 px-5 py-3 text-sm font-bold text-gray-900"
                             >
-                                Schedule tour
+                                {existingBooking
+                                    ? "Save tour changes"
+                                    : "Schedule tour"}
                             </button>
                         </footer>
                     </form>
                 )}
             </section>
         </div>
+    );
+}
+
+function ListingCard({ listing }: { listing: Listing }) {
+    return (
+        <Link
+            href={`/properties/${listing.id}`}
+            className="block h-full overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:-translate-y-1 hover:shadow-lg dark:border-gray-700 dark:bg-gray-900"
+        >
+            <img
+                src={listing.image}
+                alt={listing.title}
+                className="h-48 w-full object-cover"
+            />
+            <div className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-semibold">{listing.title}</h3>
+                    <span className="shrink-0 text-sm font-medium">
+                        <span className="text-yellow-500">★</span>{" "}
+                        {listing.rating}
+                    </span>
+                </div>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    {listing.subtitle}
+                </p>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    {listing.details}
+                </p>
+                <p className="mt-3 text-sm">
+                    <span className="font-bold underline">{listing.price}</span>{" "}
+                    {listing.period}
+                    <span className="text-gray-500 dark:text-gray-400">
+                        {" "}
+                        · {listing.reviews} reviews
+                    </span>
+                </p>
+            </div>
+        </Link>
     );
 }
 
@@ -1090,33 +1216,29 @@ function Footer() {
                             />
                             StayFinder
                         </Link>
-
                         <p className="mx-auto mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400 md:mx-0">
                             Find comfortable, affordable, and reliable
                             accommodation for your next stay.
                         </p>
-
                         <div className="mt-6 flex items-center justify-center gap-3 md:justify-start">
                             <a
                                 href="#"
                                 aria-label="Facebook"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300"
                             >
                                 <FacebookIcon />
                             </a>
-
                             <a
                                 href="#"
                                 aria-label="Instagram"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300"
                             >
                                 <InstagramIcon />
                             </a>
-
                             <a
                                 href="#"
                                 aria-label="Twitter"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300"
                             >
                                 <TwitterIcon />
                             </a>
@@ -1127,7 +1249,6 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             Explore
                         </h3>
-
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
                             <Link
                                 href="/properties"
@@ -1154,7 +1275,6 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             StayFinder
                         </h3>
-
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
                             <Link
                                 href="/about"
@@ -1193,7 +1313,6 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             Contact us
                         </h3>
-
                         <div className="mt-4 space-y-4 text-sm text-gray-500 dark:text-gray-400">
                             <div className="flex items-start justify-center gap-3 md:justify-start">
                                 <MapPin
@@ -1202,18 +1321,13 @@ function Footer() {
                                 />
                                 <span>Accra, Ghana</span>
                             </div>
-
                             <a
                                 href="mailto:support@stayfinder.com"
                                 className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
                             >
-                                <Mail
-                                    size={18}
-                                    className="text-yellow-500"
-                                />
+                                <Mail size={18} className="text-yellow-500" />
                                 <span>support@stayfinder.com</span>
                             </a>
-
                             <div className="flex flex-col items-center gap-4 md:items-start">
                                 <a
                                     href="tel:+233543877778"
@@ -1225,7 +1339,6 @@ function Footer() {
                                     />
                                     <span>+233 54 387 7778</span>
                                 </a>
-
                                 <a
                                     href="tel:+233245851838"
                                     className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
@@ -1237,7 +1350,6 @@ function Footer() {
                                     <span>+233 24 585 1838</span>
                                 </a>
                             </div>
-
                             <div className="relative flex flex-col items-center md:items-start">
                                 <button
                                     type="button"
@@ -1247,12 +1359,11 @@ function Footer() {
                                             (isOpen) => !isOpen,
                                         )
                                     }
-                                    className="flex cursor-pointer items-center justify-center gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400 md:justify-start"
+                                    className="flex cursor-pointer items-center justify-center gap-3 text-green-600 hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400 md:justify-start"
                                 >
                                     <WhatsAppIcon />
                                     <span>WhatsApp us</span>
                                 </button>
-
                                 {isWhatsAppOptionsOpen && (
                                     <div className="mt-2 w-fit rounded-xl border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
                                         <a
@@ -1283,7 +1394,6 @@ function Footer() {
                         <p className="text-xs font-medium sm:text-sm">
                             © 2026 StayFinder. All rights reserved.
                         </p>
-
                         <div className="flex justify-center gap-4 text-xs font-medium sm:gap-6 sm:text-sm">
                             <Link
                                 href="/terms"
@@ -1310,31 +1420,46 @@ export default function PropertyDetailPage() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isTourBookingOpen, setIsTourBookingOpen] = useState(false);
-    const [isReportOpen, setIsReportOpen] = useState(false);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+    const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
     const [isSaved, setIsSaved] = useState(false);
     const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+    const [touchStartX, setTouchStartX] = useState<number | null>(null);
     const [selectedTourType, setSelectedTourType] =
         useState<TourType>("In-person");
-    const [shouldBookTourAfterLogin, setShouldBookTourAfterLogin] =
-        useState(false);
-    const [shouldMessageAfterLogin, setShouldMessageAfterLogin] =
-        useState(false);
-    const [shouldReportAfterLogin, setShouldReportAfterLogin] =
-        useState(false);
+    const [tourBooking, setTourBooking] = useState<TourBooking | null>(null);
+    const [showAllReviews, setShowAllReviews] = useState(false);
+    const [isEditingReview, setIsEditingReview] = useState(false);
+    const [userReview, setUserReview] = useState<GuestReview | null>(null);
+    const [reviewRating, setReviewRating] = useState(0);
+    const [reviews, setReviews] = useState(initialReviews);
+    const [reviewMessage, setReviewMessage] = useState("");
     const [bookingToast, setBookingToast] = useState<{
         type: ToastType;
         message: string;
     } | null>(null);
 
+    const isLoggedIn = currentUser !== null;
+    const isOwner =
+        currentUser !== null &&
+        propertyListing.ownerId !== null &&
+        currentUser.id === propertyListing.ownerId;
+
+    const reviewAverage =
+        reviews.length > 0
+            ? (
+                reviews.reduce((total, review) => total + review.rating, 0) /
+                reviews.length
+            ).toFixed(1)
+            : "0.0";
+
     function handleLogout() {
-        setIsLoggedIn(false);
+        setCurrentUser(null);
         setIsMenuOpen(false);
     }
 
     function handleBookTour() {
         if (!isLoggedIn) {
-            setShouldBookTourAfterLogin(true);
             setIsLoginOpen(true);
             return;
         }
@@ -1342,9 +1467,22 @@ export default function PropertyDetailPage() {
         setIsTourBookingOpen(true);
     }
 
+    function handleTourAction() {
+        if (isOwner) {
+            router.push("/dashboard?tab=tours");
+            return;
+        }
+
+        handleBookTour();
+    }
+
+    function getTourActionLabel() {
+        if (isOwner) return "Check tour bookings";
+        return tourBooking ? "Edit tour" : "Book a tour";
+    }
+
     function handleSendMessage() {
         if (!isLoggedIn) {
-            setShouldMessageAfterLogin(true);
             setIsLoginOpen(true);
             return;
         }
@@ -1352,52 +1490,157 @@ export default function PropertyDetailPage() {
         router.push("/messages");
     }
 
-    function handleReportListing() {
+    function handleReport(target: ReportTarget) {
         if (!isLoggedIn) {
-            setShouldReportAfterLogin(true);
             setIsLoginOpen(true);
             return;
         }
 
-        setIsReportOpen(true);
+        setReportTarget(target);
     }
 
     function handleLoginClose() {
         setIsLoginOpen(false);
-        setShouldBookTourAfterLogin(false);
-        setShouldMessageAfterLogin(false);
-        setShouldReportAfterLogin(false);
     }
 
-    function handleLoginSuccess() {
-        setIsLoggedIn(true);
-        setIsLoginOpen(false);
+    function handleStartEditingReview() {
+        if (!userReview) return;
 
-        if (shouldReportAfterLogin) {
-            setShouldReportAfterLogin(false);
-            setIsReportOpen(true);
+        setReviewRating(userReview.rating);
+        setReviewMessage(userReview.comment);
+        setIsEditingReview(true);
+    }
+
+    function handleCancelReviewEdit() {
+        setReviewRating(0);
+        setReviewMessage("");
+        setIsEditingReview(false);
+    }
+
+    function handleSubmitReview(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (!isLoggedIn || !currentUser || !tourBooking) return;
+
+        const comment = reviewMessage.trim();
+        if (reviewRating === 0 || comment.length < 10) return;
+
+        const date = new Intl.DateTimeFormat("en", {
+            month: "long",
+            year: "numeric",
+        }).format(new Date());
+
+        if (userReview) {
+            const updatedReview: GuestReview = {
+                ...userReview,
+                rating: reviewRating,
+                comment,
+                edited: true,
+                editedAt: date,
+            };
+
+            setReviews((currentReviews) =>
+                currentReviews.map((review) =>
+                    review.id === updatedReview.id ? updatedReview : review,
+                ),
+            );
+            setUserReview(updatedReview);
+            setBookingToast({
+                type: "success",
+                message: "Your review has been updated.",
+            });
+        } else {
+            const newReview: GuestReview = {
+                id: `guest-review-${Date.now()}`,
+                userId: currentUser.id,
+                name: currentUser.fullName,
+                location: "StayFinder guest",
+                image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
+                date,
+                stay: "Booked a tour",
+                comment,
+                rating: reviewRating,
+            };
+
+            setReviews((currentReviews) => [newReview, ...currentReviews]);
+            setUserReview(newReview);
+            setBookingToast({
+                type: "success",
+                message: "Your review has been added.",
+            });
+        }
+
+        setReviewRating(0);
+        setReviewMessage("");
+        setIsEditingReview(false);
+        setShowAllReviews(true);
+    }
+
+    function handleDeleteReview(reviewId: string) {
+        if (!currentUser) return;
+
+        const reviewToDelete = reviews.find(
+            (review) => review.id === reviewId,
+        );
+
+        if (!reviewToDelete || reviewToDelete.userId !== currentUser.id) {
             return;
         }
 
-        if (shouldMessageAfterLogin) {
-            setShouldMessageAfterLogin(false);
-            router.push("/messages");
-            return;
+        setReviews((currentReviews) =>
+            currentReviews.filter((review) => review.id !== reviewId),
+        );
+
+        if (userReview?.id === reviewId) {
+            setUserReview(null);
+            setIsEditingReview(false);
+            setReviewRating(0);
+            setReviewMessage("");
         }
 
-        if (shouldBookTourAfterLogin) {
-            setShouldBookTourAfterLogin(false);
-            setIsTourBookingOpen(true);
-        }
+        setBookingToast({
+            type: "success",
+            message: "Your review has been deleted.",
+        });
     }
 
     function handleReportSuccess() {
-        setIsReportOpen(false);
+        const reportedUser = reportTarget === "user";
+        setReportTarget(null);
         setBookingToast({
             type: "success",
-            message:
-                "Thanks for reporting this listing. Our team will review it.",
+            message: reportedUser
+                ? "Thanks for reporting this user. Our team will review it."
+                : "Thanks for reporting this listing. Our team will review it.",
         });
+    }
+
+    function handleGalleryTouchStart(event: TouchEvent<HTMLDivElement>) {
+        setTouchStartX(event.touches[0]?.clientX ?? null);
+    }
+
+    function handleGalleryTouchEnd(event: TouchEvent<HTMLDivElement>) {
+        if (touchStartX === null) return;
+
+        const touchEndX = event.changedTouches[0]?.clientX;
+        if (touchEndX === undefined) return;
+
+        const swipeDistance = touchStartX - touchEndX;
+
+        if (Math.abs(swipeDistance) >= 45) {
+            setActivePhotoIndex((currentIndex) => {
+                if (swipeDistance > 0) {
+                    return (currentIndex + 1) % propertyPhotos.length;
+                }
+
+                return (
+                    (currentIndex - 1 + propertyPhotos.length) %
+                    propertyPhotos.length
+                );
+            });
+        }
+
+        setTouchStartX(null);
     }
 
     return (
@@ -1431,7 +1674,6 @@ export default function PropertyDetailPage() {
                                     <Heart size={21} />
                                     <span>Wishlists</span>
                                 </Link>
-
                                 <Link
                                     href="/messages"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1440,7 +1682,6 @@ export default function PropertyDetailPage() {
                                     <MessageCircle size={21} />
                                     <span>Messages</span>
                                 </Link>
-
                                 <Link
                                     href="/profile"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1449,7 +1690,6 @@ export default function PropertyDetailPage() {
                                     <UserCircle size={21} />
                                     <span>Profile</span>
                                 </Link>
-
                                 <Link
                                     href="/notifications"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1458,7 +1698,6 @@ export default function PropertyDetailPage() {
                                     <Bell size={21} />
                                     <span>Notifications</span>
                                 </Link>
-
                                 <Link
                                     href="/account-settings"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1467,9 +1706,7 @@ export default function PropertyDetailPage() {
                                     <Settings size={21} />
                                     <span>Account settings</span>
                                 </Link>
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
                                 <Link
                                     href="/help"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1478,7 +1715,6 @@ export default function PropertyDetailPage() {
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
-
                                 <Link
                                     href="/feedback"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1487,11 +1723,8 @@ export default function PropertyDetailPage() {
                                     <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
-
                                 <ThemeToggle variant="menu" />
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
                                 <button
                                     type="button"
                                     onClick={handleLogout}
@@ -1511,7 +1744,6 @@ export default function PropertyDetailPage() {
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
-
                                 <Link
                                     href="/feedback"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1520,11 +1752,8 @@ export default function PropertyDetailPage() {
                                     <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
-
                                 <ThemeToggle variant="menu" />
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
                                 <Link
                                     href="/signup"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1533,7 +1762,6 @@ export default function PropertyDetailPage() {
                                     <BriefcaseBusiness size={21} />
                                     <span>Become an Advertiser</span>
                                 </Link>
-
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -1552,30 +1780,33 @@ export default function PropertyDetailPage() {
             )}
 
             {isLoginOpen && (
-                <LoginModal
-                    onClose={handleLoginClose}
-                    onLoginSuccess={handleLoginSuccess}
-                />
+                <LoginModal onClose={handleLoginClose} />
             )}
 
             {isTourBookingOpen && (
                 <TourBookingModal
                     initialTourType={selectedTourType}
+                    existingBooking={tourBooking}
                     onClose={() => setIsTourBookingOpen(false)}
-                    onSuccess={() => {
+                    onSuccess={(booking) => {
+                        const isEditing = tourBooking !== null;
+                        setTourBooking(booking);
+                        setSelectedTourType(booking.type);
                         setIsTourBookingOpen(false);
                         setBookingToast({
                             type: "success",
-                            message:
-                                "Your tour request was submitted successfully. We’ll be in touch soon!",
+                            message: isEditing
+                                ? "Your tour details have been updated."
+                                : "Your tour request was submitted successfully. We’ll be in touch soon!",
                         });
                     }}
                 />
             )}
 
-            {isReportOpen && (
-                <ReportListingModal
-                    onClose={() => setIsReportOpen(false)}
+            {reportTarget && (
+                <ReportModal
+                    target={reportTarget}
+                    onClose={() => setReportTarget(null)}
                     onSuccess={handleReportSuccess}
                 />
             )}
@@ -1593,11 +1824,11 @@ export default function PropertyDetailPage() {
                     <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
                         <button
                             type="button"
-                            onClick={handleBookTour}
+                            onClick={handleTourAction}
                             className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-6 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
                         >
                             <CalendarDays size={18} />
-                            <span>Book a tour</span>
+                            <span>{getTourActionLabel()}</span>
                         </button>
                     </div>
 
@@ -1640,16 +1871,14 @@ export default function PropertyDetailPage() {
                     >
                         <ArrowLeft size={22} />
                     </Link>
-
                     <button
                         type="button"
-                        onClick={handleBookTour}
+                        onClick={handleTourAction}
                         className="flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-4 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
                     >
                         <CalendarDays size={18} className="shrink-0" />
-                        <span>Book a tour</span>
+                        <span>{getTourActionLabel()}</span>
                     </button>
-
                     <button
                         type="button"
                         onClick={() => setIsMenuOpen((current) => !current)}
@@ -1666,7 +1895,6 @@ export default function PropertyDetailPage() {
                     <h1 className="text-2xl font-semibold md:text-3xl">
                         Pabi Villa
                     </h1>
-
                     <div className="flex shrink-0 items-center gap-4">
                         <button
                             type="button"
@@ -1676,7 +1904,6 @@ export default function PropertyDetailPage() {
                             <Share2 size={18} />
                             <span className="hidden sm:inline">Share</span>
                         </button>
-
                         <button
                             type="button"
                             onClick={() => setIsSaved((saved) => !saved)}
@@ -1693,8 +1920,44 @@ export default function PropertyDetailPage() {
                     </div>
                 </div>
 
-                <div className="grid h-[300px] grid-cols-2 grid-rows-2 gap-1.5 overflow-hidden rounded-2xl md:h-[420px] md:grid-cols-4">
-                    <div className="relative row-span-2 overflow-hidden bg-gray-200 md:col-span-2">
+                <div
+                    className="relative overflow-hidden rounded-2xl bg-gray-200 md:hidden"
+                    onTouchStart={handleGalleryTouchStart}
+                    onTouchEnd={handleGalleryTouchEnd}
+                >
+                    <img
+                        src={propertyPhotos[activePhotoIndex]}
+                        alt={`Pabi Villa photo ${activePhotoIndex + 1}`}
+                        draggable={false}
+                        className="h-[280px] w-full select-none object-cover sm:h-[380px]"
+                    />
+                    <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-3 py-2">
+                        {propertyPhotos.map((photo, index) => (
+                            <button
+                                key={photo}
+                                type="button"
+                                onClick={() => setActivePhotoIndex(index)}
+                                aria-label={`Show property photo ${index + 1}`}
+                                aria-current={
+                                    activePhotoIndex === index
+                                        ? "true"
+                                        : undefined
+                                }
+                                className={`h-1.5 cursor-pointer rounded-full transition-all ${
+                                    activePhotoIndex === index
+                                        ? "w-5 bg-white"
+                                        : "w-1.5 bg-white/60"
+                                }`}
+                            />
+                        ))}
+                    </div>
+                    <span className="absolute right-3 top-3 rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white">
+                        {activePhotoIndex + 1} / {propertyPhotos.length}
+                    </span>
+                </div>
+
+                <div className="hidden h-[420px] grid-cols-4 grid-rows-3 gap-1.5 overflow-hidden rounded-2xl md:grid">
+                    <div className="relative col-span-2 row-span-3 overflow-hidden bg-gray-200">
                         {propertyPhotos.map((photo, index) => (
                             <img
                                 key={photo}
@@ -1708,7 +1971,6 @@ export default function PropertyDetailPage() {
                             />
                         ))}
                     </div>
-
                     {propertyPhotos.slice(1).map((photo, index) => (
                         <button
                             key={photo}
@@ -1727,9 +1989,7 @@ export default function PropertyDetailPage() {
                                         : index + 1,
                                 )
                             }
-                            className={`cursor-pointer overflow-hidden bg-gray-200 ${
-                                index === 3 ? "hidden md:block" : ""
-                            }`}
+                            className="cursor-pointer overflow-hidden bg-gray-200"
                         >
                             <img
                                 src={photo}
@@ -1741,21 +2001,31 @@ export default function PropertyDetailPage() {
                 </div>
 
                 <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(360px,1fr)]">
-                    <div>
+                    <div className="min-w-0">
                         <h2 className="text-xl font-semibold md:text-2xl">
                             Entire rental unit in Ga East, Ghana
                         </h2>
                         <p className="mt-1 text-base">
                             6 guests · 2 bedrooms · 2 beds · 2 baths
                         </p>
-                        <p className="mt-2 text-sm font-medium">
-                            <span className="text-yellow-500">★</span> 5.0 ·{" "}
+                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
+                            <span className="text-yellow-500">★</span>
+                            <span>{reviewAverage}</span>
+                            <span>·</span>
                             <a
                                 href="#reviews"
                                 className="underline underline-offset-2"
                             >
-                                5 reviews
+                                {reviews.length} reviews
                             </a>
+                            <span>·</span>
+                            <span className="font-bold">GHC850</span>
+                            <span className="text-gray-500 dark:text-gray-400">
+                                per week
+                            </span>
+                            <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">
+                                Available now
+                            </span>
                         </p>
 
                         <div className="mt-8 space-y-6 border-t border-gray-200 pt-8 dark:border-gray-800">
@@ -1812,6 +2082,17 @@ export default function PropertyDetailPage() {
                                 </div>
                             </div>
 
+                            {!isOwner && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleReport("user")}
+                                    className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                                >
+                                    <Flag size={17} />
+                                    Report user
+                                </button>
+                            )}
+
                             <p className="border-t border-gray-200 pt-6 text-sm leading-7 text-gray-700 dark:border-gray-800 dark:text-gray-300">
                                 Pabi Villa offers a peaceful retreat in
                                 Ashongman Estate, Accra, featuring modern
@@ -1830,7 +2111,6 @@ export default function PropertyDetailPage() {
                                 <h2 className="text-xl font-semibold">
                                     What this place offers
                                 </h2>
-
                                 <ul className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
                                     {amenities.map((amenity) => {
                                         const AmenityIcon = amenity.icon;
@@ -1862,44 +2142,297 @@ export default function PropertyDetailPage() {
                             >
                                 <h2 className="text-xl font-semibold">
                                     <span className="text-yellow-500">★</span>{" "}
-                                    5.0 · 5 reviews
+                                    {reviewAverage} · {reviews.length} reviews
                                 </h2>
 
-                                <div className="mt-8 grid gap-7 border-t border-gray-200 pt-6 md:grid-cols-2 dark:border-gray-800">
-                                    {guestReviews.map((review) => (
-                                        <article key={review.id}>
-                                            <div className="flex items-center gap-3">
-                                                <img
-                                                    src={review.image}
-                                                    alt=""
-                                                    className="h-12 w-12 rounded-full object-cover"
-                                                />
-                                                <div>
-                                                    <h3 className="text-sm font-semibold">
-                                                        {review.name}
-                                                    </h3>
-                                                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                        {review.location}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                                                <span
-                                                    className="text-yellow-500"
-                                                    aria-label="5 out of 5 stars"
+                                <div className="mt-6 max-w-xs border-r border-gray-200 pr-5 dark:border-gray-800">
+                                    <h3 className="text-sm font-semibold">
+                                        Overall rating
+                                    </h3>
+                                    <div className="mt-2 space-y-1">
+                                        {[5, 4, 3, 2, 1].map((rating) => {
+                                            const ratingCount =
+                                                reviews.filter(
+                                                    (review) =>
+                                                        review.rating === rating,
+                                                ).length;
+                                            const percentage =
+                                                reviews.length > 0
+                                                    ? (ratingCount /
+                                                        reviews.length) *
+                                                    100
+                                                    : 0;
+
+                                            return (
+                                                <div
+                                                    key={rating}
+                                                    className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
                                                 >
-                                                    ★★★★★
+                                                    <span>{rating}</span>
+                                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                                                        <div
+                                                            className="h-full rounded-full bg-gray-900 dark:bg-white"
+                                                            style={{
+                                                                width: `${percentage}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 grid items-start gap-7 border-t border-gray-200 pt-6 md:grid-cols-2 dark:border-gray-800">
+                                    {reviews
+                                        .slice(
+                                            0,
+                                            showAllReviews
+                                                ? reviews.length
+                                                : 4,
+                                        )
+                                        .map((review) => (
+                                            <article
+                                                key={review.id}
+                                                className="min-w-0 overflow-hidden"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <img
+                                                        src={review.image}
+                                                        alt=""
+                                                        className="h-12 w-12 shrink-0 rounded-full object-cover"
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <h3 className="text-sm font-semibold">
+                                                            {review.name}
+                                                        </h3>
+                                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                                            {review.location}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <p className="mt-3 min-w-0 break-words text-sm text-gray-600 dark:text-gray-400 [overflow-wrap:anywhere]">
+                                                    <span
+                                                        className="text-yellow-500"
+                                                        aria-label={`${review.rating} out of 5 stars`}
+                                                    >
+                                                        {"★".repeat(
+                                                            review.rating,
+                                                        )}
+                                                        {"☆".repeat(
+                                                            5 - review.rating,
+                                                        )}
+                                                    </span>
+                                                    {" · "}
+                                                    {review.date}
+                                                    {" · "}
+                                                    {review.stay}
+                                                    {review.edited && (
+                                                        <span className="font-medium">
+                                                            {" · Edited"}
+                                                            {review.editedAt
+                                                                ? ` ${review.editedAt}`
+                                                                : ""}
+                                                        </span>
+                                                    )}
+                                                </p>
+                                                <p className="mt-2 min-w-0 break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                                                    {review.comment}
+                                                </p>
+
+                                                {currentUser &&
+                                                    review.userId ===
+                                                    currentUser.id && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                handleDeleteReview(
+                                                                    review.id,
+                                                                )
+                                                            }
+                                                            className="mt-3 cursor-pointer text-sm font-semibold text-red-600 underline underline-offset-2"
+                                                        >
+                                                            Delete review
+                                                        </button>
+                                                    )}
+                                            </article>
+                                        ))}
+                                </div>
+
+                                {reviews.length > 4 && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowAllReviews((showingAll) =>
+                                                !showingAll,
+                                            )
+                                        }
+                                        aria-expanded={showAllReviews}
+                                        className="mt-6 cursor-pointer rounded-xl border border-gray-900 px-5 py-2.5 text-sm font-semibold transition hover:bg-gray-100 dark:border-white dark:hover:bg-gray-800"
+                                    >
+                                        {showAllReviews
+                                            ? "Show less"
+                                            : "Show more"}
+                                    </button>
+                                )}
+
+                                <div className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-800">
+                                    <h3 className="text-lg font-semibold">
+                                        Leave a review
+                                    </h3>
+
+                                    {!isLoggedIn ? (
+                                        <div className="mt-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
+                                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                                                Sign in with the account you
+                                                used to book a tour to leave a
+                                                review.
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setIsLoginOpen(true)
+                                                }
+                                                className="mt-3 cursor-pointer rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                            >
+                                                Log in
+                                            </button>
+                                        </div>
+                                    ) : !tourBooking ? (
+                                        <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-400">
+                                            Only guests who have booked a tour
+                                            for this listing can leave a review.
+                                        </p>
+                                    ) : userReview && !isEditingReview ? (
+                                        <div className="mt-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-900">
+                                            <p className="text-sm text-gray-600 dark:text-gray-400">
+                                                You’ve already reviewed this
+                                                listing. You can edit or delete
+                                                your review.
+                                            </p>
+                                            <div className="mt-3 flex flex-wrap gap-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={
+                                                        handleStartEditingReview
+                                                    }
+                                                    className="cursor-pointer rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                                >
+                                                    Edit your review
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleDeleteReview(
+                                                            userReview.id,
+                                                        )
+                                                    }
+                                                    className="cursor-pointer rounded-xl border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
+                                                >
+                                                    Delete review
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <form
+                                            onSubmit={handleSubmitReview}
+                                            className="mt-4 space-y-4"
+                                        >
+                                            <p className="text-sm font-medium">
+                                                Your review will be posted as{" "}
+                                                <span className="font-semibold">
+                                                    {currentUser?.fullName}
                                                 </span>
-                                                {" · "}
-                                                {review.date}
-                                                {" · "}
-                                                {review.stay}
                                             </p>
-                                            <p className="mt-2 text-sm leading-6">
-                                                {review.comment}
-                                            </p>
-                                        </article>
-                                    ))}
+
+                                            <fieldset>
+                                                <legend className="mb-2 text-sm font-medium">
+                                                    Your rating
+                                                </legend>
+                                                <div className="flex gap-1">
+                                                    {[1, 2, 3, 4, 5].map(
+                                                        (rating) => (
+                                                            <button
+                                                                key={rating}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setReviewRating(
+                                                                        rating,
+                                                                    )
+                                                                }
+                                                                aria-label={`${rating} star${
+                                                                    rating === 1
+                                                                        ? ""
+                                                                        : "s"
+                                                                }`}
+                                                                aria-pressed={
+                                                                    reviewRating ===
+                                                                    rating
+                                                                }
+                                                                className="cursor-pointer text-2xl text-yellow-500"
+                                                            >
+                                                                {rating <=
+                                                                reviewRating
+                                                                    ? "★"
+                                                                    : "☆"}
+                                                            </button>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            </fieldset>
+
+                                            <div>
+                                                <label
+                                                    htmlFor="review-message"
+                                                    className="mb-2 block text-sm font-medium"
+                                                >
+                                                    Your review
+                                                </label>
+                                                <textarea
+                                                    id="review-message"
+                                                    value={reviewMessage}
+                                                    onChange={(event) =>
+                                                        setReviewMessage(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    required
+                                                    minLength={10}
+                                                    maxLength={1000}
+                                                    rows={4}
+                                                    placeholder="Share your experience..."
+                                                    className="w-full resize-y rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
+                                                />
+                                            </div>
+
+                                            <div className="flex flex-wrap gap-3">
+                                                <button
+                                                    type="submit"
+                                                    disabled={
+                                                        reviewRating === 0 ||
+                                                        reviewMessage.trim()
+                                                            .length < 10
+                                                    }
+                                                    className="cursor-pointer rounded-xl bg-yellow-400 px-5 py-3 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    {userReview
+                                                        ? "Update review"
+                                                        : "Submit review"}
+                                                </button>
+                                                {userReview && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            handleCancelReviewEdit
+                                                        }
+                                                        className="cursor-pointer rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold transition hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </form>
+                                    )}
                                 </div>
                             </section>
                         </div>
@@ -1910,12 +2443,12 @@ export default function PropertyDetailPage() {
                             <h2 className="text-xl font-semibold">
                                 Choose your tour type
                             </h2>
-
                             <div className="mt-5 grid grid-cols-2 gap-2">
                                 {(["In-person", "Online"] as const).map(
                                     (type) => {
                                         const isSelected =
-                                            selectedTourType === type;
+                                            (tourBooking?.type ??
+                                                selectedTourType) === type;
 
                                         return (
                                             <button
@@ -1940,14 +2473,21 @@ export default function PropertyDetailPage() {
                                 )}
                             </div>
 
+                            {tourBooking && (
+                                <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                                    Current tour:{" "}
+                                    {formatTourDate(tourBooking.date)} ·{" "}
+                                    {tourBooking.time}
+                                </p>
+                            )}
+
                             <button
                                 type="button"
-                                onClick={handleBookTour}
+                                onClick={handleTourAction}
                                 className="mt-5 w-full cursor-pointer rounded-full bg-yellow-400 py-3.5 text-sm font-bold text-gray-900 transition hover:bg-yellow-500"
                             >
-                                Book a tour
+                                {getTourActionLabel()}
                             </button>
-
                             <button
                                 type="button"
                                 onClick={handleSendMessage}
@@ -1960,7 +2500,7 @@ export default function PropertyDetailPage() {
 
                         <button
                             type="button"
-                            onClick={handleReportListing}
+                            onClick={() => handleReport("listing")}
                             className="flex cursor-pointer items-center justify-center gap-3 text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
                         >
                             <Flag size={17} />
@@ -1968,6 +2508,22 @@ export default function PropertyDetailPage() {
                         </button>
                     </div>
                 </div>
+
+                <section className="mt-10 border-t border-gray-200 pt-8 dark:border-gray-800">
+                    <h2 className="text-xl font-semibold">
+                        More listings from Patrick
+                    </h2>
+                    <div className="mt-5 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-4 lg:overflow-visible">
+                        {hostListings.map((listing) => (
+                            <div
+                                key={listing.id}
+                                className="w-[82%] shrink-0 snap-start sm:w-[45%] lg:w-auto lg:shrink"
+                            >
+                                <ListingCard listing={listing} />
+                            </div>
+                        ))}
+                    </div>
+                </section>
             </section>
 
             <Footer />
@@ -1980,7 +2536,6 @@ export default function PropertyDetailPage() {
                     <Search size={22} />
                     <span className="text-xs font-medium">Explore</span>
                 </Link>
-
                 {isLoggedIn ? (
                     <>
                         <Link
@@ -1992,7 +2547,6 @@ export default function PropertyDetailPage() {
                                 Messages
                             </span>
                         </Link>
-
                         <Link
                             href="/notifications"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
@@ -2002,7 +2556,6 @@ export default function PropertyDetailPage() {
                                 Notifications
                             </span>
                         </Link>
-
                         <Link
                             href="/profile"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
@@ -2022,7 +2575,6 @@ export default function PropertyDetailPage() {
                                 Feedback
                             </span>
                         </Link>
-
                         <button
                             type="button"
                             onClick={() => setIsLoginOpen(true)}
