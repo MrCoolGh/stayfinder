@@ -30,14 +30,14 @@ import {
 import Toast, { type ToastType } from "./components/toast";
 import ThemeToggle from "./components/theme-toggle";
 
-type Category = "Hotels" | "Hostels" | "Apartments" | "Houses";
+type Category = "Hostels" | "Houses";
 
 type Property = {
   id: number;
   title: string;
   subtitle: string;
   details: string;
-  availability: string;
+  availability: "Available now" | "Fully booked";
   price: string;
   pricePeriod: string;
   rating: string;
@@ -48,70 +48,25 @@ type Property = {
   image: string;
 };
 
-const categories = [
-  "All",
-  "Favorites",
-  "Hotels",
-  "Hostels",
-  "Apartments",
-  "Houses",
-] as const;
+const categories = ["All", "Favorites", "Hostels", "Houses"] as const;
 
-const filters = [
-  "Allows pets",
-  "Free parking",
-  "Wi-Fi",
-  "Air conditioning",
-  "Pool",
-];
+const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 
 const allFilterOptions = [...categories, ...filters];
 
 const initialProperties: Property[] = [
   {
-    id: 1,
-    title: "Apartment in Tema",
-    subtitle: "Cozy apartment in Tema",
-    details: "1 bedroom · 1 bed · 2 baths",
-    availability: "Available now",
-    price: "GHC150",
-    pricePeriod: "per day",
-    rating: "4.67",
-    reviews: 3,
-    category: "Apartments",
-    amenities: ["Free parking", "Wi-Fi", "Air conditioning"],
-    isFavorite: false,
-    image:
-        "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
-    id: 2,
-    title: "Modern Apartment in Tema",
-    subtitle: "Modern 2BR in Tema C9 · Garden · AC",
-    details: "2 bedrooms · 2 queen beds · 1 bath",
-    availability: "Available now",
-    price: "GHC1,526",
-    pricePeriod: "per month",
-    rating: "4.9",
-    reviews: 49,
-    category: "Apartments",
-    amenities: ["Wi-Fi", "Air conditioning", "Pool"],
-    isFavorite: false,
-    image:
-        "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
     id: 3,
     title: "Peaceful House in East Legon",
     subtitle: "Comfortable home with modern facilities",
     details: "2 bedrooms · 2 beds · 2 baths",
-    availability: "Available this week",
+    availability: "Available now",
     price: "GHC850",
-    pricePeriod: "per semester",
+    pricePeriod: "per week",
     rating: "4.8",
     reviews: 27,
     category: "Houses",
-    amenities: ["Allows pets", "Free parking", "Wi-Fi", "Pool"],
+    amenities: ["Allows pets", "Wi-Fi"],
     isFavorite: false,
     image:
         "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
@@ -121,13 +76,13 @@ const initialProperties: Property[] = [
     title: "Student Hostel in Legon",
     subtitle: "Affordable accommodation near UG",
     details: "1 bedroom · 1 bed · Shared facilities",
-    availability: "Available this month",
+    availability: "Fully booked",
     price: "GHC4,800",
     pricePeriod: "per academic year",
     rating: "4.6",
     reviews: 18,
     category: "Hostels",
-    amenities: ["Wi-Fi", "Free parking"],
+    amenities: ["Wi-Fi"],
     isFavorite: false,
     image:
         "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
@@ -137,48 +92,16 @@ const initialProperties: Property[] = [
     title: "Family House in Accra",
     subtitle: "Spacious home in a quiet neighbourhood",
     details: "3 bedrooms · 3 beds · 2 baths",
-    availability: "Available now",
+    availability: "Fully booked",
     price: "GHC12,000",
-    pricePeriod: "per 1 year",
+    pricePeriod: "per year",
     rating: "4.7",
     reviews: 31,
     category: "Houses",
-    amenities: ["Allows pets", "Free parking", "Wi-Fi", "Air conditioning"],
+    amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
     isFavorite: false,
     image:
         "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
-    id: 6,
-    title: "Premium Hotel in Cantonments",
-    subtitle: "Fully furnished premium accommodation",
-    details: "4 bedrooms · 4 beds · 3 baths",
-    availability: "Available soon",
-    price: "GHC22,000",
-    pricePeriod: "per 2 years",
-    rating: "4.9",
-    reviews: 14,
-    category: "Hotels",
-    amenities: ["Free parking", "Wi-Fi", "Air conditioning", "Pool"],
-    isFavorite: false,
-    image:
-        "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
-    id: 7,
-    title: "Luxury Hotel in Accra",
-    subtitle: "Comfortable rooms with excellent services",
-    details: "2 bedrooms · 2 beds · 2 baths",
-    availability: "Available now",
-    price: "GHC999",
-    pricePeriod: "per day",
-    rating: "4.85",
-    reviews: 22,
-    category: "Hotels",
-    amenities: ["Free parking", "Wi-Fi", "Air conditioning", "Pool"],
-    isFavorite: false,
-    image:
-        "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=85",
   },
   {
     id: 8,
@@ -195,6 +118,102 @@ const initialProperties: Property[] = [
     isFavorite: false,
     image:
         "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 9,
+    title: "Campus View Hostel in Legon",
+    subtitle: "Furnished student rooms close to campus",
+    details: "1 bedroom · 1 bed · Shared kitchen",
+    availability: "Available now",
+    price: "GHC5,200",
+    pricePeriod: "per academic year",
+    rating: "4.7",
+    reviews: 24,
+    category: "Hostels",
+    amenities: ["Wi-Fi", "Air conditioning"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 10,
+    title: "Green Court Hostel in Madina",
+    subtitle: "Comfortable rooms with a shared lounge",
+    details: "1 bedroom · 1 bed · Shared facilities",
+    availability: "Available now",
+    price: "GHC3,900",
+    pricePeriod: "per week",
+    rating: "4.6",
+    reviews: 19,
+    category: "Hostels",
+    amenities: ["Wi-Fi"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 11,
+    title: "Comfort Stay Hostel in Adenta",
+    subtitle: "Quiet student accommodation near transport",
+    details: "1 bedroom · 1 bed · Shared kitchen",
+    availability: "Available now",
+    price: "GHC4,300",
+    pricePeriod: "per academic year",
+    rating: "4.5",
+    reviews: 12,
+    category: "Hostels",
+    amenities: ["Allows pets", "Wi-Fi"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 12,
+    title: "Modern Family House in Adenta",
+    subtitle: "Bright home with a spacious living area",
+    details: "3 bedrooms · 3 beds · 2 baths",
+    availability: "Available now",
+    price: "GHC15,000",
+    pricePeriod: "per year",
+    rating: "4.8",
+    reviews: 22,
+    category: "Houses",
+    amenities: ["Wi-Fi", "Air conditioning"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 13,
+    title: "Garden House in East Legon",
+    subtitle: "Spacious home in a peaceful neighbourhood",
+    details: "3 bedrooms · 3 beds · 3 baths",
+    availability: "Available now",
+    price: "GHC18,000",
+    pricePeriod: "per year",
+    rating: "4.9",
+    reviews: 16,
+    category: "Houses",
+    amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
+  },
+  {
+    id: 14,
+    title: "Family Home in Spintex",
+    subtitle: "Comfortable home with a modern interior",
+    details: "4 bedrooms · 4 beds · 3 baths",
+    availability: "Available now",
+    price: "GHC20,000",
+    pricePeriod: "per day",
+    rating: "4.7",
+    reviews: 14,
+    category: "Houses",
+    amenities: ["Wi-Fi", "Air conditioning"],
+    isFavorite: false,
+    image:
+        "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
   },
 ];
 
@@ -409,10 +428,7 @@ function LoginModal({
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label
-                    htmlFor="popup-password"
-                    className="text-xs font-semibold"
-                >
+                <label htmlFor="popup-password" className="text-xs font-semibold">
                   Password
                 </label>
 
@@ -572,7 +588,7 @@ function PropertyCard({
               className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                   isAvailableNow
                       ? "bg-green-100 text-green-700"
-                      : "bg-gray-100 text-gray-600"
+                      : "bg-red-100 text-red-700"
               }`}
           >
             {property.availability}
@@ -612,7 +628,18 @@ function PropertySection({
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
+          {items.map((property) => (
+              <div key={property.id} className="w-full shrink-0 snap-start">
+                <PropertyCard
+                    property={property}
+                    onToggleFavorite={onToggleFavorite}
+                />
+              </div>
+          ))}
+        </div>
+
+        <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
           {items.map((property) => (
               <PropertyCard
                   key={property.id}
@@ -626,14 +653,16 @@ function PropertySection({
 }
 
 function Footer() {
+  const [isWhatsAppOptionsOpen, setIsWhatsAppOptionsOpen] = useState(false);
+
   return (
       <footer className="mt-8 border-t border-gray-200 bg-white text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100">
-        <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 md:px-6 lg:pt-16">
+        <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 text-center md:px-6 md:text-left lg:pt-16">
           <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
             <div>
               <Link
                   href="/"
-                  className="flex items-center gap-2 text-xl font-bold"
+                  className="flex items-center justify-center gap-2 text-xl font-bold md:justify-start"
               >
                 <House
                     size={25}
@@ -642,12 +671,12 @@ function Footer() {
                 StayFinder
               </Link>
 
-              <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400">
-                Find comfortable, affordable, and reliable accommodation for
-                your next stay.
+              <p className="mx-auto mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400 md:mx-0">
+                Find comfortable, affordable, and reliable accommodation for your
+                next stay.
               </p>
 
-              <div className="mt-6 flex items-center gap-3">
+              <div className="mt-6 flex items-center justify-center gap-3 md:justify-start">
                 <a
                     href="#"
                     aria-label="Facebook"
@@ -684,22 +713,10 @@ function Footer() {
                   Find properties
                 </Link>
                 <Link
-                    href="/properties?category=Hotels"
-                    className="block hover:text-yellow-500"
-                >
-                  Hotels
-                </Link>
-                <Link
                     href="/properties?category=Hostels"
                     className="block hover:text-yellow-500"
                 >
                   Hostels
-                </Link>
-                <Link
-                    href="/properties?category=Apartments"
-                    className="block hover:text-yellow-500"
-                >
-                  Apartments
                 </Link>
                 <Link
                     href="/properties?category=Houses"
@@ -725,14 +742,9 @@ function Footer() {
                 <Link href="/feedback" className="block hover:text-yellow-500">
                   Send feedback
                 </Link>
-
-                <Link
-                    href="/signup"
-                    className="block hover:text-yellow-500"
-                >
+                <Link href="/signup" className="block hover:text-yellow-500">
                   Become an advertiser
                 </Link>
-
                 <Link href="/privacy" className="block hover:text-yellow-500">
                   Privacy policy
                 </Link>
@@ -745,7 +757,7 @@ function Footer() {
               </h3>
 
               <div className="mt-4 space-y-4 text-sm text-gray-500 dark:text-gray-400">
-                <div className="flex items-start gap-3">
+                <div className="flex items-start justify-center gap-3 md:justify-start">
                   <MapPin
                       size={18}
                       className="mt-0.5 shrink-0 text-yellow-500 dark:text-yellow-400"
@@ -755,40 +767,75 @@ function Footer() {
 
                 <a
                     href="mailto:support@stayfinder.com"
-                    className="flex cursor-pointer items-center gap-3 hover:text-yellow-500"
+                    className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
                 >
                   <Mail size={18} className="text-yellow-500" />
                   <span>support@stayfinder.com</span>
                 </a>
 
-                <a
-                    href="tel:+233543877778"
-                    className="flex cursor-pointer items-center gap-3 hover:text-yellow-500"
-                >
-                  <Phone size={18} className="text-yellow-500" />
-                  <span>+233543877778</span>
-                </a>
+                <div className="flex flex-col items-center gap-4 md:items-start">
+                  <a
+                      href="tel:+233543877778"
+                      className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                  >
+                    <Phone size={18} className="shrink-0 text-yellow-500" />
+                    <span>+233 54 387 7778</span>
+                  </a>
 
-                <a
-                    href="https://wa.me/233543877778"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex cursor-pointer items-center gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400"
-                >
-                  <WhatsAppIcon />
-                  <span>WhatsApp us</span>
-                </a>
+                  <a
+                      href="tel:+233245851838"
+                      className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                  >
+                    <Phone size={18} className="shrink-0 text-yellow-500" />
+                    <span>+233 24 585 1838</span>
+                  </a>
+                </div>
+
+                <div className="relative flex flex-col items-center md:items-start">
+                  <button
+                      type="button"
+                      aria-expanded={isWhatsAppOptionsOpen}
+                      onClick={() =>
+                          setIsWhatsAppOptionsOpen((isOpen) => !isOpen)
+                      }
+                      className="flex cursor-pointer items-center justify-center gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400 md:justify-start"
+                  >
+                    <WhatsAppIcon />
+                    <span>WhatsApp us</span>
+                  </button>
+
+                  {isWhatsAppOptionsOpen && (
+                      <div className="mt-2 w-fit rounded-xl border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                        <a
+                            href="https://wa.me/233543877778"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                          +233 54 387 7778
+                        </a>
+                        <a
+                            href="https://wa.me/233245851838"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                          +233 24 585 1838
+                        </a>
+                      </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 border-t border-gray-200 pb-4 pt-6 dark:border-gray-800">
-            <div className="flex flex-col gap-4 text-sm text-gray-500 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-base font-medium">
+          <div className="mt-10 border-t border-gray-200 pb-24 pt-5 dark:border-gray-800 md:pb-4 md:pt-6">
+            <div className="flex flex-col items-center gap-2 text-center text-xs text-gray-500 dark:text-gray-400 sm:flex-row sm:justify-between sm:gap-4 sm:text-sm">
+              <p className="text-xs font-medium sm:text-sm">
                 © 2026 StayFinder. All rights reserved.
               </p>
 
-              <div className="flex gap-6 text-base font-medium">
+              <div className="flex justify-center gap-4 text-xs font-medium sm:gap-6 sm:text-sm">
                 <Link href="/terms" className="hover:text-yellow-500">
                   Terms
                 </Link>
@@ -841,11 +888,16 @@ export default function HomePage() {
 
   function handleOptionClick(option: string) {
     if (categories.includes(option as (typeof categories)[number])) {
-      setActiveCategory(option);
+      setActiveCategory((currentCategory) =>
+          currentCategory === option ? "" : option,
+      );
       setActiveFilter("");
-    } else {
-      setActiveFilter(option);
+      return;
     }
+
+    setActiveFilter((currentFilter) =>
+        currentFilter === option ? "" : option,
+    );
   }
 
   function renderFilterButtons(mobile = false) {
@@ -894,25 +946,33 @@ export default function HomePage() {
     return matchesSearch && matchesFilter;
   }
 
-  const favoriteProperties = properties.filter(
-      (property) => property.isFavorite && matchesProperty(property),
-  );
+  const favoriteProperties = properties
+      .filter((property) => property.isFavorite && matchesProperty(property))
+      .sort(
+          (firstProperty, secondProperty) =>
+              Number(firstProperty.availability === "Fully booked") -
+              Number(secondProperty.availability === "Fully booked"),
+      );
 
-  const categorySections = (
-      ["Hotels", "Hostels", "Apartments", "Houses"] as Category[]
-  )
+  const categorySections = (["Hostels", "Houses"] as Category[])
       .map((category) => ({
         title: category,
         category,
-        items: properties.filter(
-            (property) =>
-                property.category === category && matchesProperty(property),
-        ),
+        items: properties
+            .filter(
+                (property) =>
+                    property.category === category && matchesProperty(property),
+            )
+            .sort(
+                (firstProperty, secondProperty) =>
+                    Number(firstProperty.availability === "Fully booked") -
+                    Number(secondProperty.availability === "Fully booked"),
+            ),
       }))
       .filter((section) => section.items.length > 0);
 
   const visibleSections =
-      activeCategory === "All"
+      activeCategory === "All" || activeCategory === ""
           ? [
             ...(favoriteProperties.length > 0
                 ? [
@@ -1069,14 +1129,14 @@ export default function HomePage() {
                       <ThemeToggle variant="menu" />
 
                       <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-                        <Link
-                            href="/signup"
-                            onClick={() => setIsMenuOpen(false)}
-                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                        >
-                            <BriefcaseBusiness size={21} />
-                            <span>Become an Advertiser</span>
-                        </Link>
+                      <Link
+                          href="/signup"
+                          onClick={() => setIsMenuOpen(false)}
+                          className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      >
+                        <BriefcaseBusiness size={21} />
+                        <span>Become an Advertiser</span>
+                      </Link>
                       <button
                           type="button"
                           onClick={() => {
@@ -1107,29 +1167,26 @@ export default function HomePage() {
         {/* Desktop header */}
         <header className="sticky top-0 z-40 hidden bg-white backdrop-blur dark:bg-gray-950 md:block">
           <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
-            <Link
-                href="/"
-                className="flex items-center gap-2 text-2xl font-bold"
-            >
+            <Link href="/" className="flex items-center gap-2 text-2xl font-bold">
               <Home size={30} className="text-yellow-500" />
               StayFinder
             </Link>
 
-            <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center overflow-hidden rounded-full border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+            <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center gap-1">
               <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search for a place"
-                  className="min-w-0 flex-1 rounded-l-full bg-transparent px-4 py-2 text-sm outline-none"
+                  className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
               />
 
               <button
                   type="button"
                   aria-label="Search"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                  className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
               >
-                <Search size={16} />
+                <Search size={18} />
               </button>
             </div>
 
@@ -1175,22 +1232,22 @@ export default function HomePage() {
 
         {/* Mobile header */}
         <header className="sticky top-0 z-40 bg-white dark:bg-gray-950 md:hidden">
-          <div className="flex items-center gap-3 px-5 py-3">
-            <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-full border border-gray-200 px-1 dark:border-gray-700">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search for a place"
-                  className="min-w-0 flex-1 rounded-l-full bg-transparent px-4 py-2 text-sm outline-none"
+                  className="h-12 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
               />
 
               <button
                   type="button"
                   aria-label="Search"
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                  className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
               >
-                <Search size={15} />
+                <Search size={19} />
               </button>
             </div>
 
@@ -1198,9 +1255,9 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 aria-label="Open menu"
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center"
+                className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
             >
-              {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
           </div>
 

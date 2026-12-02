@@ -1,11 +1,6 @@
 "use client";
 
-import {
-    Suspense,
-    useEffect,
-    useState,
-    type FormEvent,
-} from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
     ArrowLeft,
@@ -35,62 +30,38 @@ import { useSearchParams } from "next/navigation";
 import Toast, { type ToastType } from "../components/toast";
 import ThemeToggle from "../components/theme-toggle";
 
-type Category = "Hotels" | "Hostels" | "Apartments" | "Houses";
+type Category = "Hostels" | "Houses";
 
 type Property = {
     id: number;
     title: string;
     subtitle: string;
     details: string;
-    availability: string;
+    availability: "Available now" | "Fully booked";
     price: string;
     pricePeriod: string;
     rating: string;
     reviews: number;
     category: Category;
+    amenities: string[];
     image: string;
 };
 
+const categories: Category[] = ["Hostels", "Houses"];
+
 const properties: Property[] = [
-    {
-        id: 1,
-        title: "Apartment in Tema",
-        subtitle: "Cozy apartment in Tema",
-        details: "1 bedroom · 1 bed · 2 baths",
-        availability: "Available now",
-        price: "GHC150",
-        pricePeriod: "per day",
-        rating: "4.67",
-        reviews: 3,
-        category: "Apartments",
-        image:
-            "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 2,
-        title: "Modern Apartment in Tema",
-        subtitle: "Modern 2BR in Tema C9 · Garden · AC",
-        details: "2 bedrooms · 2 queen beds · 1 bath",
-        availability: "Available now",
-        price: "GHC1,526",
-        pricePeriod: "per month",
-        rating: "4.9",
-        reviews: 49,
-        category: "Apartments",
-        image:
-            "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
-    },
     {
         id: 3,
         title: "Peaceful House in East Legon",
         subtitle: "Comfortable home with modern facilities",
         details: "2 bedrooms · 2 beds · 2 baths",
-        availability: "Available this week",
+        availability: "Available now",
         price: "GHC850",
-        pricePeriod: "per semester",
+        pricePeriod: "per week",
         rating: "4.8",
         reviews: 27,
         category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi"],
         image:
             "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
     },
@@ -99,12 +70,13 @@ const properties: Property[] = [
         title: "Student Hostel in Legon",
         subtitle: "Affordable accommodation near UG",
         details: "1 bedroom · 1 bed · Shared facilities",
-        availability: "Available this month",
+        availability: "Fully booked",
         price: "GHC4,800",
         pricePeriod: "per academic year",
         rating: "4.6",
         reviews: 18,
         category: "Hostels",
+        amenities: ["Wi-Fi"],
         image:
             "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
     },
@@ -113,42 +85,15 @@ const properties: Property[] = [
         title: "Family House in Accra",
         subtitle: "Spacious home in a quiet neighbourhood",
         details: "3 bedrooms · 3 beds · 2 baths",
-        availability: "Available now",
+        availability: "Fully booked",
         price: "GHC12,000",
-        pricePeriod: "per 1 year",
+        pricePeriod: "per year",
         rating: "4.7",
         reviews: 31,
         category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         image:
             "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 6,
-        title: "Premium Hotel in Cantonments",
-        subtitle: "Fully furnished premium accommodation",
-        details: "4 bedrooms · 4 beds · 3 baths",
-        availability: "Available soon",
-        price: "GHC22,000",
-        pricePeriod: "per 2 years",
-        rating: "4.9",
-        reviews: 14,
-        category: "Hotels",
-        image:
-            "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 7,
-        title: "Luxury Hotel in Accra",
-        subtitle: "Comfortable rooms with excellent services",
-        details: "2 bedrooms · 2 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC999",
-        pricePeriod: "per day",
-        rating: "4.85",
-        reviews: 22,
-        category: "Hotels",
-        image:
-            "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 8,
@@ -161,8 +106,99 @@ const properties: Property[] = [
         rating: "4.5",
         reviews: 16,
         category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         image:
             "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 9,
+        title: "Campus View Hostel in Legon",
+        subtitle: "Furnished student rooms close to campus",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC5,200",
+        pricePeriod: "per academic year",
+        rating: "4.7",
+        reviews: 24,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        image:
+            "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 10,
+        title: "Green Court Hostel in Madina",
+        subtitle: "Comfortable rooms with a shared lounge",
+        details: "1 bedroom · 1 bed · Shared facilities",
+        availability: "Available now",
+        price: "GHC3,900",
+        pricePeriod: "per week",
+        rating: "4.6",
+        reviews: 19,
+        category: "Hostels",
+        amenities: ["Wi-Fi"],
+        image:
+            "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 11,
+        title: "Comfort Stay Hostel in Adenta",
+        subtitle: "Quiet student accommodation near transport",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC4,300",
+        pricePeriod: "per academic year",
+        rating: "4.5",
+        reviews: 12,
+        category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi"],
+        image:
+            "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 12,
+        title: "Modern Family House in Adenta",
+        subtitle: "Bright home with a spacious living area",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC15,000",
+        pricePeriod: "per year",
+        rating: "4.8",
+        reviews: 22,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        image:
+            "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 13,
+        title: "Garden House in East Legon",
+        subtitle: "Spacious home in a peaceful neighbourhood",
+        details: "3 bedrooms · 3 beds · 3 baths",
+        availability: "Available now",
+        price: "GHC18,000",
+        pricePeriod: "per year",
+        rating: "4.9",
+        reviews: 16,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        image:
+            "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 14,
+        title: "Family Home in Spintex",
+        subtitle: "Comfortable home with a modern interior",
+        details: "4 bedrooms · 4 beds · 3 baths",
+        availability: "Available now",
+        price: "GHC20,000",
+        pricePeriod: "per day",
+        rating: "4.7",
+        reviews: 14,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        image:
+            "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
     },
 ];
 
@@ -191,7 +227,13 @@ function GoogleIcon() {
 
 function AppleIcon() {
     return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
             <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.09.8 1.19-.24 2.33-.93 3.6-.84 1.53.12 2.68.72 3.43 1.8-3.17 1.9-2.42 6.07.49 7.23-.58 1.52-1.33 3.01-2.61 3.98ZM12.03 7.25C11.88 4.99 13.71 3.13 15.87 3c.3 2.62-2.38 4.56-3.84 4.25Z" />
         </svg>
     );
@@ -238,7 +280,13 @@ function TwitterIcon() {
 
 function WhatsAppIcon() {
     return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
             <path d="M20.52 3.48A11.83 11.83 0 0 0 12.08 0C5.53 0 .2 5.33.2 11.88c0 2.09.55 4.13 1.59 5.92L.1 23.9l6.24-1.64a11.85 11.85 0 0 0 5.74 1.47h.01c6.54 0 11.87-5.33 11.87-11.88 0-3.17-1.23-6.15-3.44-8.37Zm-8.44 18.2h-.01a9.82 9.82 0 0 1-5.01-1.37l-.36-.21-3.7.97.99-3.6-.23-.37a9.85 9.85 0 0 1-1.51-5.22C2.25 6.45 6.66 2.04 12.08 2.04a9.78 9.78 0 0 1 6.97 2.89 9.82 9.82 0 0 1 2.89 6.99c0 5.42-4.41 9.76-9.86 9.76Zm5.39-7.33c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.24-.46-2.36-1.47-.87-.78-1.46-1.74-1.63-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
         </svg>
     );
@@ -292,7 +340,6 @@ function LoginModal({
         }
 
         setIsSubmitting(true);
-
         setToast({
             type: "success",
             message: "Login successful. Welcome back to StayFinder!",
@@ -505,11 +552,11 @@ function PropertyCard({
     const isAvailableNow = property.availability === "Available now";
 
     return (
-        <article className="rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
+        <article className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
             <div className="relative overflow-hidden rounded-xl bg-gray-200">
                 <Link href={`/properties/${property.id}`}>
                     <div
-                        className="h-60 w-full bg-cover bg-center transition duration-500 hover:scale-105"
+                        className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60"
                         style={{ backgroundImage: `url("${property.image}")` }}
                     />
                 </Link>
@@ -518,18 +565,16 @@ function PropertyCard({
                     type="button"
                     onClick={() => onToggleFavorite(property.id)}
                     aria-label={
-                        isFavorite
-                            ? "Remove from favorites"
-                            : "Add to favorites"
+                        isFavorite ? "Remove from wishlists" : "Add to wishlists"
                     }
                     className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${
                         isFavorite
-                            ? "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400"
-                            : "bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                            ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400"
+                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
                     }`}
                 >
                     <Heart
-                        size={19}
+                        size={20}
                         fill={isFavorite ? "currentColor" : "none"}
                     />
                 </button>
@@ -537,9 +582,7 @@ function PropertyCard({
 
             <Link href={`/properties/${property.id}`} className="block">
                 <div className="mt-3 flex items-start justify-between gap-3">
-                    <h2 className="font-semibold text-gray-900 dark:text-gray-100">
-                        {property.title}
-                    </h2>
+                    <h2 className="font-semibold">{property.title}</h2>
 
                     <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
                         <Star size={15} fill="currentColor" />
@@ -549,28 +592,26 @@ function PropertyCard({
                     </div>
                 </div>
 
-                <p className="mt-1 truncate text-sm font-medium text-gray-500 dark:text-gray-400">
+                <p className="mt-1 truncate text-sm font-medium text-gray-500">
                     {property.subtitle}
                 </p>
 
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    {property.details}
-                </p>
+                <p className="mt-1 text-sm text-gray-500">{property.details}</p>
 
-                <span
-                    className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        isAvailableNow
-                            ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
-                            : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
-                    }`}
-                >
-                    {property.availability}
-                </span>
+                <div className="mt-2">
+                    <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            isAvailableNow
+                                ? "bg-green-100 text-green-700"
+                                : "bg-red-100 text-red-700"
+                        }`}
+                    >
+                        {property.availability}
+                    </span>
+                </div>
 
-                <p className="mt-2 text-sm text-gray-900 dark:text-gray-100">
-                    <span className="font-bold underline">
-                        {property.price}
-                    </span>{" "}
+                <p className="mt-2 text-sm">
+                    <span className="font-bold underline">{property.price}</span>{" "}
                     {property.pricePeriod}
                 </p>
             </Link>
@@ -578,43 +619,107 @@ function PropertyCard({
     );
 }
 
+function PropertySection({
+                             title,
+                             category,
+                             items,
+                             onToggleFavorite,
+                             favoriteIds,
+                         }: {
+    title: string;
+    category: string;
+    items: Property[];
+    onToggleFavorite: (propertyId: number) => void;
+    favoriteIds: number[];
+}) {
+    return (
+        <section className="mb-16">
+            <div className="mb-5 flex items-center gap-2">
+                <h2 className="truncate text-xl font-bold md:text-2xl">
+                    {title}
+                </h2>
+
+                <Link
+                    href={`/properties?category=${encodeURIComponent(category)}`}
+                    aria-label={`View all ${title.toLowerCase()}`}
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                >
+                    <ArrowLeft className="rotate-180" size={17} />
+                </Link>
+            </div>
+
+            <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
+                {items.map((property) => (
+                    <div
+                        key={property.id}
+                        className="w-full shrink-0 snap-start"
+                    >
+                        <PropertyCard
+                            property={property}
+                            isFavorite={favoriteIds.includes(property.id)}
+                            onToggleFavorite={onToggleFavorite}
+                        />
+                    </div>
+                ))}
+            </div>
+
+            <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
+                {items.map((property) => (
+                    <PropertyCard
+                        key={property.id}
+                        property={property}
+                        isFavorite={favoriteIds.includes(property.id)}
+                        onToggleFavorite={onToggleFavorite}
+                    />
+                ))}
+            </div>
+        </section>
+    );
+}
+
 function Footer() {
+    const [isWhatsAppOptionsOpen, setIsWhatsAppOptionsOpen] = useState(false);
+
     return (
         <footer className="mt-8 border-t border-gray-200 bg-white text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100">
-            <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 md:px-6 lg:pt-16">
+            <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 text-center md:px-6 md:text-left lg:pt-16">
                 <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
                     <div>
                         <Link
                             href="/"
-                            className="flex items-center gap-2 text-xl font-bold"
+                            className="flex items-center justify-center gap-2 text-xl font-bold md:justify-start"
                         >
-                            <House size={25} className="text-yellow-500" />
+                            <House
+                                size={25}
+                                className="text-yellow-500 dark:text-yellow-400"
+                            />
                             StayFinder
                         </Link>
 
-                        <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400">
+                        <p className="mx-auto mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400 md:mx-0">
                             Find comfortable, affordable, and reliable
                             accommodation for your next stay.
                         </p>
 
-                        <div className="mt-6 flex items-center gap-3">
+                        <div className="mt-6 flex items-center justify-center gap-3 md:justify-start">
                             <a
                                 href="#"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 dark:bg-gray-800 dark:text-gray-300"
+                                aria-label="Facebook"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
                             >
                                 <FacebookIcon />
                             </a>
-
                             <a
                                 href="#"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 dark:bg-gray-800 dark:text-gray-300"
+                                aria-label="Instagram"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
                             >
                                 <InstagramIcon />
                             </a>
-
                             <a
                                 href="#"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 hover:bg-yellow-400 dark:bg-gray-800 dark:text-gray-300"
+                                aria-label="Twitter"
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
                             >
                                 <TwitterIcon />
                             </a>
@@ -625,7 +730,6 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             Explore
                         </h3>
-
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
                             <Link
                                 href="/properties"
@@ -634,22 +738,10 @@ function Footer() {
                                 Find properties
                             </Link>
                             <Link
-                                href="/properties?category=Hotels"
-                                className="block hover:text-yellow-500"
-                            >
-                                Hotels
-                            </Link>
-                            <Link
                                 href="/properties?category=Hostels"
                                 className="block hover:text-yellow-500"
                             >
                                 Hostels
-                            </Link>
-                            <Link
-                                href="/properties?category=Apartments"
-                                className="block hover:text-yellow-500"
-                            >
-                                Apartments
                             </Link>
                             <Link
                                 href="/properties?category=Houses"
@@ -664,7 +756,6 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             StayFinder
                         </h3>
-
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
                             <Link
                                 href="/about"
@@ -703,58 +794,95 @@ function Footer() {
                         <h3 className="text-sm font-bold uppercase tracking-wider">
                             Contact us
                         </h3>
-
                         <div className="mt-4 space-y-4 text-sm text-gray-500 dark:text-gray-400">
-                            <div className="flex items-start gap-3">
+                            <div className="flex items-start justify-center gap-3 md:justify-start">
                                 <MapPin
                                     size={18}
-                                    className="mt-0.5 text-yellow-500"
+                                    className="mt-0.5 shrink-0 text-yellow-500 dark:text-yellow-400"
                                 />
                                 <span>Accra, Ghana</span>
                             </div>
 
                             <a
                                 href="mailto:support@stayfinder.com"
-                                className="flex items-center gap-3 hover:text-yellow-500"
+                                className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
                             >
                                 <Mail
                                     size={18}
                                     className="text-yellow-500"
                                 />
-                                support@stayfinder.com
+                                <span>support@stayfinder.com</span>
                             </a>
 
-                            <a
-                                href="tel:+233543877778"
-                                className="flex items-center gap-3 hover:text-yellow-500"
-                            >
-                                <Phone
-                                    size={18}
-                                    className="text-yellow-500"
-                                />
-                                +233543877778
-                            </a>
+                            <div className="flex flex-col items-center gap-4 md:items-start">
+                                <a
+                                    href="tel:+233543877778"
+                                    className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                                >
+                                    <Phone
+                                        size={18}
+                                        className="shrink-0 text-yellow-500"
+                                    />
+                                    <span>+233 54 387 7778</span>
+                                </a>
+                                <a
+                                    href="tel:+233245851838"
+                                    className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                                >
+                                    <Phone
+                                        size={18}
+                                        className="shrink-0 text-yellow-500"
+                                    />
+                                    <span>+233 24 585 1838</span>
+                                </a>
+                            </div>
 
-                            <a
-                                href="https://wa.me/233543877778"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-3 text-green-600 hover:text-yellow-500"
-                            >
-                                <WhatsAppIcon />
-                                WhatsApp us
-                            </a>
+                            <div className="relative flex flex-col items-center md:items-start">
+                                <button
+                                    type="button"
+                                    aria-expanded={isWhatsAppOptionsOpen}
+                                    onClick={() =>
+                                        setIsWhatsAppOptionsOpen(
+                                            (isOpen) => !isOpen,
+                                        )
+                                    }
+                                    className="flex cursor-pointer items-center justify-center gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400 md:justify-start"
+                                >
+                                    <WhatsAppIcon />
+                                    <span>WhatsApp us</span>
+                                </button>
+
+                                {isWhatsAppOptionsOpen && (
+                                    <div className="mt-2 w-fit rounded-xl border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                                        <a
+                                            href="https://wa.me/233543877778"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                        >
+                                            +233 54 387 7778
+                                        </a>
+                                        <a
+                                            href="https://wa.me/233245851838"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                        >
+                                            +233 24 585 1838
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div className="mt-10 border-t border-gray-200 pb-4 pt-6 dark:border-gray-800">
-                    <div className="flex flex-col gap-4 text-sm text-gray-500 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-base font-medium">
+                <div className="mt-10 border-t border-gray-200 pb-24 pt-5 dark:border-gray-800 md:pb-4 md:pt-6">
+                    <div className="flex flex-col items-center gap-2 text-center text-xs text-gray-500 dark:text-gray-400 sm:flex-row sm:justify-between sm:gap-4 sm:text-sm">
+                        <p className="text-xs font-medium sm:text-sm">
                             © 2026 StayFinder. All rights reserved.
                         </p>
-
-                        <div className="flex gap-6 text-base font-medium">
+                        <div className="flex justify-center gap-4 text-xs font-medium sm:gap-6 sm:text-sm">
                             <Link
                                 href="/terms"
                                 className="hover:text-yellow-500"
@@ -793,7 +921,7 @@ function PropertiesContent() {
         if (!savedFavorites) return;
 
         try {
-            const parsedFavorites = JSON.parse(savedFavorites);
+            const parsedFavorites: unknown = JSON.parse(savedFavorites);
 
             if (Array.isArray(parsedFavorites)) {
                 setFavoriteIds(
@@ -832,34 +960,75 @@ function PropertiesContent() {
         });
     }
 
-    const filteredProperties = properties.filter((property) => {
-        const query = searchQuery.trim().toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
 
-        const matchesCategory =
-            selectedCategory === "All"
-                ? true
-                : selectedCategory === "Favorites"
-                    ? favoriteIds.includes(property.id)
-                    : property.category === selectedCategory;
-
-        const matchesSearch =
+    function matchesSearch(property: Property) {
+        return (
             !query ||
             property.title.toLowerCase().includes(query) ||
             property.subtitle.toLowerCase().includes(query) ||
-            property.category.toLowerCase().includes(query);
+            property.details.toLowerCase().includes(query) ||
+            property.category.toLowerCase().includes(query) ||
+            property.availability.toLowerCase().includes(query)
+        );
+    }
 
-        return matchesCategory && matchesSearch;
-    });
+    const favoriteProperties = properties
+        .filter(
+            (property) =>
+                favoriteIds.includes(property.id) && matchesSearch(property),
+        )
+        .sort(
+            (firstProperty, secondProperty) =>
+                Number(firstProperty.availability === "Fully booked") -
+                Number(secondProperty.availability === "Fully booked"),
+        );
 
-    const pageTitle =
-        selectedCategory === "All"
+    const categorySections = categories
+        .map((category) => ({
+            title: category,
+            category,
+            items: properties
+                .filter(
+                    (property) =>
+                        property.category === category &&
+                        matchesSearch(property),
+                )
+                .sort(
+                    (firstProperty, secondProperty) =>
+                        Number(firstProperty.availability === "Fully booked") -
+                        Number(secondProperty.availability === "Fully booked"),
+                ),
+        }))
+        .filter((section) => section.items.length > 0);
+
+    const isFavoritesView = selectedCategory === "Favorites";
+    const isAllView = selectedCategory === "All";
+
+    const visibleSections = isFavoritesView
+        ? favoriteProperties.length > 0
+            ? [
+                {
+                    title: "Your favourite",
+                    category: "Favorites",
+                    items: favoriteProperties,
+                },
+            ]
+            : []
+        : isAllView
+            ? categorySections
+            : categorySections.filter(
+                (section) => section.category === selectedCategory,
+            );
+
+    const pageTitle = isFavoritesView
+        ? "Your favourite"
+        : isAllView
             ? "All properties"
-            : selectedCategory === "Favorites"
-                ? "Your favourite"
-                : selectedCategory;
+            : selectedCategory;
 
     return (
-        <main className="min-h-screen bg-white pb-28 text-gray-900 dark:bg-gray-950 dark:text-gray-100 md:pb-10">
+        <main className="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
             <ThemeToggle />
 
             {isMenuOpen && (
@@ -874,7 +1043,7 @@ function PropertiesContent() {
                         {isLoggedIn ? (
                             <>
                                 <Link
-                                    href="/wishlists"
+                                    href="/properties?category=Favorites"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
@@ -1011,8 +1180,8 @@ function PropertiesContent() {
                 />
             )}
 
-            <header className="sticky top-0 z-40 bg-white dark:bg-gray-950">
-                <div className="hidden h-24 items-center justify-between gap-8 px-6 md:mx-auto md:flex md:max-w-7xl">
+            <header className="sticky top-0 z-40 bg-white backdrop-blur dark:bg-gray-950">
+                <div className="relative mx-auto hidden h-24 max-w-7xl items-center justify-between gap-8 px-6 md:flex">
                     <Link
                         href="/"
                         className="flex items-center gap-2 text-2xl font-bold"
@@ -1021,7 +1190,7 @@ function PropertiesContent() {
                         StayFinder
                     </Link>
 
-                    <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center overflow-hidden rounded-full border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                    <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center gap-1">
                         <input
                             type="search"
                             value={searchQuery}
@@ -1029,14 +1198,14 @@ function PropertiesContent() {
                                 setSearchQuery(event.target.value)
                             }
                             placeholder="Search for a place"
-                            className="min-w-0 flex-1 rounded-l-full bg-transparent px-4 py-2 text-sm outline-none"
+                            className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
                         />
-
                         <button
                             type="button"
-                            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                            aria-label="Search"
+                            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
                         >
-                            <Search size={16} />
+                            <Search size={18} />
                         </button>
                     </div>
 
@@ -1045,7 +1214,7 @@ function PropertiesContent() {
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <UserCircle size={21} />
                             </Link>
@@ -1054,7 +1223,7 @@ function PropertiesContent() {
                                 type="button"
                                 onClick={() => setIsLoginOpen(true)}
                                 aria-label="Open login"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <UserCircle size={21} />
                             </button>
@@ -1066,23 +1235,23 @@ function PropertiesContent() {
                                 setIsMenuOpen((current) => !current)
                             }
                             aria-label="Open menu"
-                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
                             {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
                         </button>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 px-5 py-3 md:hidden">
+                <div className="flex items-center gap-2 px-4 py-3 md:hidden">
                     <Link
                         href="/"
-                        aria-label="Go back"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center"
+                        aria-label="Back to home"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
-                        <ArrowLeft size={21} />
+                        <ArrowLeft size={22} />
                     </Link>
 
-                    <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-full border border-gray-200 px-1 dark:border-gray-700">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                         <input
                             type="search"
                             value={searchQuery}
@@ -1090,88 +1259,75 @@ function PropertiesContent() {
                                 setSearchQuery(event.target.value)
                             }
                             placeholder="Search for a place"
-                            className="min-w-0 flex-1 rounded-l-full bg-transparent px-4 py-2 text-sm outline-none"
+                            className="h-12 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
                         />
-
                         <button
                             type="button"
                             aria-label="Search"
-                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
                         >
-                            <Search size={15} />
+                            <Search size={19} />
                         </button>
                     </div>
 
                     <button
                         type="button"
-                        onClick={() => setIsMenuOpen((current) => !current)}
+                        onClick={() =>
+                            setIsMenuOpen((current) => !current)
+                        }
                         aria-label="Open menu"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center"
+                        className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
                     >
-                        {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
+                        {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
                     </button>
                 </div>
             </header>
 
-            <section className="mx-auto max-w-7xl px-5 py-8 md:px-6">
+            <section className="mx-auto max-w-7xl px-5 py-8 pb-28 md:px-6 md:pb-8">
                 <div className="mb-8 text-center">
                     <h1 className="text-2xl font-bold md:text-3xl">
                         {pageTitle}
                     </h1>
-
                     <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                         Browse accommodation that matches your needs
                     </p>
                 </div>
 
-                {filteredProperties.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {filteredProperties.map((property) => (
-                            <PropertyCard
-                                key={property.id}
-                                property={property}
-                                isFavorite={favoriteIds.includes(property.id)}
-                                onToggleFavorite={toggleFavorite}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-16 text-center dark:border-gray-700">
-                        <Heart
-                            size={42}
-                            className="mx-auto text-gray-400"
+                {visibleSections.length > 0 ? (
+                    visibleSections.map((section) => (
+                        <PropertySection
+                            key={section.category}
+                            title={section.title}
+                            category={section.category}
+                            items={section.items}
+                            favoriteIds={favoriteIds}
+                            onToggleFavorite={toggleFavorite}
                         />
-
-                        <h2 className="mt-4 text-lg font-bold">
-                            {selectedCategory === "Favorites"
+                    ))
+                ) : (
+                    <div className="py-20 text-center">
+                        <h2 className="text-xl font-bold">
+                            {isFavoritesView
                                 ? "No favourite properties yet"
-                                : "No properties found"}
+                                : "No places found"}
                         </h2>
-
                         <p className="mt-2 text-sm text-gray-500">
-                            {selectedCategory === "Favorites"
+                            {isFavoritesView
                                 ? "Tap the heart icon on a property to save it here."
-                                : "Try searching for a different property or location."}
+                                : "Try a different search term, category, or filter."}
                         </p>
-
-                        <Link
-                            href="/"
-                            className="mt-5 inline-flex rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
-                        >
-                            Explore properties
-                        </Link>
                     </div>
                 )}
             </section>
 
             <Footer />
 
-            <nav className="fixed bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-5 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-950 md:hidden">
                 <Link
                     href="/"
-                    className="flex flex-col items-center gap-1 text-yellow-600"
+                    className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
                 >
-                    <Search size={23} />
+                    <Search size={22} />
                     <span className="text-xs font-medium">Explore</span>
                 </Link>
 
@@ -1179,55 +1335,44 @@ function PropertiesContent() {
                     <>
                         <Link
                             href="/messages"
-                            className="flex flex-col items-center gap-1 text-gray-500 dark:text-gray-400"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageCircle size={23} />
-                            <span className="text-xs font-medium">
-                                Messages
-                            </span>
+                            <MessageCircle size={22} />
+                            <span className="text-xs font-medium">Messages</span>
                         </Link>
-
                         <Link
                             href="/notifications"
-                            className="flex flex-col items-center gap-1 text-gray-500 dark:text-gray-400"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <Bell size={23} />
+                            <Bell size={22} />
                             <span className="text-xs font-medium">
                                 Notifications
                             </span>
                         </Link>
-
                         <Link
                             href="/profile"
-                            className="flex flex-col items-center gap-1 text-gray-500 dark:text-gray-400"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={23} />
-                            <span className="text-xs font-medium">
-                                Profile
-                            </span>
+                            <UserCircle size={22} />
+                            <span className="text-xs font-medium">Profile</span>
                         </Link>
                     </>
                 ) : (
                     <>
                         <Link
                             href="/feedback"
-                            className="flex flex-col items-center gap-1 text-gray-500 dark:text-gray-400"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageSquare size={23} />
-                            <span className="text-xs font-medium">
-                                Feedback
-                            </span>
+                            <MessageSquare size={22} />
+                            <span className="text-xs font-medium">Feedback</span>
                         </Link>
-
                         <button
                             type="button"
                             onClick={() => setIsLoginOpen(true)}
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500 dark:text-gray-400"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={23} />
-                            <span className="text-xs font-medium">
-                                Log in
-                            </span>
+                            <UserCircle size={22} />
+                            <span className="text-xs font-medium">Log in</span>
                         </button>
                     </>
                 )}
