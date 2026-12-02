@@ -381,25 +381,38 @@ export default function MessagesPage() {
     useEffect(() => {
         const viewport = window.visualViewport;
 
-        function updateViewportHeight() {
-            const height = viewport?.height ?? window.innerHeight;
+        function updateViewportValues() {
             document.documentElement.style.setProperty(
                 "--visual-viewport-height",
-                `${height}px`,
+                `${viewport?.height ?? window.innerHeight}px`,
+            );
+            document.documentElement.style.setProperty(
+                "--visual-viewport-offset-top",
+                `${viewport?.offsetTop ?? 0}px`,
+            );
+            document.documentElement.style.setProperty(
+                "--layout-viewport-height",
+                `${window.innerHeight}px`,
             );
         }
 
-        updateViewportHeight();
-        viewport?.addEventListener("resize", updateViewportHeight);
-        viewport?.addEventListener("scroll", updateViewportHeight);
-        window.addEventListener("resize", updateViewportHeight);
+        updateViewportValues();
+        viewport?.addEventListener("resize", updateViewportValues);
+        viewport?.addEventListener("scroll", updateViewportValues);
+        window.addEventListener("resize", updateViewportValues);
 
         return () => {
-            viewport?.removeEventListener("resize", updateViewportHeight);
-            viewport?.removeEventListener("scroll", updateViewportHeight);
-            window.removeEventListener("resize", updateViewportHeight);
+            viewport?.removeEventListener("resize", updateViewportValues);
+            viewport?.removeEventListener("scroll", updateViewportValues);
+            window.removeEventListener("resize", updateViewportValues);
             document.documentElement.style.removeProperty(
                 "--visual-viewport-height",
+            );
+            document.documentElement.style.removeProperty(
+                "--visual-viewport-offset-top",
+            );
+            document.documentElement.style.removeProperty(
+                "--layout-viewport-height",
             );
         };
     }, []);
@@ -665,20 +678,23 @@ export default function MessagesPage() {
                 <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
                     <Link
                         href="/"
-                        className="flex shrink-0 items-center gap-2 text-xl font-bold md:text-2xl"
+                        className="flex shrink-0 items-center gap-1.5 text-lg font-bold md:gap-2 md:text-2xl"
                     >
-                        <House size={30} className="text-yellow-500" />
+                        <House
+                            size={25}
+                            className="h-6 w-6 text-yellow-500 md:h-[30px] md:w-[30px]"
+                        />
                         StayFinder
                     </Link>
 
-                    <div className="flex items-center gap-3 md:gap-4">
+                    <div className="flex items-center gap-2 md:gap-4">
                         <Link
                             href="/notifications"
                             aria-label="Open notifications"
-                            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                         >
                             <Bell
-                                size={25}
+                                size={22}
                                 className="md:h-[21px] md:w-[21px]"
                             />
                         </Link>
@@ -687,10 +703,10 @@ export default function MessagesPage() {
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
-                                className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                             >
                                 <UserCircle
-                                    size={25}
+                                    size={22}
                                     className="md:h-[21px] md:w-[21px]"
                                 />
                             </Link>
@@ -698,10 +714,10 @@ export default function MessagesPage() {
                             <Link
                                 href="/login"
                                 aria-label="Log in"
-                                className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                             >
                                 <UserCircle
-                                    size={25}
+                                    size={22}
                                     className="md:h-[21px] md:w-[21px]"
                                 />
                             </Link>
@@ -711,16 +727,16 @@ export default function MessagesPage() {
                             type="button"
                             onClick={() => setIsMenuOpen((open) => !open)}
                             aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-                            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
                         >
                             {isMenuOpen ? (
                                 <X
-                                    size={25}
+                                    size={22}
                                     className="md:h-[21px] md:w-[21px]"
                                 />
                             ) : (
                                 <Menu
-                                    size={25}
+                                    size={22}
                                     className="md:h-[21px] md:w-[21px]"
                                 />
                             )}
@@ -872,7 +888,7 @@ export default function MessagesPage() {
 
                                 <div
                                     ref={messagesContainerRef}
-                                    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-gray-50/70 p-4 pb-6 dark:bg-gray-950/40 md:p-6"
+                                    className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-gray-50/70 p-4 pb-24 dark:bg-gray-950/40 md:p-6 md:pb-6"
                                 >
                                     {selectedConversation.messages.map((message) => (
                                         <div
@@ -922,7 +938,11 @@ export default function MessagesPage() {
 
                                 <form
                                     onSubmit={handleSendMessage}
-                                    className="sticky bottom-0 z-20 flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-gray-800 dark:bg-gray-900 md:p-4"
+                                    style={{
+                                        bottom:
+                                            "max(0px, calc(var(--layout-viewport-height, 100dvh) - var(--visual-viewport-height, 100dvh) - var(--visual-viewport-offset-top, 0px)))",
+                                    }}
+                                    className="fixed inset-x-0 z-30 flex shrink-0 items-center gap-2 border-t border-gray-200 bg-white p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-gray-800 dark:bg-gray-900 md:static md:z-auto md:p-4"
                                 >
                                     <input
                                         type="text"
