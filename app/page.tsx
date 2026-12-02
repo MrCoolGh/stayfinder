@@ -54,6 +54,9 @@ const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 
 const allFilterOptions = [...categories, ...filters];
 
+const profileImage =
+    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
+
 const initialProperties: Property[] = [
   {
     id: 3,
@@ -318,9 +321,7 @@ function NotificationsButton() {
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-      }
+      if (event.key === "Escape") setIsOpen(false);
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -1095,19 +1096,6 @@ export default function HomePage() {
                 {isLoggedIn ? (
                     <>
                       <Link
-                          href="/properties?category=Favorites"
-                          onClick={() => {
-                            setActiveCategory("Favorites");
-                            setActiveFilter("");
-                            setIsMenuOpen(false);
-                          }}
-                          className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      >
-                        <Heart size={21} />
-                        <span>Wishlists</span>
-                      </Link>
-
-                      <Link
                           href="/messages"
                           onClick={() => setIsMenuOpen(false)}
                           className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
@@ -1267,7 +1255,11 @@ export default function HomePage() {
                       aria-label="Open profile"
                       className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                   >
-                    <UserCircle size={19} />
+                    <img
+                        src={profileImage}
+                        alt="Your profile"
+                        className="h-9 w-9 rounded-full object-cover"
+                    />
                   </Link>
               ) : (
                   <button
@@ -1365,7 +1357,7 @@ export default function HomePage() {
         <Footer />
 
         {/* Mobile bottom navigation */}
-        <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+        <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
           <button
               type="button"
               onClick={() => {
@@ -1375,7 +1367,7 @@ export default function HomePage() {
               className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
           >
             <Search size={20} />
-            <span className="text-xs font-medium">Explore</span>
+            <span className="text-[11px] font-medium">Explore</span>
           </button>
 
           {isLoggedIn ? (
@@ -1385,15 +1377,38 @@ export default function HomePage() {
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
                   <MessageCircle size={20} />
-                  <span className="text-xs font-medium">Messages</span>
+                  <span className="text-[11px] font-medium">Messages</span>
                 </Link>
+
+                <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory("Favorites");
+                      setActiveFilter("");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    aria-label="Open wishlists"
+                    className={`flex cursor-pointer flex-col items-center gap-1 ${
+                        activeCategory === "Favorites"
+                            ? "text-yellow-600"
+                            : "text-gray-500"
+                    }`}
+                >
+                  <Heart size={20} />
+                  <span className="text-[11px] font-medium">Wishlists</span>
+                </button>
 
                 <Link
                     href="/profile"
+                    aria-label="Open profile"
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
-                  <UserCircle size={20} />
-                  <span className="text-xs font-medium">Profile</span>
+                  <img
+                      src={profileImage}
+                      alt="Your profile"
+                      className="h-6 w-6 rounded-full object-cover"
+                  />
+                  <span className="text-[11px] font-medium">Profile</span>
                 </Link>
               </>
           ) : (
@@ -1403,7 +1418,7 @@ export default function HomePage() {
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
                   <MessageSquare size={20} />
-                  <span className="text-xs font-medium">Feedback</span>
+                  <span className="text-[11px] font-medium">Feedback</span>
                 </Link>
 
                 <button
@@ -1412,7 +1427,7 @@ export default function HomePage() {
                     className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                 >
                   <UserCircle size={20} />
-                  <span className="text-xs font-medium">Log in</span>
+                  <span className="text-[11px] font-medium">Log in</span>
                 </button>
               </>
           )}
