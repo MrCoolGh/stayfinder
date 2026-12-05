@@ -126,7 +126,19 @@ export default function LoginPage() {
     }
 
     return (
-        <main className="grid h-screen min-h-0 overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:grid-cols-2 lg:overflow-hidden">
+        <main className="login-split grid h-screen min-h-0 overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:overflow-hidden">
+            <style>{`
+                @media (min-width: 1024px) {
+                    main.login-split {
+                        display: grid;
+                        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+                    }
+                    main.login-split > section {
+                        min-width: 0;
+                    }
+                }
+            `}</style>
+
             {toast && (
                 <Toast
                     type={toast.type}
@@ -135,7 +147,7 @@ export default function LoginPage() {
                 />
             )}
 
-            <section className="hidden items-center justify-center bg-white px-5 pt-8 pb-5 dark:bg-gray-950 lg:flex lg:h-screen lg:min-h-0 lg:flex-col lg:items-stretch lg:justify-between lg:overflow-hidden lg:border-r lg:border-gray-200 lg:px-8 lg:py-6 dark:lg:border-gray-800 xl:px-12 xl:py-8">
+            <section className="hidden items-center justify-center bg-white px-5 pt-8 pb-5 dark:bg-gray-950 lg:flex lg:h-screen lg:min-h-0 lg:min-w-0 lg:flex-col lg:items-stretch lg:justify-between lg:overflow-hidden lg:border-r lg:border-gray-200 lg:px-8 lg:py-6 dark:lg:border-gray-800 xl:px-12 xl:py-8">
                 <Link
                     href="/"
                     aria-label="StayFinder home"
@@ -151,7 +163,7 @@ export default function LoginPage() {
                     />
                 </Link>
 
-                <div className="hidden flex-1 items-center lg:grid lg:grid-rows-[auto_1fr] lg:gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
+                <div className="hidden min-w-0 flex-1 items-center lg:grid lg:grid-rows-[auto_1fr] lg:gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
                     <div className="relative z-10">
                         <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400 xl:mb-4 xl:text-sm">
                             Welcome to StayFinder
@@ -175,8 +187,8 @@ export default function LoginPage() {
                 </div>
             </section>
 
-            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-3 xl:px-12">
-                <div className="w-full max-w-md lg:my-auto lg:max-w-lg">
+            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:min-w-0 lg:overflow-y-auto lg:px-8 lg:py-3 xl:px-12">
+                <div className="w-full max-w-md lg:my-auto lg:max-w-md">
                     <Link
                         href="/"
                         aria-label="StayFinder home"

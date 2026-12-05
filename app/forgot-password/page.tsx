@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
         message: string;
     } | null>(null);
 
-    function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setToast(null);
 
@@ -43,16 +43,27 @@ export default function ForgotPasswordPage() {
         setIsSubmitting(true);
         setToast({
             type: "success",
-            message: "Password reset instructions will be sent to your email.",
+            message:
+                "If an account exists for that email, reset instructions will be sent.",
         });
 
-        window.setTimeout(() => {
-            setIsSubmitting(false);
-        }, 1200);
+        window.setTimeout(() => setIsSubmitting(false), 1200);
     }
 
     return (
-        <main className="grid min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
+        <main className="forgot-password-split grid min-h-screen overflow-y-auto bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-screen lg:min-h-0 lg:overflow-hidden">
+            <style>{`
+                @media (min-width: 1024px) {
+                    main.forgot-password-split {
+                        display: grid;
+                        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+                    }
+                    main.forgot-password-split > section {
+                        min-width: 0;
+                    }
+                }
+            `}</style>
+
             {toast && (
                 <Toast
                     type={toast.type}
@@ -77,7 +88,7 @@ export default function ForgotPasswordPage() {
                     />
                 </Link>
 
-                <div className="hidden flex-1 items-center lg:grid lg:grid-rows-[auto_1fr] lg:gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
+                <div className="hidden min-w-0 flex-1 items-center lg:grid lg:grid-rows-[auto_1fr] lg:gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
                     <div className="relative z-10">
                         <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400 xl:mb-4 xl:text-sm">
                             Welcome to StayFinder
@@ -87,8 +98,8 @@ export default function ForgotPasswordPage() {
                             <span className="text-amber-500">home.</span>
                         </h1>
                         <p className="mt-3 max-w-sm text-sm leading-6 text-gray-600 dark:text-gray-300 xl:mt-5 xl:text-base xl:leading-7">
-                            Discover comfortable places to stay and make your
-                            next move with confidence.
+                            We’ll help you get back to finding your next place
+                            to call home.
                         </p>
                     </div>
 
@@ -101,8 +112,8 @@ export default function ForgotPasswordPage() {
                 </div>
             </section>
 
-            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-4 xl:px-12">
-                <div className="w-full max-w-md lg:my-auto lg:max-w-lg">
+            <section className="flex min-h-screen items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-3 xl:px-12">
+                <div className="my-auto w-full max-w-md">
                     <Link
                         href="/"
                         aria-label="StayFinder home"
@@ -111,44 +122,40 @@ export default function ForgotPasswordPage() {
                         <Image
                             src={logo}
                             alt="StayFinder"
-                            width={104}
-                            height={104}
+                            width={88}
+                            height={88}
                             priority
-                            className="h-24 w-24 object-contain"
+                            className="h-20 w-20 object-contain"
                         />
                     </Link>
 
                     <Link
                         href="/login"
-                        className="mb-8 flex w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-4"
+                        className="mb-3 hidden w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:flex lg:text-xs"
                     >
                         <ArrowLeft size={18} />
-                        Back to login
+                        Back to log in
                     </Link>
 
                     <div className="mb-8 text-center lg:mb-5">
-                        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
-                            Reset password
-                        </p>
-                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl lg:text-3xl">
+                        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl lg:text-3xl">
                             Forgot your password?
-                        </h2>
-                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300 sm:text-base lg:mt-1 lg:text-sm lg:leading-5">
-                            Enter the email address connected to your account
-                            and we’ll send you instructions to reset your
-                            password.
+                        </h1>
+                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300 sm:text-base lg:mt-2 lg:text-sm">
+                            Enter your email address and we’ll send you
+                            instructions to reset your password.
                         </p>
                     </div>
 
                     <form
-                        onSubmit={handleForgotPassword}
+                        onSubmit={handleSubmit}
                         noValidate
                         className="space-y-4 lg:space-y-3"
                     >
                         <div>
                             <label
                                 htmlFor="email"
-                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1.5 lg:text-xs"
+                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1 lg:text-xs"
                             >
                                 Email address
                             </label>
@@ -164,7 +171,7 @@ export default function ForgotPasswordPage() {
                                     type="email"
                                     placeholder="you@example.com"
                                     autoComplete="email"
-                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-12 lg:rounded-xl lg:text-sm"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-10 lg:rounded-xl lg:text-sm"
                                 />
                             </div>
                         </div>
@@ -172,7 +179,7 @@ export default function ForgotPasswordPage() {
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-12 lg:rounded-xl lg:text-sm"
+                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-10 lg:rounded-xl lg:text-sm"
                         >
                             {isSubmitting
                                 ? "Sending instructions..."
@@ -180,13 +187,13 @@ export default function ForgotPasswordPage() {
                         </button>
                     </form>
 
-                    <p className="mt-7 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-4">
-                        Remember your password?{" "}
+                    <p className="mt-7 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-5 lg:text-xs">
+                        Remembered your password?{" "}
                         <Link
                             href="/login"
                             className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
                         >
-                            Sign in
+                            Log in
                         </Link>
                     </p>
                 </div>
