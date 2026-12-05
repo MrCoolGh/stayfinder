@@ -126,7 +126,7 @@ export default function LoginPage() {
     }
 
     return (
-        <main className="grid min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
+        <main className="grid h-screen min-h-0 overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:grid-cols-2 lg:overflow-hidden">
             {toast && (
                 <Toast
                     type={toast.type}
