@@ -1,30 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
-    ArrowRight,
+    ArrowLeft,
     Eye,
     EyeOff,
-    House,
     LockKeyhole,
     Mail,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
-
-function AppleIcon() {
-    return (
-        <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-        >
-            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.09.8 1.19-.24 2.33-.93 3.6-.84 1.53.12 2.68.72 3.43 1.8-3.17 1.9-2.42 6.07.49 7.23-.58 1.52-1.33 3.01-2.61 3.98ZM12.03 7.25C11.88 4.99 13.71 3.13 15.87 3c.3 2.62-2.38 4.56-3.84 4.25Z" />
-        </svg>
-    );
-}
+import collage from "../image/stayfinder_collage.svg";
+import logo from "../image/stayfinder_icon.svg";
 
 function GoogleIcon() {
     return (
@@ -54,6 +42,20 @@ function GoogleIcon() {
     );
 }
 
+function AppleIcon() {
+    return (
+        <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.09.8 1.19-.24 2.33-.93 3.6-.84 1.53.12 2.68.72 3.43 1.8-3.17 1.9-2.42 6.07.49 7.23-.58 1.52-1.33 3.01-2.61 3.98ZM12.03 7.25C11.88 4.99 13.71 3.13 15.87 3c.3 2.62-2.38 4.56-3.84 4.25Z" />
+        </svg>
+    );
+}
+
 export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,6 +67,8 @@ export default function LoginPage() {
     function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setToast(null);
+
+        if (isSubmitting) return;
 
         const formData = new FormData(event.currentTarget);
         const email = String(formData.get("email") ?? "").trim();
@@ -97,7 +101,6 @@ export default function LoginPage() {
         }
 
         setIsSubmitting(true);
-
         setToast({
             type: "success",
             message: "Login successful. Welcome back to StayFinder!",
@@ -123,7 +126,7 @@ export default function LoginPage() {
     }
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-3">
+        <main className="grid h-[100svh] overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-auto lg:min-h-screen lg:overflow-visible lg:grid-cols-2">
             {toast && (
                 <Toast
                     type={toast.type}
@@ -132,161 +135,208 @@ export default function LoginPage() {
                 />
             )}
 
-            <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white px-4 py-4 shadow-xl sm:px-6">
-                <div className="mb-4 flex justify-center">
+            <section className="hidden min-h-screen flex-col justify-between bg-white px-10 py-10 dark:bg-gray-950 lg:flex lg:border-r lg:border-gray-200 dark:lg:border-gray-800 xl:px-14">
+                <Link
+                    href="/"
+                    aria-label="StayFinder home"
+                    className="inline-flex w-fit"
+                >
+                    <Image
+                        src={logo}
+                        alt="StayFinder"
+                        width={56}
+                        height={56}
+                        priority
+                        className="h-14 w-14 object-contain"
+                    />
+                </Link>
+
+                <div className="grid flex-1 grid-cols-[0.9fr_1.1fr] items-center gap-2">
+                    <div className="relative z-10">
+                        <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
+                            Welcome to StayFinder
+                        </p>
+                        <h1 className="text-5xl font-bold leading-[1.12] text-gray-950 dark:text-white xl:text-6xl">
+                            Find a place that feels like{" "}
+                            <span className="text-amber-500">home.</span>
+                        </h1>
+                        <p className="mt-5 max-w-sm text-base leading-7 text-gray-600 dark:text-gray-300">
+                            Discover comfortable places to stay and make your
+                            next move with confidence.
+                        </p>
+                    </div>
+
+                    <Image
+                        src={collage}
+                        alt="StayFinder accommodation collage"
+                        priority
+                        className="h-auto w-full object-contain"
+                    />
+                </div>
+            </section>
+
+            <section className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain bg-white px-5 py-5 dark:bg-gray-950 sm:px-8 lg:min-h-screen lg:items-center lg:justify-center lg:overflow-visible lg:px-12 lg:py-8">
+                <div className="my-auto mx-auto w-full max-w-md">
                     <Link
                         href="/"
-                        className="flex items-center gap-2 text-lg font-bold text-gray-900"
+                        aria-label="StayFinder home"
+                        className="relative -top-1 mb-3 flex justify-center lg:hidden"
                     >
-                        <House size={21} className="text-yellow-500" />
-                        StayFinder
+                        <Image
+                            src={logo}
+                            alt="StayFinder"
+                            width={88}
+                            height={88}
+                            priority
+                            className="h-20 w-20 object-contain"
+                        />
                     </Link>
-                </div>
 
-                <h1 className="text-center text-xl font-bold tracking-tight text-gray-900">
-                    Sign in to your account
-                </h1>
+                    <Link
+                        href="/"
+                        className="mb-5 hidden w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:flex"
+                    >
+                        <ArrowLeft size={18} />
+                        Back to home
+                    </Link>
 
-                <p className="mt-1 text-center text-xs text-gray-500">
-                    Continue exploring properties and managing your StayFinder
-                    account.
-                </p>
-
-                <form
-                    onSubmit={handleLogin}
-                    noValidate
-                    className="mt-4 space-y-3"
-                >
-                    <div>
-                        <label
-                            htmlFor="email"
-                            className="mb-1.5 block text-xs font-semibold text-gray-700"
-                        >
-                            Email address
-                        </label>
-
-                        <div className="relative">
-                            <Mail
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-
-                            <input
-                                id="email"
-                                name="email"
-                                type="email"
-                                placeholder="you@example.com"
-                                autoComplete="email"
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                            />
-                        </div>
+                    <div className="mb-6 text-center lg:mb-8">
+                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+                            Log in to StayFinder
+                        </h2>
+                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300 sm:text-base">
+                            Welcome back. Enter your details to continue.
+                        </p>
                     </div>
 
-                    <div>
-                        <div className="mb-1.5 flex items-center justify-between">
+                    <form
+                        onSubmit={handleLogin}
+                        noValidate
+                        className="space-y-4"
+                    >
+                        <div>
                             <label
-                                htmlFor="password"
-                                className="block text-xs font-semibold text-gray-700"
+                                htmlFor="email"
+                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200"
                             >
-                                Password
+                                Email address
                             </label>
 
-                            <Link
-                                href="/forgot-password"
-                                className="text-[11px] font-semibold text-yellow-600 hover:text-yellow-700"
-                            >
-                                Forgot password?
-                            </Link>
+                            <div className="relative">
+                                <Mail
+                                    size={18}
+                                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                                />
+                                <input
+                                    id="email"
+                                    name="email"
+                                    type="email"
+                                    placeholder="you@example.com"
+                                    autoComplete="email"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
+                                />
+                            </div>
                         </div>
 
-                        <div className="relative">
-                            <LockKeyhole
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
+                        <div>
+                            <div className="mb-2 flex items-center justify-between">
+                                <label
+                                    htmlFor="password"
+                                    className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
+                                >
+                                    Password
+                                </label>
 
-                            <input
-                                id="password"
-                                name="password"
-                                type={showPassword ? "text" : "password"}
-                                placeholder="Enter your password"
-                                autoComplete="current-password"
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                            />
+                                <Link
+                                    href="/forgot-password"
+                                    className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                                >
+                                    Forgot password?
+                                </Link>
+                            </div>
 
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowPassword((current) => !current)
-                                }
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-700"
-                                aria-label={
-                                    showPassword
-                                        ? "Hide password"
-                                        : "Show password"
-                                }
-                            >
-                                {showPassword ? (
-                                    <EyeOff size={16} />
-                                ) : (
-                                    <Eye size={16} />
-                                )}
-                            </button>
+                            <div className="relative">
+                                <LockKeyhole
+                                    size={18}
+                                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                                />
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type={showPassword ? "text" : "password"}
+                                    placeholder="Enter your password"
+                                    autoComplete="current-password"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setShowPassword((current) => !current)
+                                    }
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
+                                    aria-label={
+                                        showPassword
+                                            ? "Hide password"
+                                            : "Show password"
+                                    }
+                                >
+                                    {showPassword ? (
+                                        <EyeOff size={18} />
+                                    ) : (
+                                        <Eye size={18} />
+                                    )}
+                                </button>
+                            </div>
                         </div>
+
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            {isSubmitting ? "Signing in..." : "Log in"}
+                        </button>
+                    </form>
+
+                    <div className="my-5 flex items-center gap-4 lg:my-6">
+                        <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                            Or continue with
+                        </span>
+                        <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                     </div>
 
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        {isSubmitting ? "Signing in..." : "Sign in"}
-                        {!isSubmitting && <ArrowRight size={16} />}
-                    </button>
-                </form>
+                    <div className="grid grid-cols-2 gap-3">
+                        <button
+                            type="button"
+                            onClick={handleGoogleLogin}
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
+                        >
+                            <GoogleIcon />
+                            <span>Google</span>
+                        </button>
 
-                <div className="my-4 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-gray-200" />
+                        <button
+                            type="button"
+                            onClick={handleAppleLogin}
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
+                        >
+                            <AppleIcon />
+                            <span>Apple</span>
+                        </button>
+                    </div>
 
-                    <span className="text-[11px] font-medium text-gray-400">
-                        OR
-                    </span>
-
-                    <div className="h-px flex-1 bg-gray-200" />
+                    <p className="mt-5 pb-2 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-7">
+                        Don&apos;t have an account?{" "}
+                        <Link
+                            href="/signup"
+                            className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                        >
+                            Create an account
+                        </Link>
+                    </p>
                 </div>
-
-                <div className="flex items-center justify-center gap-3">
-                    <button
-                        type="button"
-                        onClick={handleGoogleLogin}
-                        aria-label="Sign in with Google"
-                        title="Sign in with Google"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white transition hover:bg-gray-50"
-                    >
-                        <GoogleIcon />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleAppleLogin}
-                        aria-label="Sign in with Apple"
-                        title="Sign in with Apple"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-black transition hover:bg-gray-50"
-                    >
-                        <AppleIcon />
-                    </button>
-                </div>
-
-                <p className="mt-4 text-center text-xs text-gray-500">
-                    Don&apos;t have an account?{" "}
-                    <Link
-                        href="/signup"
-                        className="font-semibold text-yellow-600 hover:text-yellow-700"
-                    >
-                        Create one
-                    </Link>
-                </p>
-            </div>
+            </section>
         </main>
     );
 }
