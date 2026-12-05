@@ -185,16 +185,16 @@ export default function LoginPage() {
                         <Image
                             src={logo}
                             alt="StayFinder"
-                            width={104}
-                            height={104}
+                            width={88}
+                            height={88}
                             priority
-                            className="h-24 w-24 object-contain"
+                            className="h-20 w-20 object-contain"
                         />
                     </Link>
 
                     <Link
                         href="/"
-                        className="mb-8 flex w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-3 lg:text-xs"
+                        className="hidden w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-3 lg:flex lg:text-xs"
                     >
                         <ArrowLeft size={18} />
                         Back to home
