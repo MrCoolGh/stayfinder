@@ -126,7 +126,7 @@ export default function LoginPage() {
     }
 
     return (
-        <main className="grid h-[100svh] overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-auto lg:min-h-screen lg:overflow-visible lg:grid-cols-2">
+        <main className="grid min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
             {toast && (
                 <Toast
                     type={toast.type}
@@ -135,7 +135,7 @@ export default function LoginPage() {
                 />
             )}
 
-            <section className="hidden min-h-screen flex-col justify-between bg-white px-10 py-10 dark:bg-gray-950 lg:flex lg:border-r lg:border-gray-200 dark:lg:border-gray-800 xl:px-14">
+            <section className="hidden items-center justify-center bg-white px-5 pt-8 pb-5 dark:bg-gray-950 lg:flex lg:h-screen lg:min-h-0 lg:flex-col lg:items-stretch lg:justify-between lg:overflow-hidden lg:border-r lg:border-gray-200 lg:px-8 lg:py-6 dark:lg:border-gray-800 xl:px-12 xl:py-8">
                 <Link
                     href="/"
                     aria-label="StayFinder home"
@@ -144,23 +144,23 @@ export default function LoginPage() {
                     <Image
                         src={logo}
                         alt="StayFinder"
-                        width={56}
-                        height={56}
+                        width={72}
+                        height={72}
                         priority
                         className="h-14 w-14 object-contain"
                     />
                 </Link>
 
-                <div className="grid flex-1 grid-cols-[0.9fr_1.1fr] items-center gap-2">
+                <div className="hidden flex-1 items-center lg:grid lg:grid-rows-[auto_1fr] lg:gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
                     <div className="relative z-10">
-                        <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400">
+                        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400 xl:mb-4 xl:text-sm">
                             Welcome to StayFinder
                         </p>
-                        <h1 className="text-5xl font-bold leading-[1.12] text-gray-950 dark:text-white xl:text-6xl">
+                        <h1 className="text-4xl font-bold leading-[1.08] text-gray-950 dark:text-white xl:text-5xl 2xl:text-6xl">
                             Find a place that feels like{" "}
                             <span className="text-amber-500">home.</span>
                         </h1>
-                        <p className="mt-5 max-w-sm text-base leading-7 text-gray-600 dark:text-gray-300">
+                        <p className="mt-3 max-w-sm text-sm leading-6 text-gray-600 dark:text-gray-300 xl:mt-5 xl:text-base xl:leading-7">
                             Discover comfortable places to stay and make your
                             next move with confidence.
                         </p>
@@ -170,37 +170,37 @@ export default function LoginPage() {
                         src={collage}
                         alt="StayFinder accommodation collage"
                         priority
-                        className="h-auto w-full object-contain"
+                        className="mx-auto h-auto max-h-[34vh] w-auto max-w-full object-contain xl:max-h-[58vh] xl:w-full"
                     />
                 </div>
             </section>
 
-            <section className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain bg-white px-5 py-5 dark:bg-gray-950 sm:px-8 lg:min-h-screen lg:items-center lg:justify-center lg:overflow-visible lg:px-12 lg:py-8">
-                <div className="my-auto mx-auto w-full max-w-md">
+            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-4 xl:px-12">
+                <div className="w-full max-w-md lg:my-auto lg:max-w-lg">
                     <Link
                         href="/"
                         aria-label="StayFinder home"
-                        className="relative -top-1 mb-3 flex justify-center lg:hidden"
+                        className="mb-2 flex justify-center lg:hidden"
                     >
                         <Image
                             src={logo}
                             alt="StayFinder"
-                            width={88}
-                            height={88}
+                            width={104}
+                            height={104}
                             priority
-                            className="h-20 w-20 object-contain"
+                            className="h-24 w-24 object-contain"
                         />
                     </Link>
 
                     <Link
                         href="/"
-                        className="mb-5 hidden w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:flex"
+                        className="mb-8 flex w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-4"
                     >
                         <ArrowLeft size={18} />
                         Back to home
                     </Link>
 
-                    <div className="mb-6 text-center lg:mb-8">
+                    <div className="mb-8 text-center lg:mb-5">
                         <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
                             Log in to StayFinder
                         </h2>
@@ -212,12 +212,12 @@ export default function LoginPage() {
                     <form
                         onSubmit={handleLogin}
                         noValidate
-                        className="space-y-4"
+                        className="space-y-4 lg:space-y-3"
                     >
                         <div>
                             <label
                                 htmlFor="email"
-                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200"
+                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1.5"
                             >
                                 Email address
                             </label>
@@ -233,13 +233,13 @@ export default function LoginPage() {
                                     type="email"
                                     placeholder="you@example.com"
                                     autoComplete="email"
-                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-12"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <div className="mb-2 flex items-center justify-between">
+                            <div className="mb-2 flex items-center justify-between lg:mb-1.5">
                                 <label
                                     htmlFor="password"
                                     className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
@@ -266,7 +266,7 @@ export default function LoginPage() {
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
-                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-12"
                                 />
                                 <button
                                     type="button"
@@ -292,13 +292,13 @@ export default function LoginPage() {
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-12"
                         >
                             {isSubmitting ? "Signing in..." : "Log in"}
                         </button>
                     </form>
 
-                    <div className="my-5 flex items-center gap-4 lg:my-6">
+                    <div className="my-6 flex items-center gap-4 lg:my-4">
                         <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                         <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
                             Or continue with
@@ -310,7 +310,7 @@ export default function LoginPage() {
                         <button
                             type="button"
                             onClick={handleGoogleLogin}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-11"
                         >
                             <GoogleIcon />
                             <span>Google</span>
@@ -319,14 +319,14 @@ export default function LoginPage() {
                         <button
                             type="button"
                             onClick={handleAppleLogin}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-11"
                         >
                             <AppleIcon />
                             <span>Apple</span>
                         </button>
                     </div>
 
-                    <p className="mt-5 pb-2 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-7">
+                    <p className="mt-7 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-4">
                         Don&apos;t have an account?{" "}
                         <Link
                             href="/signup"
