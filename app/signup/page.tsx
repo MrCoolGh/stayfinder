@@ -1,23 +1,31 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
+    ArrowLeft,
     ArrowRight,
     Building2,
     Eye,
     EyeOff,
-    House,
     LockKeyhole,
     Mail,
     Phone,
     Search,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
+import collage from "../image/stayfinder_signup_collage.svg";
+import logo from "../image/stayfinder_icon.svg";
 
 function GoogleIcon() {
     return (
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+        >
             <path
                 fill="#4285F4"
                 d="M21.35 12.27c0-.74-.07-1.45-.2-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.29Z"
@@ -66,6 +74,8 @@ export default function SignupPage() {
         event.preventDefault();
         setToast(null);
 
+        if (isSubmitting) return;
+
         const formData = new FormData(event.currentTarget);
         const fullName = String(formData.get("fullName") ?? "").trim();
         const email = String(formData.get("email") ?? "").trim();
@@ -92,9 +102,7 @@ export default function SignupPage() {
             return;
         }
 
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             setToast({
                 type: "error",
                 message: "Please enter a valid email address.",
@@ -135,7 +143,6 @@ export default function SignupPage() {
         }
 
         setIsSubmitting(true);
-
         setToast({
             type: "success",
             message: "Your account has been created successfully.",
@@ -161,7 +168,7 @@ export default function SignupPage() {
     }
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-3">
+        <main className="grid min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
             {toast && (
                 <Toast
                     type={toast.type}
@@ -170,378 +177,397 @@ export default function SignupPage() {
                 />
             )}
 
-            <div className="w-full max-w-lg rounded-3xl border border-gray-100 bg-white px-4 py-4 shadow-xl sm:px-6 md:px-7">
-                <div className="mb-3 flex justify-center">
+            <section className="hidden items-center justify-center bg-white px-8 py-8 dark:bg-gray-950 lg:flex lg:h-screen lg:min-h-0 lg:flex-col lg:items-stretch lg:justify-between lg:overflow-hidden lg:border-r lg:border-gray-200 dark:lg:border-gray-800 xl:px-12">
+                <Link
+                    href="/"
+                    aria-label="StayFinder home"
+                    className="inline-flex w-fit"
+                >
+                    <Image
+                        src={logo}
+                        alt="StayFinder"
+                        width={56}
+                        height={56}
+                        priority
+                        className="h-14 w-14 object-contain"
+                    />
+                </Link>
+
+                <div className="grid flex-1 grid-rows-[auto_1fr] items-center gap-4 xl:grid-cols-[0.9fr_1.1fr] xl:grid-rows-1 xl:gap-2">
+                    <div className="relative z-10">
+                        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-400 xl:mb-4 xl:text-sm">
+                            Welcome to StayFinder
+                        </p>
+                        <h1 className="text-4xl font-bold leading-[1.08] text-gray-950 dark:text-white xl:text-5xl 2xl:text-6xl">
+                            Find a place that feels like{" "}
+                            <span className="text-amber-500">home.</span>
+                        </h1>
+                        <p className="mt-3 max-w-sm text-sm leading-6 text-gray-600 dark:text-gray-300 xl:mt-5 xl:text-base xl:leading-7">
+                            Discover comfortable places to stay and make your
+                            next move with confidence.
+                        </p>
+                    </div>
+
+                    <Image
+                        src={collage}
+                        alt="StayFinder accommodation collage"
+                        priority
+                        className="mx-auto h-auto max-h-[34vh] w-auto max-w-full object-contain xl:max-h-[58vh] xl:w-full"
+                    />
+                </div>
+            </section>
+
+            <section className="flex min-h-screen items-center justify-center bg-white px-5 py-5 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-2 xl:px-12">
+                <div className="my-auto w-full max-w-md lg:my-auto lg:max-w-lg">
                     <Link
                         href="/"
-                        className="flex items-center gap-2 text-lg font-bold text-gray-900"
+                        aria-label="StayFinder home"
+                        className="mb-2 flex justify-center lg:hidden"
                     >
-                        <House size={21} className="text-yellow-500" />
-                        StayFinder
+                        <Image
+                            src={logo}
+                            alt="StayFinder"
+                            width={104}
+                            height={104}
+                            priority
+                            className="h-24 w-24 object-contain"
+                        />
                     </Link>
-                </div>
 
-                <h1 className="text-center text-xl font-bold tracking-tight text-gray-900">
-                    Create your account
-                </h1>
+                    <div className="mb-5 text-center lg:mb-3">
+                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl lg:text-3xl xl:text-4xl">
+                            Create your account
+                        </h2>
+                        <p className="mt-1.5 text-sm leading-6 text-gray-500 dark:text-gray-300">
+                            Join us and find the right accommodation
+                        </p>
+                    </div>
 
-                <p className="mt-1 text-center text-xs text-gray-500">
-                    Join us and find the right accommodation
-                </p>
+                    <form
+                        onSubmit={handleSignup}
+                        noValidate
+                        className="space-y-3 lg:space-y-1.5"
+                    >
+                        <input
+                            type="hidden"
+                            name="accountType"
+                            value={accountType}
+                        />
 
-                <form
-                    onSubmit={handleSignup}
-                    noValidate
-                    className="mt-4 space-y-3"
-                >
-                    <input
-                        type="hidden"
-                        name="accountType"
-                        value={accountType}
-                    />
+                        <div>
+                            <label className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1 lg:text-xs">
+                                I want to register as
+                            </label>
 
-                    <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                            I want to register as
-                        </label>
-
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <button
-                                type="button"
-                                onClick={() => setAccountType("seeker")}
-                                className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-left transition ${
-                                    accountType === "seeker"
-                                        ? "border-black bg-black text-white"
-                                        : "border-gray-200 hover:border-gray-400"
-                                }`}
-                            >
-                                <Search
-                                    size={18}
-                                    className={
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setAccountType("seeker")}
+                                    aria-pressed={accountType === "seeker"}
+                                    className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-left transition lg:p-1.5 ${
                                         accountType === "seeker"
-                                            ? "text-yellow-400"
-                                            : "text-gray-400"
-                                    }
-                                />
-
-                                <span>
-                                    <span
-                                        className={`block text-xs font-semibold ${
+                                            ? "border-amber-400 bg-amber-400 text-gray-950"
+                                            : "border-gray-300 bg-white hover:border-amber-400 dark:border-gray-700 dark:bg-gray-900"
+                                    }`}
+                                >
+                                    <Search
+                                        size={18}
+                                        className={
                                             accountType === "seeker"
-                                                ? "text-white"
-                                                : "text-gray-900"
-                                        }`}
-                                    >
-                                        Seeker
+                                                ? "text-gray-950"
+                                                : "text-gray-400"
+                                        }
+                                    />
+                                    <span>
+                                        <span className="block text-sm font-semibold lg:text-xs">
+                                            Seeker
+                                        </span>
+                                        <span
+                                            className={`block text-xs lg:text-[10px] ${
+                                                accountType === "seeker"
+                                                    ? "text-gray-800"
+                                                    : "text-gray-500 dark:text-gray-400"
+                                            }`}
+                                        >
+                                            Find accommodation
+                                        </span>
                                     </span>
+                                </button>
 
-                                    <span
-                                        className={`block text-[11px] ${
-                                            accountType === "seeker"
-                                                ? "text-gray-300"
-                                                : "text-gray-500"
-                                        }`}
-                                    >
-                                        Find accommodation
-                                    </span>
-                                </span>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => setAccountType("advertiser")}
-                                className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-left transition ${
-                                    accountType === "advertiser"
-                                        ? "border-black bg-black text-white"
-                                        : "border-gray-200 hover:border-gray-400"
-                                }`}
-                            >
-                                <Building2
-                                    size={18}
-                                    className={
+                                <button
+                                    type="button"
+                                    onClick={() => setAccountType("advertiser")}
+                                    aria-pressed={accountType === "advertiser"}
+                                    className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-left transition lg:p-1.5 ${
                                         accountType === "advertiser"
-                                            ? "text-yellow-400"
-                                            : "text-gray-400"
-                                    }
-                                />
-
-                                <span>
-                                    <span
-                                        className={`block text-xs font-semibold ${
-                                            accountType === "advertiser"
-                                                ? "text-white"
-                                                : "text-gray-900"
-                                        }`}
-                                    >
-                                        Advertiser
-                                    </span>
-
-                                    <span
-                                        className={`block text-[11px] ${
-                                            accountType === "advertiser"
-                                                ? "text-gray-300"
-                                                : "text-gray-500"
-                                        }`}
-                                    >
-                                        List properties
-                                    </span>
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label
-                            htmlFor="fullName"
-                            className="mb-1.5 block text-xs font-semibold text-gray-700"
-                        >
-                            Full name
-                        </label>
-
-                        <input
-                            id="fullName"
-                            name="fullName"
-                            type="text"
-                            placeholder="Enter your full name"
-                            autoComplete="name"
-                            className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <div>
-                            <label
-                                htmlFor="email"
-                                className="mb-1.5 block text-xs font-semibold text-gray-700"
-                            >
-                                Email address
-                            </label>
-
-                            <div className="relative">
-                                <Mail
-                                    size={16}
-                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    placeholder="you@example.com"
-                                    autoComplete="email"
-                                    className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label
-                                htmlFor="phone"
-                                className="mb-1.5 block text-xs font-semibold text-gray-700"
-                            >
-                                Phone number
-                            </label>
-
-                            <div className="relative">
-                                <Phone
-                                    size={16}
-                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-
-                                <input
-                                    id="phone"
-                                    name="phone"
-                                    type="tel"
-                                    placeholder="024 000 0000"
-                                    autoComplete="tel"
-                                    className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <div>
-                            <label
-                                htmlFor="password"
-                                className="mb-1.5 block text-xs font-semibold text-gray-700"
-                            >
-                                Password
-                            </label>
-
-                            <div className="relative">
-                                <LockKeyhole
-                                    size={16}
-                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-
-                                <input
-                                    id="password"
-                                    name="password"
-                                    type={showPassword ? "text" : "password"}
-                                    placeholder="Create a password"
-                                    minLength={8}
-                                    autoComplete="new-password"
-                                    className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowPassword((current) => !current)
-                                    }
-                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-700"
-                                    aria-label={
-                                        showPassword
-                                            ? "Hide password"
-                                            : "Show password"
-                                    }
+                                            ? "border-amber-400 bg-amber-400 text-gray-950"
+                                            : "border-gray-300 bg-white hover:border-amber-400 dark:border-gray-700 dark:bg-gray-900"
+                                    }`}
                                 >
-                                    {showPassword ? (
-                                        <EyeOff size={16} />
-                                    ) : (
-                                        <Eye size={16} />
-                                    )}
-                                </button>
-                            </div>
-
-                            <p className="mt-1 text-[11px] text-gray-400">
-                                At least 8 characters.
-                            </p>
-                        </div>
-
-                        <div>
-                            <label
-                                htmlFor="confirmPassword"
-                                className="mb-1.5 block text-xs font-semibold text-gray-700"
-                            >
-                                Confirm password
-                            </label>
-
-                            <div className="relative">
-                                <LockKeyhole
-                                    size={16}
-                                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-
-                                <input
-                                    id="confirmPassword"
-                                    name="confirmPassword"
-                                    type={
-                                        showConfirmPassword
-                                            ? "text"
-                                            : "password"
-                                    }
-                                    placeholder="Confirm your password"
-                                    minLength={8}
-                                    autoComplete="new-password"
-                                    className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none transition hover:border-yellow-400 focus:border-yellow-500 focus:bg-white focus:ring-4 focus:ring-yellow-500/10"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowConfirmPassword(
-                                            (current) => !current,
-                                        )
-                                    }
-                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-700"
-                                    aria-label={
-                                        showConfirmPassword
-                                            ? "Hide password"
-                                            : "Show password"
-                                    }
-                                >
-                                    {showConfirmPassword ? (
-                                        <EyeOff size={16} />
-                                    ) : (
-                                        <Eye size={16} />
-                                    )}
+                                    <Building2
+                                        size={18}
+                                        className={
+                                            accountType === "advertiser"
+                                                ? "text-gray-950"
+                                                : "text-gray-400"
+                                        }
+                                    />
+                                    <span>
+                                        <span className="block text-sm font-semibold lg:text-xs">
+                                            Advertiser
+                                        </span>
+                                        <span
+                                            className={`block text-xs lg:text-[10px] ${
+                                                accountType === "advertiser"
+                                                    ? "text-gray-800"
+                                                    : "text-gray-500 dark:text-gray-400"
+                                            }`}
+                                        >
+                                            List properties
+                                        </span>
+                                    </span>
                                 </button>
                             </div>
                         </div>
-                    </div>
 
-                    <div className="flex items-start gap-2">
-                        <input
-                            id="terms"
-                            name="terms"
-                            type="checkbox"
-                            className="mt-0.5 h-3.5 w-3.5 cursor-pointer accent-yellow-500"
-                        />
+                        <div>
+                            <label
+                                htmlFor="fullName"
+                                className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-0.5 lg:text-xs"
+                            >
+                                Full name
+                            </label>
+                            <input
+                                id="fullName"
+                                name="fullName"
+                                type="text"
+                                placeholder="Enter your full name"
+                                autoComplete="name"
+                                className="h-12 w-full rounded-2xl border border-gray-300 bg-white px-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-8 lg:rounded-lg lg:text-xs"
+                            />
+                        </div>
 
-                        <label
-                            htmlFor="terms"
-                            className="text-[11px] leading-4 text-gray-500"
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-1.5">
+                            <div>
+                                <label
+                                    htmlFor="email"
+                                    className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-0.5 lg:text-xs"
+                                >
+                                    Email address
+                                </label>
+                                <div className="relative">
+                                    <Mail
+                                        size={17}
+                                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 lg:left-3"
+                                    />
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        placeholder="you@example.com"
+                                        autoComplete="email"
+                                        className="h-12 w-full rounded-2xl border border-gray-300 bg-white pl-11 pr-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-8 lg:rounded-lg lg:pl-9 lg:text-xs"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="phone"
+                                    className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-0.5 lg:text-xs"
+                                >
+                                    Phone number
+                                </label>
+                                <div className="relative">
+                                    <Phone
+                                        size={17}
+                                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 lg:left-3"
+                                    />
+                                    <input
+                                        id="phone"
+                                        name="phone"
+                                        type="tel"
+                                        placeholder="024 000 0000"
+                                        autoComplete="tel"
+                                        className="h-12 w-full rounded-2xl border border-gray-300 bg-white pl-11 pr-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-8 lg:rounded-lg lg:pl-9 lg:text-xs"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-1.5">
+                            <div>
+                                <label
+                                    htmlFor="password"
+                                    className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-0.5 lg:text-xs"
+                                >
+                                    Password
+                                </label>
+                                <div className="relative">
+                                    <LockKeyhole
+                                        size={17}
+                                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 lg:left-3"
+                                    />
+                                    <input
+                                        id="password"
+                                        name="password"
+                                        type={showPassword ? "text" : "password"}
+                                        placeholder="Create a password"
+                                        minLength={8}
+                                        autoComplete="new-password"
+                                        className="h-12 w-full rounded-2xl border border-gray-300 bg-white pl-11 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-8 lg:rounded-lg lg:pl-9 lg:pr-8 lg:text-xs"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowPassword((current) => !current)
+                                        }
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white lg:right-2"
+                                        aria-label={
+                                            showPassword
+                                                ? "Hide password"
+                                                : "Show password"
+                                        }
+                                    >
+                                        {showPassword ? (
+                                            <EyeOff size={16} />
+                                        ) : (
+                                            <Eye size={16} />
+                                        )}
+                                    </button>
+                                </div>
+                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 lg:mt-0.5 lg:text-[10px]">
+                                    At least 8 characters.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="confirmPassword"
+                                    className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-0.5 lg:text-xs"
+                                >
+                                    Confirm password
+                                </label>
+                                <div className="relative">
+                                    <LockKeyhole
+                                        size={17}
+                                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 lg:left-3"
+                                    />
+                                    <input
+                                        id="confirmPassword"
+                                        name="confirmPassword"
+                                        type={
+                                            showConfirmPassword
+                                                ? "text"
+                                                : "password"
+                                        }
+                                        placeholder="Confirm password"
+                                        minLength={8}
+                                        autoComplete="new-password"
+                                        className="h-12 w-full rounded-2xl border border-gray-300 bg-white pl-11 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-8 lg:rounded-lg lg:pl-9 lg:pr-8 lg:text-xs"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowConfirmPassword(
+                                                (current) => !current,
+                                            )
+                                        }
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white lg:right-2"
+                                        aria-label={
+                                            showConfirmPassword
+                                                ? "Hide password"
+                                                : "Show password"
+                                        }
+                                    >
+                                        {showConfirmPassword ? (
+                                            <EyeOff size={16} />
+                                        ) : (
+                                            <Eye size={16} />
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-start gap-2 pt-1 lg:gap-1.5 lg:pt-0">
+                            <input
+                                id="terms"
+                                name="terms"
+                                type="checkbox"
+                                className="mt-0.5 h-4 w-4 cursor-pointer accent-amber-500 lg:h-3 lg:w-3"
+                            />
+                            <label
+                                htmlFor="terms"
+                                className="text-xs leading-5 text-gray-600 dark:text-gray-300 lg:text-[10px] lg:leading-4"
+                            >
+                                I agree to the{" "}
+                                <Link
+                                    href="/terms"
+                                    className="font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                                >
+                                    Terms of Service
+                                </Link>{" "}
+                                and{" "}
+                                <Link
+                                    href="/privacy"
+                                    className="font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                                >
+                                    Privacy Policy
+                                </Link>
+                                .
+                            </label>
+                        </div>
+
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-9 lg:rounded-lg lg:text-xs"
                         >
-                            I agree to the{" "}
-                            <Link
-                                href="/terms"
-                                className="font-semibold text-yellow-600 hover:text-yellow-700"
-                            >
-                                Terms of Service
-                            </Link>{" "}
-                            and{" "}
-                            <Link
-                                href="/privacy"
-                                className="font-semibold text-yellow-600 hover:text-yellow-700"
-                            >
-                                Privacy Policy
-                            </Link>
-                            .
-                        </label>
+                            {isSubmitting ? "Creating account..." : "Create account"}
+                            {!isSubmitting && <ArrowRight size={15} />}
+                        </button>
+                    </form>
+
+                    <div className="my-4 flex items-center gap-4 lg:my-2">
+                        <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400 lg:text-[10px]">
+                            Or continue with
+                        </span>
+                        <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                     </div>
 
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                        {isSubmitting ? "Creating account..." : "Create account"}
-                        {!isSubmitting && <ArrowRight size={16} />}
-                    </button>
-                </form>
+                    <div className="grid grid-cols-2 gap-3 lg:gap-2">
+                        <button
+                            type="button"
+                            onClick={handleGoogleSignup}
+                            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-8 lg:rounded-lg lg:text-xs"
+                        >
+                            <GoogleIcon />
+                            <span>Google</span>
+                        </button>
 
-                <div className="my-3 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-gray-200" />
-                    <span className="text-[11px] font-medium text-gray-400">
-                        OR
-                    </span>
-                    <div className="h-px flex-1 bg-gray-200" />
+                        <button
+                            type="button"
+                            onClick={handleAppleSignup}
+                            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-8 lg:rounded-lg lg:text-xs"
+                        >
+                            <AppleIcon />
+                            <span>Apple</span>
+                        </button>
+                    </div>
+
+                    <p className="mt-4 pb-2 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-2 lg:pb-1 lg:text-xs">
+                        Already have an account?{" "}
+                        <Link
+                            href="/login"
+                            className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                        >
+                            Sign in
+                        </Link>
+                    </p>
                 </div>
-
-                <div className="flex items-center justify-center gap-3">
-                    <button
-                        type="button"
-                        onClick={handleGoogleSignup}
-                        aria-label="Sign up with Google"
-                        title="Sign up with Google"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white transition hover:bg-gray-50"
-                    >
-                        <GoogleIcon />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={handleAppleSignup}
-                        aria-label="Sign up with Apple"
-                        title="Sign up with Apple"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-black transition hover:bg-gray-50"
-                    >
-                        <AppleIcon />
-                    </button>
-                </div>
-
-                <p className="mt-3 text-center text-xs text-gray-500">
-                    Already have an account?{" "}
-                    <Link
-                        href="/login"
-                        className="font-semibold text-yellow-600 hover:text-yellow-700"
-                    >
-                        Sign in
-                    </Link>
-                </p>
-            </div>
+            </section>
         </main>
     );
 }

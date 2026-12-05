@@ -175,7 +175,7 @@ export default function LoginPage() {
                 </div>
             </section>
 
-            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-4 xl:px-12">
+            <section className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-white px-5 py-8 dark:bg-gray-950 sm:px-8 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-3 xl:px-12">
                 <div className="w-full max-w-md lg:my-auto lg:max-w-lg">
                     <Link
                         href="/"
@@ -194,17 +194,17 @@ export default function LoginPage() {
 
                     <Link
                         href="/"
-                        className="mb-8 flex w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-4"
+                        className="mb-8 flex w-fit items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-amber-700 dark:text-gray-300 dark:hover:text-amber-400 lg:mb-3 lg:text-xs"
                     >
                         <ArrowLeft size={18} />
                         Back to home
                     </Link>
 
-                    <div className="mb-8 text-center lg:mb-5">
-                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+                    <div className="mb-8 text-center lg:mb-3">
+                        <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl lg:text-3xl">
                             Log in to StayFinder
                         </h2>
-                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300 sm:text-base">
+                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300 sm:text-base lg:mt-1 lg:text-sm lg:leading-5">
                             Welcome back. Enter your details to continue.
                         </p>
                     </div>
@@ -212,12 +212,12 @@ export default function LoginPage() {
                     <form
                         onSubmit={handleLogin}
                         noValidate
-                        className="space-y-4 lg:space-y-3"
+                        className="space-y-4 lg:space-y-2.5"
                     >
                         <div>
                             <label
                                 htmlFor="email"
-                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1.5"
+                                className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:mb-1 lg:text-xs"
                             >
                                 Email address
                             </label>
@@ -233,23 +233,23 @@ export default function LoginPage() {
                                     type="email"
                                     placeholder="you@example.com"
                                     autoComplete="email"
-                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-12"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-10 lg:rounded-xl lg:text-sm"
                                 />
                             </div>
                         </div>
 
                         <div>
-                            <div className="mb-2 flex items-center justify-between lg:mb-1.5">
+                            <div className="mb-2 flex items-center justify-between lg:mb-1">
                                 <label
                                     htmlFor="password"
-                                    className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
+                                    className="block text-sm font-semibold text-gray-700 dark:text-gray-200 lg:text-xs"
                                 >
                                     Password
                                 </label>
 
                                 <Link
                                     href="/forgot-password"
-                                    className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                                    className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 lg:text-xs"
                                 >
                                     Forgot password?
                                 </Link>
@@ -266,7 +266,7 @@ export default function LoginPage() {
                                     type={showPassword ? "text" : "password"}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
-                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-12"
+                                    className="h-14 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-base text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500 lg:h-10 lg:rounded-xl lg:text-sm"
                                 />
                                 <button
                                     type="button"
@@ -292,25 +292,25 @@ export default function LoginPage() {
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-12"
+                            className="flex h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60 lg:h-10 lg:rounded-xl lg:text-sm"
                         >
                             {isSubmitting ? "Signing in..." : "Log in"}
                         </button>
                     </form>
 
-                    <div className="my-6 flex items-center gap-4 lg:my-4">
+                    <div className="my-6 flex items-center gap-4 lg:my-3">
                         <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400 lg:text-[10px]">
                             Or continue with
                         </span>
                         <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-3 lg:gap-2">
                         <button
                             type="button"
                             onClick={handleGoogleLogin}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-11"
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
                         >
                             <GoogleIcon />
                             <span>Google</span>
@@ -319,14 +319,14 @@ export default function LoginPage() {
                         <button
                             type="button"
                             onClick={handleAppleLogin}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-11"
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
                         >
                             <AppleIcon />
                             <span>Apple</span>
                         </button>
                     </div>
 
-                    <p className="mt-7 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-4">
+                    <p className="mt-7 text-center text-sm text-gray-600 dark:text-gray-300 lg:mt-3 lg:text-xs">
                         Don&apos;t have an account?{" "}
                         <Link
                             href="/signup"
