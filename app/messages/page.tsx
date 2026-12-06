@@ -5,18 +5,19 @@ import {
     useRef,
     useState,
     type FormEvent,
-    type ReactNode,
 } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     Bell,
     Bot,
     BriefcaseBusiness,
+    CalendarDays,
     CircleHelp,
     Heart,
     House,
-    LogIn,
     LogOut,
     Menu,
     MessageCircle,
@@ -29,6 +30,7 @@ import {
     X,
 } from "lucide-react";
 import ThemeToggle from "../components/theme-toggle";
+import logo from "../image/stayfinder_icon.svg";
 
 type ChatMessage = {
     id: number;
@@ -58,6 +60,37 @@ type AdminContact = {
     isVerified: true;
     isAdmin: true;
 };
+
+type NotificationItem = {
+    id: number;
+    title: string;
+    message: string;
+    isRead: boolean;
+};
+
+const profileImage =
+    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
+
+const initialNotifications: NotificationItem[] = [
+    {
+        id: 3,
+        title: "New message",
+        message: "You have a new message from a host.",
+        isRead: false,
+    },
+    {
+        id: 1,
+        title: "Booking confirmed",
+        message: "Your East Legon house booking is confirmed.",
+        isRead: true,
+    },
+    {
+        id: 2,
+        title: "Welcome to StayFinder",
+        message: "Your account is ready to use.",
+        isRead: true,
+    },
+];
 
 const assistantConversation: Conversation = {
     id: 999,
@@ -189,9 +222,6 @@ const initialConversations: Conversation[] = [
     },
 ];
 
-const profileImage =
-    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
-
 function VerifiedBadge({
                            color,
                            label,
@@ -322,28 +352,11 @@ function NewChatModal({
     );
 }
 
-function MenuLink({
-                      href,
-                      onClick,
-                      children,
-                  }: {
-    href: string;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Link
-            href={href}
-            onClick={onClick}
-            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-        >
-            {children}
-        </Link>
-    );
-}
-
 export default function MessagesPage() {
+    const router = useRouter();
     const [conversations, setConversations] = useState(initialConversations);
+    const [notifications, setNotifications] =
+        useState<NotificationItem[]>(initialNotifications);
     const [selectedConversationId, setSelectedConversationId] = useState<
         number | null
     >(null);
@@ -352,25 +365,19 @@ export default function MessagesPage() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [isNewChatOpen, setIsNewChatOpen] = useState(false);
-    const [isLoggedIn, setIsLoggedIn] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [chatError, setChatError] = useState("");
 
     const messagesContainerRef = useRef<HTMLDivElement>(null);
-    const notificationsRef = useRef<HTMLDivElement>(null);
 
     const selectedConversation =
         conversations.find(
             (conversation) => conversation.id === selectedConversationId,
         ) ?? null;
 
-    const unreadConversations = conversations.filter(
-        (conversation) => conversation.unread > 0,
-    );
-    const unreadCount = unreadConversations.reduce(
-        (total, conversation) => total + conversation.unread,
-        0,
-    );
+    const unreadCount = notifications.filter(
+        (notification) => !notification.isRead,
+    ).length;
 
     useEffect(() => {
         const panel = messagesContainerRef.current;
@@ -433,28 +440,14 @@ export default function MessagesPage() {
     useEffect(() => {
         if (!isNotificationsOpen) return;
 
-        function handlePointerDown(event: PointerEvent) {
-            if (
-                event.target instanceof Node &&
-                !notificationsRef.current?.contains(event.target)
-            ) {
-                setIsNotificationsOpen(false);
-            }
-        }
-
         function handleKeyDown(event: KeyboardEvent) {
             if (event.key === "Escape") {
                 setIsNotificationsOpen(false);
             }
         }
 
-        document.addEventListener("pointerdown", handlePointerDown);
         document.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDown);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
+        return () => document.removeEventListener("keydown", handleKeyDown);
     }, [isNotificationsOpen]);
 
     const filteredConversations = conversations.filter((conversation) => {
@@ -470,12 +463,30 @@ export default function MessagesPage() {
     function selectConversation(conversationId: number) {
         setSelectedConversationId(conversationId);
         setChatError("");
+        setIsNotificationsOpen(false);
         setConversations((current) =>
             current.map((conversation) =>
                 conversation.id === conversationId
                     ? { ...conversation, unread: 0 }
                     : conversation,
             ),
+        );
+    }
+
+    function selectNotification(notificationId: number) {
+        setNotifications((current) =>
+            current.map((notification) =>
+                notification.id === notificationId
+                    ? { ...notification, isRead: true }
+                    : notification,
+            ),
+        );
+        setIsNotificationsOpen(false);
+    }
+
+    function removeNotification(notificationId: number) {
+        setNotifications((current) =>
+            current.filter((notification) => notification.id !== notificationId),
         );
     }
 
@@ -622,86 +633,184 @@ export default function MessagesPage() {
         setIsMenuOpen(false);
     }
 
+    function toggleMenu() {
+        setIsNotificationsOpen(false);
+        setIsMenuOpen((open) => !open);
+    }
+
+    function toggleNotifications() {
+        setIsMenuOpen(false);
+        setIsNotificationsOpen((open) => !open);
+    }
+
     return (
-        <main className="flex h-[var(--visual-viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+        <main
+            className={`flex h-[var(--visual-viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 ${
+                selectedConversation ? "pb-0" : "pb-20"
+            } md:pb-0`}
+        >
             {isMenuOpen && (
-                <div className="fixed inset-0 z-[70]" onClick={closeMenu}>
+                <div
+                    className="fixed inset-0 z-[70]"
+                    onClick={closeMenu}
+                >
                     <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900"
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <MenuLink href="/" onClick={closeMenu}>
-                            <Search size={21} />
-                            <span>Explore</span>
-                        </MenuLink>
+                        <Link
+                            href="/messages"
+                            onClick={closeMenu}
+                            className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
+                        >
+                            <MessageCircle size={21} />
+                            <span>Messages</span>
+                        </Link>
 
-                        <MenuLink href="/feedback" onClick={closeMenu}>
-                            <MessageSquare size={21} />
-                            <span>Feedback</span>
-                        </MenuLink>
+                        <Link
+                            href="/bookings"
+                            onClick={closeMenu}
+                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <CalendarDays size={21} />
+                            <span>Bookings</span>
+                        </Link>
+
+                        <Link
+                            href="/properties?category=Favorites"
+                            onClick={closeMenu}
+                            className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
+                        >
+                            <Heart size={21} />
+                            <span>Wishlists</span>
+                        </Link>
+
+                        <Link
+                            href="/account-settings"
+                            onClick={closeMenu}
+                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <Settings size={21} />
+                            <span>Account settings</span>
+                        </Link>
 
                         <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
 
-                        {isLoggedIn ? (
-                            <>
-                                <MenuLink
-                                    href="/properties?category=Favorites"
-                                    onClick={closeMenu}
+                        <Link
+                            href="/help"
+                            onClick={closeMenu}
+                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <CircleHelp size={21} />
+                            <span>Help Center</span>
+                        </Link>
+
+                        <Link
+                            href="/feedback"
+                            onClick={closeMenu}
+                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <MessageSquare size={21} />
+                            <span>Feedback</span>
+                        </Link>
+
+                        <Link
+                            href="/signup"
+                            onClick={closeMenu}
+                            className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <BriefcaseBusiness size={21} />
+                            <span>Become an Advertiser</span>
+                        </Link>
+
+                        <ThemeToggle variant="menu" />
+
+                        <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                closeMenu();
+                                router.push("/");
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <LogOut size={21} />
+                            <span>Log out</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {isNotificationsOpen && (
+                <div
+                    className="fixed inset-0 z-[70]"
+                    onClick={() => setIsNotificationsOpen(false)}
+                >
+                    <div
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        {notifications.length > 0 ? (
+                            notifications.map((notification) => (
+                                <div
+                                    key={notification.id}
+                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                        notification.isRead
+                                            ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                            : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                    }`}
                                 >
-                                    <Heart size={21} />
-                                    <span>Wishlists</span>
-                                </MenuLink>
-
-                                <MenuLink
-                                    href="/account-settings"
-                                    onClick={closeMenu}
-                                >
-                                    <Settings size={21} />
-                                    <span>Account settings</span>
-                                </MenuLink>
-
-                                <MenuLink href="/help" onClick={closeMenu}>
-                                    <CircleHelp size={21} />
-                                    <span>Help Center</span>
-                                </MenuLink>
-
-                                <ThemeToggle variant="menu" />
-
-                                <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsLoggedIn(false);
-                                        closeMenu();
-                                    }}
-                                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
-                                    <LogOut size={21} />
-                                    <span>Log out</span>
-                                </button>
-                            </>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            selectNotification(notification.id)
+                                        }
+                                        aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
+                                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                    >
+                                        <Bell
+                                            size={21}
+                                            className="shrink-0 text-gray-700 dark:text-gray-200"
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                            <span
+                                                className={`block ${
+                                                    notification.isRead
+                                                        ? "font-normal text-gray-900 dark:text-gray-100"
+                                                        : "font-semibold text-gray-950 dark:text-gray-950"
+                                                }`}
+                                            >
+                                                {notification.title}
+                                            </span>
+                                            <span
+                                                className={`block text-sm ${
+                                                    notification.isRead
+                                                        ? "text-gray-600 dark:text-gray-300"
+                                                        : "text-gray-600 dark:text-gray-950"
+                                                }`}
+                                            >
+                                                {notification.message}
+                                            </span>
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            removeNotification(notification.id)
+                                        }
+                                        aria-label={`Remove ${notification.title} notification`}
+                                        className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            ))
                         ) : (
-                            <>
-                                <MenuLink href="/help" onClick={closeMenu}>
-                                    <CircleHelp size={21} />
-                                    <span>Help Center</span>
-                                </MenuLink>
-
-                                <ThemeToggle variant="menu" />
-
-                                <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
-                                <MenuLink href="/signup" onClick={closeMenu}>
-                                    <BriefcaseBusiness size={21} />
-                                    <span>Become an Advertiser</span>
-                                </MenuLink>
-
-                                <MenuLink href="/login" onClick={closeMenu}>
-                                    <LogIn size={21} />
-                                    <span>Log in or sign up</span>
-                                </MenuLink>
-                            </>
+                            <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
+                                <Bell size={21} />
+                                <span>No notifications yet</span>
+                            </div>
                         )}
                     </div>
                 </div>
@@ -714,35 +823,81 @@ export default function MessagesPage() {
                 />
             )}
 
-            <header className="relative z-40 h-20 shrink-0 bg-white backdrop-blur dark:bg-gray-950">
-                <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
-                    <Link
-                        href="/"
-                        className="flex shrink-0 items-center gap-1.5 text-lg font-bold md:gap-2 md:text-xl"
-                    >
-                        <House
-                            size={25}
-                            className="h-6 w-6 text-yellow-500 md:h-7 md:w-7"
+            <header className="sticky top-0 z-40 hidden shrink-0 bg-white backdrop-blur dark:bg-gray-950 md:block">
+                <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
+                    <Link href="/" className="flex items-center gap-2">
+                        <Image
+                            src={logo}
+                            alt="StayFinder"
+                            width={160}
+                            height={56}
+                            priority
+                            className="h-12 w-auto object-contain"
                         />
-                        StayFinder
                     </Link>
 
-                    <div className="flex items-center gap-2 md:gap-4">
-                        <div ref={notificationsRef} className="relative">
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={toggleNotifications}
+                            aria-label="Open notifications"
+                            aria-expanded={isNotificationsOpen}
+                            className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+                        >
+                            <Bell size={20} />
+                            {unreadCount > 0 && (
+                                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                                    {unreadCount > 9 ? "9+" : unreadCount}
+                                </span>
+                            )}
+                        </button>
+
+                        <Link
+                            href="/profile"
+                            aria-label="Open profile"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+                        >
+                            <img
+                                src={profileImage}
+                                alt="Your profile"
+                                className="h-9 w-9 rounded-full object-cover"
+                            />
+                        </Link>
+
+                        <button
+                            type="button"
+                            onClick={toggleMenu}
+                            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+                            aria-expanded={isMenuOpen}
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+                        >
+                            {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            {!selectedConversation && (
+                <header className="sticky top-0 z-40 shrink-0 bg-white dark:bg-gray-950 md:hidden">
+                    <div className="flex h-16 items-center justify-between gap-2 px-4">
+                        <button
+                            type="button"
+                            onClick={() => router.back()}
+                            aria-label="Go back"
+                            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
+                        >
+                            <ArrowLeft size={20} />
+                        </button>
+
+                        <div className="flex items-center gap-2">
                             <button
                                 type="button"
-                                onClick={() =>
-                                    setIsNotificationsOpen((open) => !open)
-                                }
+                                onClick={toggleNotifications}
                                 aria-label="Open notifications"
                                 aria-expanded={isNotificationsOpen}
-                                aria-controls="notifications-popover"
-                                className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+                                className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
                             >
-                                <Bell
-                                    size={22}
-                                    className="md:h-5 md:w-5"
-                                />
+                                <Bell size={18} />
                                 {unreadCount > 0 && (
                                     <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
                                         {unreadCount > 9 ? "9+" : unreadCount}
@@ -750,140 +905,26 @@ export default function MessagesPage() {
                                 )}
                             </button>
 
-                            {isNotificationsOpen && (
-                                <section
-                                    id="notifications-popover"
-                                    role="dialog"
-                                    aria-label="Your notifications"
-                                    className="absolute right-0 top-full z-[60] mt-3 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900"
-                                >
-                                    <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                                        <h2 className="font-semibold">
-                                            Your notifications
-                                        </h2>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setIsNotificationsOpen(false)
-                                            }
-                                            aria-label="Close notifications"
-                                            className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-                                        >
-                                            <X size={18} />
-                                        </button>
-                                    </div>
-
-                                    {unreadConversations.length > 0 ? (
-                                        <div className="max-h-80 overflow-y-auto p-2">
-                                            {unreadConversations.map(
-                                                (conversation) => (
-                                                    <button
-                                                        key={conversation.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            selectConversation(
-                                                                conversation.id,
-                                                            );
-                                                            setIsNotificationsOpen(
-                                                                false,
-                                                            );
-                                                        }}
-                                                        className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800"
-                                                    >
-                                                        <UserAvatar
-                                                            conversation={
-                                                                conversation
-                                                            }
-                                                        />
-                                                        <span className="min-w-0 flex-1">
-                                                            <span className="block text-sm font-semibold">
-                                                                New message from{" "}
-                                                                {
-                                                                    conversation.name
-                                                                }
-                                                            </span>
-                                                            <span className="mt-1 block truncate text-xs text-gray-500 dark:text-gray-400">
-                                                                {
-                                                                    conversation.lastMessage
-                                                                }
-                                                            </span>
-                                                            <span className="mt-1 block text-[11px] text-gray-400">
-                                                                {
-                                                                    conversation.property
-                                                                }
-                                                            </span>
-                                                        </span>
-                                                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-yellow-400 px-1 text-[11px] font-bold text-gray-900">
-                                                            {conversation.unread}
-                                                        </span>
-                                                    </button>
-                                                ),
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                                            You&apos;re all caught up.
-                                        </p>
-                                    )}
-
-                                    <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
-                                        <Link
-                                            href="/notifications"
-                                            onClick={() =>
-                                                setIsNotificationsOpen(false)
-                                            }
-                                            className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
-                                        >
-                                            View all notifications
-                                        </Link>
-                                    </div>
-                                </section>
-                            )}
+                            <button
+                                type="button"
+                                onClick={toggleMenu}
+                                aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+                                aria-expanded={isMenuOpen}
+                                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
+                            >
+                                {isMenuOpen ? (
+                                    <X size={20} />
+                                ) : (
+                                    <Menu size={20} />
+                                )}
+                            </button>
                         </div>
-
-                        {isLoggedIn ? (
-                            <Link
-                                href="/profile"
-                                aria-label="Open profile"
-                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
-                            >
-                                <img
-                                    src={profileImage}
-                                    alt="Your profile"
-                                    className="h-9 w-9 rounded-full object-cover"
-                                />
-                            </Link>
-                        ) : (
-                            <Link
-                                href="/login"
-                                aria-label="Log in"
-                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
-                            >
-                                <UserCircle
-                                    size={22}
-                                    className="md:h-[21px] md:w-[21px]"
-                                />
-                            </Link>
-                        )}
-
-                        <button
-                            type="button"
-                            onClick={() => setIsMenuOpen((open) => !open)}
-                            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-                            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
-                        >
-                            {isMenuOpen ? (
-                                <X size={22} className="md:h-5 md:w-5" />
-                            ) : (
-                                <Menu size={22} className="md:h-5 md:w-5" />
-                            )}
-                        </button>
                     </div>
-                </div>
-            </header>
+                </header>
+            )}
 
             <section className="mx-auto flex min-h-0 w-full flex-1 flex-col md:block md:max-w-7xl md:px-6 md:py-4">
-                <div className="grid h-[calc(var(--visual-viewport-height,100dvh)-80px)] min-h-0 flex-1 overflow-hidden border-y border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 md:h-[min(620px,calc(100dvh-150px))] md:min-h-[400px] md:flex-none md:grid-cols-[340px_1fr] md:rounded-2xl md:border md:shadow-sm">
+                <div className="grid h-full min-h-0 flex-1 overflow-hidden border-y border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 md:h-[min(620px,calc(100dvh-120px))] md:min-h-[400px] md:flex-none md:grid-cols-[340px_1fr] md:rounded-2xl md:border md:shadow-sm">
                     <aside
                         className={`${
                             selectedConversation ? "hidden md:flex" : "flex"
@@ -904,9 +945,7 @@ export default function MessagesPage() {
                                         type="search"
                                         value={conversationSearch}
                                         onChange={(event) =>
-                                            setConversationSearch(
-                                                event.target.value,
-                                            )
+                                            setConversationSearch(event.target.value)
                                         }
                                         placeholder="Search messages"
                                         aria-label="Search conversations"
@@ -938,9 +977,7 @@ export default function MessagesPage() {
                                             key={conversation.id}
                                             type="button"
                                             onClick={() =>
-                                                selectConversation(
-                                                    conversation.id,
-                                                )
+                                                selectConversation(conversation.id)
                                             }
                                             aria-pressed={isSelected}
                                             className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-left transition ${
@@ -1128,6 +1165,48 @@ export default function MessagesPage() {
                     </section>
                 </div>
             </section>
+
+            {!selectedConversation && (
+                <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+                    <Link
+                        href="/"
+                        className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+                    >
+                        <House size={20} />
+                        <span className="text-[11px] font-medium">Home</span>
+                    </Link>
+
+                    <Link
+                        href="/messages"
+                        aria-current="page"
+                        className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
+                    >
+                        <MessageCircle size={20} />
+                        <span className="text-[11px] font-medium">Messages</span>
+                    </Link>
+
+                    <Link
+                        href="/properties?category=Favorites"
+                        className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+                    >
+                        <Heart size={20} />
+                        <span className="text-[11px] font-medium">Wishlists</span>
+                    </Link>
+
+                    <Link
+                        href="/profile"
+                        aria-label="Open profile"
+                        className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+                    >
+                        <img
+                            src={profileImage}
+                            alt="Your profile"
+                            className="h-6 w-6 rounded-full object-cover"
+                        />
+                        <span className="text-[11px] font-medium">Profile</span>
+                    </Link>
+                </nav>
+            )}
         </main>
     );
 }

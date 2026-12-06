@@ -50,6 +50,14 @@ type Property = {
     image: string;
 };
 
+type NotificationItem = {
+    id: number | string;
+    title: string;
+    message?: string;
+    time?: string;
+    isRead: boolean;
+};
+
 const categories: Category[] = ["Hostels", "Houses"];
 const filterCategories = ["All", "Favorites", ...categories] as const;
 const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
@@ -57,6 +65,27 @@ const allFilterOptions = [...filterCategories, ...filters];
 
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
+
+const initialNotifications: NotificationItem[] = [
+    {
+        id: 3,
+        title: "New message",
+        message: "You have a new message from a host.",
+        isRead: false,
+    },
+    {
+        id: 1,
+        title: "Booking confirmed",
+        message: "Your East Legon house booking is confirmed.",
+        isRead: true,
+    },
+    {
+        id: 2,
+        title: "Welcome to StayFinder",
+        message: "Your account is ready to use.",
+        isRead: true,
+    },
+];
 
 const properties: Property[] = [
     {
@@ -71,8 +100,7 @@ const properties: Property[] = [
         reviews: 27,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 4,
@@ -86,8 +114,7 @@ const properties: Property[] = [
         reviews: 18,
         category: "Hostels",
         amenities: ["Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 5,
@@ -101,8 +128,7 @@ const properties: Property[] = [
         reviews: 31,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 8,
@@ -116,8 +142,7 @@ const properties: Property[] = [
         reviews: 16,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 9,
@@ -131,8 +156,7 @@ const properties: Property[] = [
         reviews: 24,
         category: "Hostels",
         amenities: ["Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 10,
@@ -146,8 +170,7 @@ const properties: Property[] = [
         reviews: 19,
         category: "Hostels",
         amenities: ["Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 11,
@@ -161,8 +184,7 @@ const properties: Property[] = [
         reviews: 12,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 12,
@@ -176,8 +198,7 @@ const properties: Property[] = [
         reviews: 22,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 13,
@@ -191,8 +212,7 @@ const properties: Property[] = [
         reviews: 16,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
     },
     {
         id: 14,
@@ -206,43 +226,24 @@ const properties: Property[] = [
         reviews: 14,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
+        image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
     },
 ];
 
 function GoogleIcon() {
     return (
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-                fill="#4285F4"
-                d="M21.35 12.27c0-.74-.07-1.45-.2-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.29Z"
-            />
-            <path
-                fill="#34A853"
-                d="M12 21.75c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z"
-            />
-            <path
-                fill="#FBBC05"
-                d="M6.53 13.84A5.86 5.86 0 0 1 6.22 12c0-.64.11-1.26.31-1.84V7.63H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.06 1.03 4.37l3.25-2.53Z"
-            />
-            <path
-                fill="#EA4335"
-                d="M12 6.13c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.23 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.38l3.25 2.53c.77-2.31 2.93-4.03 5.47-4.03Z"
-            />
+            <path fill="#4285F4" d="M21.35 12.27c0-.74-.07-1.45-.2-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.29Z" />
+            <path fill="#34A853" d="M12 21.75c2.63 0 4.84-.87 6.45-2.35l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.53A9.74 9.74 0 0 0 12 21.75Z" />
+            <path fill="#FBBC05" d="M6.53 13.84A5.86 5.86 0 0 1 6.22 12c0-.64.11-1.26.31-1.84V7.63H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.06 1.03 4.37l3.25-2.53Z" />
+            <path fill="#EA4335" d="M12 6.13c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.23 14.63 2.25 12 2.25a9.74 9.74 0 0 0-8.72 5.38l3.25 2.53c.77-2.31 2.93-4.03 5.47-4.03Z" />
         </svg>
     );
 }
 
 function AppleIcon() {
     return (
-        <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-        >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.09.8 1.19-.24 2.33-.93 3.6-.84 1.53.12 2.68.72 3.43 1.8-3.17 1.9-2.42 6.07.49 7.23-.58 1.52-1.33 3.01-2.61 3.98ZM12.03 7.25C11.88 4.99 13.71 3.13 15.87 3c.3 2.62-2.38 4.56-3.84 4.25Z" />
         </svg>
     );
@@ -258,23 +259,10 @@ function FacebookIcon() {
 
 function InstagramIcon() {
     return (
-        <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-        >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="3" y="3" width="18" height="18" rx="5" />
             <circle cx="12" cy="12" r="4" />
-            <circle
-                cx="17.5"
-                cy="6.5"
-                r="1"
-                fill="currentColor"
-                stroke="none"
-            />
+            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
         </svg>
     );
 }
@@ -289,100 +277,38 @@ function TwitterIcon() {
 
 function WhatsAppIcon() {
     return (
-        <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-        >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M20.52 3.48A11.83 11.83 0 0 0 12.08 0C5.53 0 .2 5.33.2 11.88c0 2.09.55 4.13 1.59 5.92L.1 23.9l6.24-1.64a11.85 11.85 0 0 0 5.74 1.47h.01c6.54 0 11.87-5.33 11.87-11.88 0-3.17-1.23-6.15-3.44-8.37Zm-8.44 18.2h-.01a9.82 9.82 0 0 1-5.01-1.37l-.36-.21-3.7.97.99-3.6-.23-.37a9.85 9.85 0 0 1-1.51-5.22C2.25 6.45 6.66 2.04 12.08 2.04a9.78 9.78 0 0 1 6.97 2.89 9.82 9.82 0 0 1 2.89 6.99c0 5.42-4.41 9.76-9.86 9.76Zm5.39-7.33c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.24-.46-2.36-1.47-.87-.78-1.46-1.74-1.63-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
         </svg>
     );
 }
 
-function NotificationsButton() {
-    const [isOpen, setIsOpen] = useState(false);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        function handlePointerDown(event: PointerEvent) {
-            const target = event.target;
-            if (
-                target instanceof Node &&
-                !document
-                    .getElementById("properties-notifications-popover")
-                    ?.parentElement?.contains(target)
-            ) {
-                setIsOpen(false);
-            }
-        }
-
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") setIsOpen(false);
-        }
-
-        document.addEventListener("pointerdown", handlePointerDown);
-        document.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDown);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen]);
-
+function NotificationsButton({
+                                 isOpen,
+                                 unreadCount,
+                                 onClick,
+                             }: {
+    isOpen: boolean;
+    unreadCount: number;
+    onClick: () => void;
+}) {
     return (
-        <div className="relative">
-            <button
-                type="button"
-                onClick={() => setIsOpen((open) => !open)}
-                aria-label="Open notifications"
-                aria-expanded={isOpen}
-                aria-controls="properties-notifications-popover"
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
-            >
-                <Bell size={18} className="md:h-5 md:w-5" />
-            </button>
-
-            {isOpen && (
-                <section
-                    id="properties-notifications-popover"
-                    role="dialog"
-                    aria-label="Your notifications"
-                    className="fixed left-3 right-3 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-auto overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900 md:absolute md:left-auto md:right-0 md:top-full md:mt-3 md:max-h-[calc(100vh-6rem)] md:w-[min(340px,calc(100vw-2rem))]"
-                >
-                    <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                        <h2 className="font-semibold">Your notifications</h2>
-                        <button
-                            type="button"
-                            onClick={() => setIsOpen(false)}
-                            aria-label="Close notifications"
-                            className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-                        >
-                            <X size={18} />
-                        </button>
-                    </div>
-
-                    <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                        You&apos;re all caught up.
-                    </p>
-
-                    <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
-                        <Link
-                            href="/notifications"
-                            onClick={() => setIsOpen(false)}
-                            className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
-                        >
-                            View all notifications
-                        </Link>
-                    </div>
-                </section>
+        <button
+            type="button"
+            onClick={onClick}
+            aria-label="Open notifications"
+            aria-expanded={isOpen}
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+        >
+            <Bell size={18} className="md:h-5 md:w-5" />
+            {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
             )}
-        </div>
+        </button>
     );
 }
-
 function LoginModal({
                         onClose,
                         onLoginSuccess,
@@ -399,7 +325,6 @@ function LoginModal({
 
     function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
         if (isSubmitting) return;
 
         const formData = new FormData(event.currentTarget);
@@ -407,218 +332,78 @@ function LoginModal({
         const password = String(formData.get("password") ?? "");
 
         if (!email || !password) {
-            setToast({
-                type: "error",
-                message: "Please enter your email and password.",
-            });
+            setToast({ type: "error", message: "Please enter your email and password." });
             return;
         }
-
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setToast({
-                type: "error",
-                message: "Please enter a valid email address.",
-            });
+            setToast({ type: "error", message: "Please enter a valid email address." });
             return;
         }
-
         if (password.length < 6) {
-            setToast({
-                type: "error",
-                message: "Your password must be at least 6 characters.",
-            });
+            setToast({ type: "error", message: "Your password must be at least 6 characters." });
             return;
         }
 
         setIsSubmitting(true);
-        setToast({
-            type: "success",
-            message: "Login successful. Welcome back to StayFinder!",
-        });
-
+        setToast({ type: "success", message: "Login successful. Welcome back to StayFinder!" });
         window.setTimeout(onLoginSuccess, 1200);
     }
 
     return (
-        <div
-            className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6"
-            onClick={onClose}
-        >
-            {toast && (
-                <Toast
-                    type={toast.type}
-                    message={toast.message}
-                    onClose={() => setToast(null)}
-                />
-            )}
-
-            <div
-                className="relative my-auto w-full max-w-sm rounded-3xl bg-white px-5 py-6 shadow-2xl dark:bg-gray-950 sm:px-7"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close login"
-                    className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
-                >
+        <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6" onClick={onClose}>
+            {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
+            <div className="relative my-auto w-full max-w-sm rounded-3xl bg-white px-5 py-6 shadow-2xl dark:bg-gray-950 sm:px-7" onClick={(event) => event.stopPropagation()}>
+                <button type="button" onClick={onClose} aria-label="Close login" className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700">
                     <X size={18} />
                 </button>
-
-                <Link
-                    href="/"
-                    onClick={onClose}
-                    aria-label="StayFinder home"
-                    className="mb-3 flex justify-center"
-                >
-                    <Image
-                        src={logo}
-                        alt="StayFinder"
-                        width={60}
-                        height={60}
-                        priority
-                        className="h-12 w-12 object-contain"
-                    />
+                <Link href="/" onClick={onClose} aria-label="StayFinder home" className="mb-3 flex justify-center">
+                    <Image src={logo} alt="StayFinder" width={60} height={60} priority className="h-12 w-12 object-contain" />
                 </Link>
-
                 <div className="mb-5 text-center">
-                    <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
-                        Log in to StayFinder
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300">
-                        Welcome back. Enter your details to continue.
-                    </p>
+                    <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">Log in to StayFinder</h2>
+                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300">Welcome back. Enter your details to continue.</p>
                 </div>
-
                 <form onSubmit={handleLogin} noValidate className="space-y-3">
                     <div>
-                        <label
-                            htmlFor="popup-email"
-                            className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200"
-                        >
-                            Email address
-                        </label>
+                        <label htmlFor="popup-email" className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200">Email address</label>
                         <div className="relative">
-                            <Mail
-                                size={18}
-                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                id="popup-email"
-                                name="email"
-                                type="email"
-                                placeholder="you@example.com"
-                                autoComplete="email"
-                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
-                            />
+                            <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input id="popup-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500" />
                         </div>
                     </div>
-
                     <div>
                         <div className="mb-2 flex items-center justify-between">
-                            <label
-                                htmlFor="popup-password"
-                                className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
-                            >
-                                Password
-                            </label>
-                            <Link
-                                href="/forgot-password"
-                                onClick={onClose}
-                                className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
-                            >
-                                Forgot password?
-                            </Link>
+                            <label htmlFor="popup-password" className="block text-sm font-semibold text-gray-700 dark:text-gray-200">Password</label>
+                            <Link href="/forgot-password" onClick={onClose} className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300">Forgot password?</Link>
                         </div>
-
                         <div className="relative">
-                            <LockKeyhole
-                                size={18}
-                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
-                            <input
-                                id="popup-password"
-                                name="password"
-                                type={showPassword ? "text" : "password"}
-                                placeholder="Enter your password"
-                                autoComplete="current-password"
-                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
-                            />
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowPassword((current) => !current)
-                                }
-                                aria-label={
-                                    showPassword ? "Hide password" : "Show password"
-                                }
-                                className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
-                            >
-                                {showPassword ? (
-                                    <EyeOff size={18} />
-                                ) : (
-                                    <Eye size={18} />
-                                )}
+                            <LockKeyhole size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input id="popup-password" name="password" type={showPassword ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500" />
+                            <button type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white">
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                             </button>
                         </div>
                     </div>
-
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="flex h-11 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-sm font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <button type="submit" disabled={isSubmitting} className="flex h-11 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-sm font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60">
                         {isSubmitting ? "Signing in..." : "Log in"}
                     </button>
                 </form>
-
                 <div className="my-4 flex items-center gap-4">
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                        Or continue with
-                    </span>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">Or continue with</span>
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                 </div>
-
                 <div className="grid grid-cols-2 gap-3">
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setToast({
-                                type: "error",
-                                message: "Google login is not connected yet.",
-                            })
-                        }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
-                    >
-                        <GoogleIcon />
-                        <span>Google</span>
+                    <button type="button" onClick={() => setToast({ type: "error", message: "Google login is not connected yet." })} className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50">
+                        <GoogleIcon /><span>Google</span>
                     </button>
-
-                    <button
-                        type="button"
-                        onClick={() =>
-                            setToast({
-                                type: "error",
-                                message: "Apple login is not connected yet.",
-                            })
-                        }
-                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
-                    >
-                        <AppleIcon />
-                        <span>Apple</span>
+                    <button type="button" onClick={() => setToast({ type: "error", message: "Apple login is not connected yet." })} className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50">
+                        <AppleIcon /><span>Apple</span>
                     </button>
                 </div>
-
                 <p className="mt-5 text-center text-sm text-gray-600 dark:text-gray-300">
                     Don&apos;t have an account?{" "}
-                    <Link
-                        href="/signup"
-                        onClick={onClose}
-                        className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
-                    >
-                        Create an account
-                    </Link>
+                    <Link href="/signup" onClick={onClose} className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300">Create an account</Link>
                 </p>
             </div>
         </div>
@@ -640,60 +425,28 @@ function PropertyCard({
         <article className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
             <div className="relative overflow-hidden rounded-xl bg-gray-200">
                 <Link href={`/properties/${property.id}`}>
-                    <div
-                        className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60"
-                        style={{ backgroundImage: `url("${property.image}")` }}
-                    />
+                    <div className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60" style={{ backgroundImage: `url("${property.image}")` }} />
                 </Link>
-
-                <button
-                    type="button"
-                    onClick={() => onToggleFavorite(property.id)}
-                    aria-label={
-                        isFavorite ? "Remove from wishlists" : "Add to wishlists"
-                    }
-                    className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${
-                        isFavorite
-                            ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400"
-                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                    }`}
-                >
+                <button type="button" onClick={() => onToggleFavorite(property.id)} aria-label={isFavorite ? "Remove from wishlists" : "Add to wishlists"} className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${isFavorite ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400" : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"}`}>
                     <Heart size={20} fill={isFavorite ? "currentColor" : "none"} />
                 </button>
             </div>
-
             <Link href={`/properties/${property.id}`} className="block">
                 <div className="mt-3 flex items-start justify-between gap-3">
                     <h2 className="font-semibold">{property.title}</h2>
                     <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
                         <Star size={15} fill="currentColor" />
-                        <span>
-                            {property.rating} ({property.reviews})
-                        </span>
+                        <span>{property.rating} ({property.reviews})</span>
                     </div>
                 </div>
-
-                <p className="mt-1 truncate text-sm font-medium text-gray-500">
-                    {property.subtitle}
-                </p>
+                <p className="mt-1 truncate text-sm font-medium text-gray-500">{property.subtitle}</p>
                 <p className="mt-1 text-sm text-gray-500">{property.details}</p>
-
                 <div className="mt-2">
-                    <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            isAvailableNow
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-700"
-                        }`}
-                    >
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isAvailableNow ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                         {property.availability}
                     </span>
                 </div>
-
-                <p className="mt-2 text-sm">
-                    <span className="font-bold">{property.price}</span>{" "}
-                    {property.pricePeriod}
-                </p>
+                <p className="mt-2 text-sm"><span className="font-bold">{property.price}</span>{" "}{property.pricePeriod}</p>
             </Link>
         </article>
     );
@@ -716,35 +469,20 @@ function PropertySection({
         <section className="mb-16">
             <div className="mb-5 flex items-center gap-2">
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
-                <Link
-                    href={`/properties?category=${encodeURIComponent(category)}`}
-                    aria-label={`View all ${title.toLowerCase()}`}
-                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
-                >
+                <Link href={`/properties?category=${encodeURIComponent(category)}`} aria-label={`View all ${title.toLowerCase()}`} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
                     <ArrowLeft className="rotate-180" size={17} />
                 </Link>
             </div>
-
             <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
                 {items.map((property) => (
                     <div key={property.id} className="w-full shrink-0 snap-start">
-                        <PropertyCard
-                            property={property}
-                            isFavorite={favoriteIds.includes(property.id)}
-                            onToggleFavorite={onToggleFavorite}
-                        />
+                        <PropertyCard property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
                     </div>
                 ))}
             </div>
-
             <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
                 {items.map((property) => (
-                    <PropertyCard
-                        key={property.id}
-                        property={property}
-                        isFavorite={favoriteIds.includes(property.id)}
-                        onToggleFavorite={onToggleFavorite}
-                    />
+                    <PropertyCard key={property.id} property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
                 ))}
             </div>
         </section>
@@ -759,185 +497,69 @@ function Footer() {
             <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 md:px-6 lg:pt-16">
                 <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
                     <div>
-                        <Link
-                            href="/"
-                            aria-label="StayFinder home"
-                            className="flex w-fit items-center gap-2"
-                        >
-                            <Image
-                                src={logo}
-                                alt="StayFinder logo"
-                                width={48}
-                                height={48}
-                                className="h-10 w-10 object-contain"
-                            />
+                        <Link href="/" aria-label="StayFinder home" className="flex w-fit items-center gap-2">
+                            <Image src={logo} alt="StayFinder logo" width={48} height={48} className="h-10 w-10 object-contain" />
                             <span className="text-lg font-bold">StayFinder</span>
                         </Link>
-
-                        <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400">
-                            Find comfortable, affordable, and reliable accommodation for your
-                            next stay.
-                        </p>
-
+                        <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400">Find comfortable, affordable, and reliable accommodation for your next stay.</p>
                         <div className="mt-6 flex items-center justify-start gap-3">
-                            <a
-                                href="#"
-                                aria-label="Facebook"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
-                            >
-                                <FacebookIcon />
-                            </a>
-                            <a
-                                href="#"
-                                aria-label="Instagram"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
-                            >
-                                <InstagramIcon />
-                            </a>
-                            <a
-                                href="#"
-                                aria-label="Twitter"
-                                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"
-                            >
-                                <TwitterIcon />
-                            </a>
+                            <a href="#" aria-label="Facebook" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"><FacebookIcon /></a>
+                            <a href="#" aria-label="Instagram" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"><InstagramIcon /></a>
+                            <a href="#" aria-label="Twitter" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-yellow-400 hover:text-gray-950 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-yellow-400 dark:hover:text-gray-950"><TwitterIcon /></a>
                         </div>
                     </div>
-
                     <div>
-                        <h3 className="text-sm font-bold uppercase tracking-wider">
-                            Explore
-                        </h3>
+                        <h3 className="text-sm font-bold uppercase tracking-wider">Explore</h3>
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
-                            <Link href="/properties" className="block hover:text-yellow-500">
-                                Find properties
-                            </Link>
-                            <Link
-                                href="/properties?category=Hostels"
-                                className="block hover:text-yellow-500"
-                            >
-                                Hostels
-                            </Link>
-                            <Link
-                                href="/properties?category=Houses"
-                                className="block hover:text-yellow-500"
-                            >
-                                Houses
-                            </Link>
+                            <Link href="/properties" className="block hover:text-yellow-500">Find properties</Link>
+                            <Link href="/properties?category=Hostels" className="block hover:text-yellow-500">Hostels</Link>
+                            <Link href="/properties?category=Houses" className="block hover:text-yellow-500">Houses</Link>
                         </div>
                     </div>
-
                     <div>
-                        <h3 className="text-sm font-bold uppercase tracking-wider">
-                            StayFinder
-                        </h3>
+                        <h3 className="text-sm font-bold uppercase tracking-wider">StayFinder</h3>
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
-                            <Link href="/about" className="block hover:text-yellow-500">
-                                About us
-                            </Link>
-                            <Link href="/help" className="block hover:text-yellow-500">
-                                Help Center
-                            </Link>
-                            <Link href="/feedback" className="block hover:text-yellow-500">
-                                Send feedback
-                            </Link>
-                            <Link href="/signup" className="block hover:text-yellow-500">
-                                Become an advertiser
-                            </Link>
-                            <Link href="/privacy" className="block hover:text-yellow-500">
-                                Privacy policy
-                            </Link>
+                            <Link href="/about" className="block hover:text-yellow-500">About us</Link>
+                            <Link href="/help" className="block hover:text-yellow-500">Help Center</Link>
+                            <Link href="/feedback" className="block hover:text-yellow-500">Send feedback</Link>
+                            <Link href="/signup" className="block hover:text-yellow-500">Become an advertiser</Link>
+                            <Link href="/privacy" className="block hover:text-yellow-500">Privacy policy</Link>
                         </div>
                     </div>
-
                     <div>
-                        <h3 className="text-sm font-bold uppercase tracking-wider">
-                            Contact us
-                        </h3>
+                        <h3 className="text-sm font-bold uppercase tracking-wider">Contact us</h3>
                         <div className="mt-4 space-y-4 text-sm text-gray-500 dark:text-gray-400">
                             <div className="flex items-start justify-start gap-3">
-                                <MapPin
-                                    size={18}
-                                    className="mt-0.5 shrink-0 text-yellow-500 dark:text-yellow-400"
-                                />
+                                <MapPin size={18} className="mt-0.5 shrink-0 text-yellow-500 dark:text-yellow-400" />
                                 <span>Accra, Ghana</span>
                             </div>
-
-                            <a
-                                href="mailto:support@stayfinder.com"
-                                className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
-                            >
-                                <Mail size={18} className="text-yellow-500" />
-                                <span>support@stayfinder.com</span>
+                            <a href="mailto:support@stayfinder.com" className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500">
+                                <Mail size={18} className="text-yellow-500" /><span>support@stayfinder.com</span>
                             </a>
-
                             <div className="flex flex-col items-start gap-4">
-                                <a
-                                    href="tel:+233543877778"
-                                    className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
-                                >
-                                    <Phone size={18} className="shrink-0 text-yellow-500" />
-                                    <span>+233 54 387 7778</span>
-                                </a>
-                                <a
-                                    href="tel:+233245851838"
-                                    className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
-                                >
-                                    <Phone size={18} className="shrink-0 text-yellow-500" />
-                                    <span>+233 24 585 1838</span>
-                                </a>
+                                <a href="tel:+233543877778" className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"><Phone size={18} className="shrink-0 text-yellow-500" /><span>+233 54 387 7778</span></a>
+                                <a href="tel:+233245851838" className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"><Phone size={18} className="shrink-0 text-yellow-500" /><span>+233 24 585 1838</span></a>
                             </div>
-
                             <div className="relative flex flex-col items-start">
-                                <button
-                                    type="button"
-                                    aria-expanded={isWhatsAppOptionsOpen}
-                                    onClick={() =>
-                                        setIsWhatsAppOptionsOpen((isOpen) => !isOpen)
-                                    }
-                                    className="flex cursor-pointer items-center justify-start gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400"
-                                >
-                                    <WhatsAppIcon />
-                                    <span>WhatsApp us</span>
+                                <button type="button" aria-expanded={isWhatsAppOptionsOpen} onClick={() => setIsWhatsAppOptionsOpen((isOpen) => !isOpen)} className="flex cursor-pointer items-center justify-start gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400">
+                                    <WhatsAppIcon /><span>WhatsApp us</span>
                                 </button>
-
                                 {isWhatsAppOptionsOpen && (
                                     <div className="mt-2 w-fit rounded-xl border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                                        <a
-                                            href="https://wa.me/233543877778"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                        >
-                                            +233 54 387 7778
-                                        </a>
-                                        <a
-                                            href="https://wa.me/233245851838"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                        >
-                                            +233 24 585 1838
-                                        </a>
+                                        <a href="https://wa.me/233543877778" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800">+233 54 387 7778</a>
+                                        <a href="https://wa.me/233245851838" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800">+233 24 585 1838</a>
                                     </div>
                                 )}
                             </div>
                         </div>
                     </div>
                 </div>
-
                 <div className="mt-10 border-t border-gray-200 pb-24 pt-5 dark:border-gray-800 md:pb-4 md:pt-6">
                     <div className="flex flex-col items-center gap-2 text-center text-xs text-gray-500 dark:text-gray-400 sm:flex-row sm:justify-between sm:gap-4 sm:text-sm">
-                        <p className="text-xs font-medium sm:text-sm">
-                            © 2026 StayFinder. All rights reserved.
-                        </p>
+                        <p className="text-xs font-medium sm:text-sm">© 2026 StayFinder. All rights reserved.</p>
                         <div className="flex justify-center gap-4 text-xs font-medium sm:gap-6 sm:text-sm">
-                            <Link href="/terms" className="hover:text-yellow-500">
-                                Terms
-                            </Link>
-                            <Link href="/privacy" className="hover:text-yellow-500">
-                                Privacy
-                            </Link>
+                            <Link href="/terms" className="hover:text-yellow-500">Terms</Link>
+                            <Link href="/privacy" className="hover:text-yellow-500">Privacy</Link>
                         </div>
                     </div>
                 </div>
@@ -945,7 +567,6 @@ function Footer() {
         </footer>
     );
 }
-
 function PropertiesContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -954,10 +575,17 @@ function PropertiesContent() {
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [activeFilter, setActiveFilter] = useState("");
     const [areFiltersVisible, setAreFiltersVisible] = useState(true);
+    const [notifications, setNotifications] =
+        useState<NotificationItem[]>(initialNotifications);
+
+    const unreadCount = notifications.filter(
+        (notification) => !notification.isRead,
+    ).length;
 
     useEffect(() => {
         const savedFavorites = window.localStorage.getItem("stayfinder-favorites");
@@ -1128,6 +756,28 @@ function PropertiesContent() {
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function toggleNotifications() {
+        setIsMenuOpen(false);
+        setIsNotificationsOpen((current) => !current);
+    }
+
+    function selectNotification(notificationId: NotificationItem["id"]) {
+        setNotifications((current) =>
+            current.map((notification) =>
+                notification.id === notificationId
+                    ? { ...notification, isRead: true }
+                    : notification,
+            ),
+        );
+        setIsNotificationsOpen(false);
+    }
+
+    function removeNotification(notificationId: NotificationItem["id"]) {
+        setNotifications((current) =>
+            current.filter((notification) => notification.id !== notificationId),
+        );
+    }
+
     return (
         <main className="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
             {isMenuOpen && (
@@ -1136,7 +786,7 @@ function PropertiesContent() {
                     onClick={() => setIsMenuOpen(false)}
                 >
                     <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900"
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
                         {isLoggedIn ? (
@@ -1206,6 +856,7 @@ function PropertiesContent() {
                                     onClick={() => {
                                         setIsLoggedIn(false);
                                         setIsMenuOpen(false);
+                                        setIsNotificationsOpen(false);
                                         router.push("/properties?category=All");
                                         setActiveFilter("");
                                     }}
@@ -1265,6 +916,82 @@ function PropertiesContent() {
                 </div>
             )}
 
+            {isLoggedIn && isNotificationsOpen && (
+                <div
+                    className="fixed inset-0 z-[70]"
+                    onClick={() => setIsNotificationsOpen(false)}
+                >
+                    <div
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        {notifications.length > 0 ? (
+                            notifications.map((notification) => (
+                                <div
+                                    key={notification.id}
+                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                        notification.isRead
+                                            ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                            : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                    }`}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            selectNotification(notification.id)
+                                        }
+                                        aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
+                                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                    >
+                                        <Bell
+                                            size={21}
+                                            className="shrink-0 text-gray-700 dark:text-gray-200"
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                            <span
+                                                className={`block ${
+                                                    notification.isRead
+                                                        ? "font-normal text-gray-900 dark:text-gray-100"
+                                                        : "font-semibold text-gray-950 dark:text-gray-950"
+                                                }`}
+                                            >
+                                                {notification.title}
+                                            </span>
+                                            {notification.message && (
+                                                <span
+                                                    className={`block text-sm ${
+                                                        notification.isRead
+                                                            ? "text-gray-600 dark:text-gray-300"
+                                                            : "text-gray-600 dark:text-gray-950"
+                                                    }`}
+                                                >
+                                                    {notification.message}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            removeNotification(notification.id)
+                                        }
+                                        aria-label={`Remove ${notification.title} notification`}
+                                        className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
+                                <Bell size={21} />
+                                <span>No notifications yet</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {isLoginOpen && (
                 <LoginModal
                     onClose={() => setIsLoginOpen(false)}
@@ -1306,13 +1033,19 @@ function PropertiesContent() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                        {isLoggedIn && <NotificationsButton />}
+                        {isLoggedIn && (
+                            <NotificationsButton
+                                isOpen={isNotificationsOpen}
+                                unreadCount={unreadCount}
+                                onClick={toggleNotifications}
+                            />
+                        )}
 
                         {isLoggedIn ? (
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <img
                                     src={profileImage}
@@ -1325,7 +1058,7 @@ function PropertiesContent() {
                                 type="button"
                                 onClick={() => setIsLoginOpen(true)}
                                 aria-label="Open login"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <UserCircle size={19} />
                             </button>
@@ -1333,9 +1066,12 @@ function PropertiesContent() {
 
                         <button
                             type="button"
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
+                            onClick={() => {
+                                setIsNotificationsOpen(false);
+                                setIsMenuOpen(!isMenuOpen);
+                            }}
                             aria-label="Open menu"
-                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
                             {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
@@ -1370,13 +1106,22 @@ function PropertiesContent() {
                         </button>
                     </div>
 
-                    {isLoggedIn && <NotificationsButton />}
+                    {isLoggedIn && (
+                        <NotificationsButton
+                            isOpen={isNotificationsOpen}
+                            unreadCount={unreadCount}
+                            onClick={toggleNotifications}
+                        />
+                    )}
 
                     <button
                         type="button"
-                        onClick={() => setIsMenuOpen(!isMenuOpen)}
+                        onClick={() => {
+                            setIsNotificationsOpen(false);
+                            setIsMenuOpen(!isMenuOpen);
+                        }}
                         aria-label="Open menu"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
                     >
                         {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
