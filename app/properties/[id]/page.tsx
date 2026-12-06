@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from "react";
+import {
+    useEffect,
+    useRef,
+    useState,
+    type FormEvent,
+    type TouchEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -116,6 +122,14 @@ type PropertyOwnership = {
 
 type ReportTarget = "listing" | "user";
 
+type NotificationItem = {
+    id: number | string;
+    title: string;
+    message?: string;
+    time?: string;
+    isRead: boolean;
+};
+
 // Temporary demo accounts (hardcoded). Replace with Supabase auth later.
 const demoAccounts: DemoAccount[] = [
     {
@@ -145,6 +159,27 @@ const reportReasons: ReportReason[] = [
     "It’s a scam",
     "It’s offensive",
     "It’s something else",
+];
+
+const initialNotifications: NotificationItem[] = [
+    {
+        id: 3,
+        title: "New message",
+        message: "You have a new message from a host.",
+        isRead: false,
+    },
+    {
+        id: 1,
+        title: "Booking confirmed",
+        message: "Your East Legon house booking is confirmed.",
+        isRead: true,
+    },
+    {
+        id: 2,
+        title: "Welcome to StayFinder",
+        message: "Your account is ready to use.",
+        isRead: true,
+    },
 ];
 
 const tourTimes = Array.from({ length: 17 }, (_, index) => {
@@ -411,81 +446,30 @@ function WhatsAppIcon() {
     );
 }
 
-function NotificationsButton() {
-    const [isOpen, setIsOpen] = useState(false);
-    const notificationsRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        function handlePointerDown(event: PointerEvent) {
-            if (
-                event.target instanceof Node &&
-                !notificationsRef.current?.contains(event.target)
-            ) {
-                setIsOpen(false);
-            }
-        }
-
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape") setIsOpen(false);
-        }
-
-        document.addEventListener("pointerdown", handlePointerDown);
-        document.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDown);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen]);
-
+function NotificationsButton({
+                                 isOpen,
+                                 unreadCount,
+                                 onClick,
+                             }: {
+    isOpen: boolean;
+    unreadCount: number;
+    onClick: () => void;
+}) {
     return (
-        <div ref={notificationsRef} className="relative">
-            <button
-                type="button"
-                onClick={() => setIsOpen((open) => !open)}
-                aria-label="Open notifications"
-                aria-expanded={isOpen}
-                aria-controls="home-notifications-popover"
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
-            >
-                <Bell size={18} className="md:h-5 md:w-5" />
-            </button>
-
-            {isOpen && (
-                <section
-                    id="home-notifications-popover"
-                    role="dialog"
-                    aria-label="Your notifications"
-                    className="fixed left-3 right-3 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-auto overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900 md:absolute md:left-auto md:right-0 md:top-full md:mt-3 md:max-h-[calc(100vh-6rem)] md:w-[min(340px,calc(100vw-2rem))]"
-                >
-                    <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                        <h2 className="font-semibold">Your notifications</h2>
-                        <button
-                            type="button"
-                            onClick={() => setIsOpen(false)}
-                            aria-label="Close notifications"
-                            className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
-                        >
-                            <X size={18} />
-                        </button>
-                    </div>
-                    <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                        You&apos;re all caught up.
-                    </p>
-                    <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
-                        <Link
-                            href="/notifications"
-                            onClick={() => setIsOpen(false)}
-                            className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
-                        >
-                            View all notifications
-                        </Link>
-                    </div>
-                </section>
+        <button
+            type="button"
+            onClick={onClick}
+            aria-label="Open notifications"
+            aria-expanded={isOpen}
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+        >
+            <Bell size={18} className="md:h-5 md:w-5" />
+            {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
             )}
-        </div>
+        </button>
     );
 }
 
@@ -1604,6 +1588,9 @@ function Footer() {
 export default function PropertyDetailPage() {
     const router = useRouter();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+    const [notifications, setNotifications] =
+        useState<NotificationItem[]>(initialNotifications);
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isTourBookingOpen, setIsTourBookingOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -1626,6 +1613,10 @@ export default function PropertyDetailPage() {
         message: string;
     } | null>(null);
 
+    const unreadCount = notifications.filter(
+        (notification) => !notification.isRead,
+    ).length;
+
     const isLoggedIn = currentUser !== null;
     const isOwner =
         currentUser !== null &&
@@ -1643,6 +1634,7 @@ export default function PropertyDetailPage() {
     function handleLogout() {
         setCurrentUser(null);
         setIsMenuOpen(false);
+        setIsNotificationsOpen(false);
     }
 
     function handleDemoLogin(account: UserAccount) {
@@ -1712,6 +1704,28 @@ export default function PropertyDetailPage() {
 
     function handleLoginClose() {
         setIsLoginOpen(false);
+    }
+
+    function toggleNotifications() {
+        setIsMenuOpen(false);
+        setIsNotificationsOpen((current) => !current);
+    }
+
+    function selectNotification(notificationId: NotificationItem["id"]) {
+        setNotifications((current) =>
+            current.map((notification) =>
+                notification.id === notificationId
+                    ? { ...notification, isRead: true }
+                    : notification,
+            ),
+        );
+        setIsNotificationsOpen(false);
+    }
+
+    function removeNotification(notificationId: NotificationItem["id"]) {
+        setNotifications((current) =>
+            current.filter((notification) => notification.id !== notificationId),
+        );
     }
 
     function handleStartEditingReview() {
@@ -1870,7 +1884,7 @@ export default function PropertyDetailPage() {
                     onClick={() => setIsMenuOpen(false)}
                 >
                     <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900"
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
                         {isLoggedIn ? (
@@ -1986,6 +2000,85 @@ export default function PropertyDetailPage() {
                 </div>
             )}
 
+            {isLoggedIn && isNotificationsOpen && (
+                <div
+                    className="fixed inset-0 z-[70]"
+                    onClick={() => setIsNotificationsOpen(false)}
+                >
+                    <div
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        {notifications.length > 0 ? (
+                            notifications.map((notification) => (
+                                <div
+                                    key={notification.id}
+                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                        notification.isRead
+                                            ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                            : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                    }`}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            selectNotification(notification.id)
+                                        }
+                                        aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
+                                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                    >
+                                        <Bell
+                                            size={21}
+                                            className="shrink-0 text-gray-700 dark:text-gray-200"
+                                        />
+
+                                        <span className="min-w-0 flex-1">
+                                            <span
+                                                className={`block ${
+                                                    notification.isRead
+                                                        ? "font-normal text-gray-900 dark:text-gray-100"
+                                                        : "font-semibold text-gray-950 dark:text-gray-950"
+                                                }`}
+                                            >
+                                                {notification.title}
+                                            </span>
+
+                                            {notification.message && (
+                                                <span
+                                                    className={`block text-sm ${
+                                                        notification.isRead
+                                                            ? "text-gray-600 dark:text-gray-300"
+                                                            : "text-gray-600 dark:text-gray-950"
+                                                    }`}
+                                                >
+                                                    {notification.message}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            removeNotification(notification.id)
+                                        }
+                                        aria-label={`Remove ${notification.title} notification`}
+                                        className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
+                                <Bell size={21} />
+                                <span>No notifications yet</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
             {isLoginOpen && (
                 <LoginModal
                     onClose={handleLoginClose}
@@ -2053,13 +2146,19 @@ export default function PropertyDetailPage() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                        {isLoggedIn && <NotificationsButton />}
+                        {isLoggedIn && (
+                            <NotificationsButton
+                                isOpen={isNotificationsOpen}
+                                unreadCount={unreadCount}
+                                onClick={toggleNotifications}
+                            />
+                        )}
 
                         {isLoggedIn ? (
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <img
                                     src={profileImage}
@@ -2072,7 +2171,7 @@ export default function PropertyDetailPage() {
                                 type="button"
                                 onClick={() => setIsLoginOpen(true)}
                                 aria-label="Open login"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <UserCircle size={19} />
                             </button>
@@ -2080,9 +2179,12 @@ export default function PropertyDetailPage() {
 
                         <button
                             type="button"
-                            onClick={() => setIsMenuOpen((current) => !current)}
+                            onClick={() => {
+                                setIsNotificationsOpen(false);
+                                setIsMenuOpen(!isMenuOpen);
+                            }}
                             aria-label="Open menu"
-                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
+                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
                             {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
@@ -2110,13 +2212,22 @@ export default function PropertyDetailPage() {
                         <span>{getTourActionLabel()}</span>
                     </button>
 
-                    {isLoggedIn && <NotificationsButton />}
+                    {isLoggedIn && (
+                        <NotificationsButton
+                            isOpen={isNotificationsOpen}
+                            unreadCount={unreadCount}
+                            onClick={toggleNotifications}
+                        />
+                    )}
 
                     <button
                         type="button"
-                        onClick={() => setIsMenuOpen((current) => !current)}
+                        onClick={() => {
+                            setIsNotificationsOpen(false);
+                            setIsMenuOpen(!isMenuOpen);
+                        }}
                         aria-label="Open menu"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
                     >
                         {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
@@ -2245,9 +2356,7 @@ export default function PropertyDetailPage() {
                             <span className="text-yellow-500">★</span>
                             <span>{reviewAverage}</span>
                             <span>·</span>
-                            <a href="#reviews">
-                                {reviews.length} reviews
-                            </a>
+                            <a href="#reviews">{reviews.length} reviews</a>
                             <span>·</span>
                             <span className="font-bold">GHC850</span>
                             <span className="text-gray-500 dark:text-gray-400">
@@ -2644,8 +2753,7 @@ export default function PropertyDetailPage() {
                                                     <button
                                                         type="submit"
                                                         disabled={
-                                                            reviewRating ===
-                                                            0 ||
+                                                            reviewRating === 0 ||
                                                             reviewMessage.trim()
                                                                 .length < 10
                                                         }
