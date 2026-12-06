@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
+    ArrowRight,
     Bell,
     BedDouble,
     BookOpen,
@@ -34,6 +36,7 @@ import {
     Settings,
     Share2,
     Snowflake,
+    Star,
     Tv,
     UserCircle,
     Wifi,
@@ -41,6 +44,7 @@ import {
 } from "lucide-react";
 import Toast, { type ToastType } from "../../components/toast";
 import ThemeToggle from "../../components/theme-toggle";
+import logo from "../../image/stayfinder_icon.svg";
 
 type TourType = "In-person" | "Online";
 
@@ -255,6 +259,9 @@ const hostListings: Listing[] = [
     },
 ];
 
+const profileImage =
+    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
+
 function formatTourDate(dateLabel: string) {
     const date = new Date(`${dateLabel}T00:00:00`);
 
@@ -379,8 +386,87 @@ function WhatsAppIcon() {
     );
 }
 
+function NotificationsButton() {
+    const [isOpen, setIsOpen] = useState(false);
+    const notificationsRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        function handlePointerDown(event: PointerEvent) {
+            if (
+                event.target instanceof Node &&
+                !notificationsRef.current?.contains(event.target)
+            ) {
+                setIsOpen(false);
+            }
+        }
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") setIsOpen(false);
+        }
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isOpen]);
+
+    return (
+        <div ref={notificationsRef} className="relative">
+            <button
+                type="button"
+                onClick={() => setIsOpen((open) => !open)}
+                aria-label="Open notifications"
+                aria-expanded={isOpen}
+                aria-controls="home-notifications-popover"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+            >
+                <Bell size={18} className="md:h-5 md:w-5" />
+            </button>
+
+            {isOpen && (
+                <section
+                    id="home-notifications-popover"
+                    role="dialog"
+                    aria-label="Your notifications"
+                    className="fixed left-3 right-3 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-auto overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900 md:absolute md:left-auto md:right-0 md:top-full md:mt-3 md:max-h-[calc(100vh-6rem)] md:w-[min(340px,calc(100vw-2rem))]"
+                >
+                    <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+                        <h2 className="font-semibold">Your notifications</h2>
+                        <button
+                            type="button"
+                            onClick={() => setIsOpen(false)}
+                            aria-label="Close notifications"
+                            className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <X size={18} />
+                        </button>
+                    </div>
+                    <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                        You&apos;re all caught up.
+                    </p>
+                    <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
+                        <Link
+                            href="/notifications"
+                            onClick={() => setIsOpen(false)}
+                            className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
+                        >
+                            View all notifications
+                        </Link>
+                    </div>
+                </section>
+            )}
+        </div>
+    );
+}
+
 function LoginModal({ onClose }: { onClose: () => void }) {
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
@@ -388,6 +474,8 @@ function LoginModal({ onClose }: { onClose: () => void }) {
 
     function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        if (isSubmitting) return;
 
         const formData = new FormData(event.currentTarget);
         const email = String(formData.get("email") ?? "").trim();
@@ -417,15 +505,17 @@ function LoginModal({ onClose }: { onClose: () => void }) {
             return;
         }
 
+        setIsSubmitting(true);
         setToast({
             type: "error",
             message: "Sign-in is not connected yet. Connect Supabase to continue.",
         });
+        setIsSubmitting(false);
     }
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4 py-4"
+            className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6"
             onClick={onClose}
         >
             {toast && (
@@ -437,93 +527,96 @@ function LoginModal({ onClose }: { onClose: () => void }) {
             )}
 
             <div
-                className="relative w-full max-w-sm rounded-3xl border border-gray-100 bg-white px-5 py-5 shadow-xl dark:border-gray-800 dark:bg-gray-900 sm:px-6"
+                className="relative my-auto w-full max-w-sm rounded-3xl bg-white px-5 py-6 shadow-2xl dark:bg-gray-950 sm:px-7"
                 onClick={(event) => event.stopPropagation()}
             >
                 <button
                     type="button"
                     onClick={onClose}
                     aria-label="Close login"
-                    className="absolute right-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                    className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                 >
-                    <X size={17} />
+                    <X size={18} />
                 </button>
 
-                <div className="mb-4 flex justify-center">
-                    <Link
-                        href="/"
-                        onClick={onClose}
-                        className="flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white"
-                    >
-                        <House size={21} className="text-yellow-500" />
-                        StayFinder
-                    </Link>
+                <Link
+                    href="/"
+                    onClick={onClose}
+                    aria-label="StayFinder home"
+                    className="mb-3 flex justify-center"
+                >
+                    <Image
+                        src={logo}
+                        alt="StayFinder"
+                        width={60}
+                        height={60}
+                        priority
+                        className="h-12 w-12 object-contain"
+                    />
+                </Link>
+
+                <div className="mb-5 text-center">
+                    <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                        Log in to StayFinder
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300">
+                        Welcome back. Enter your details to continue.
+                    </p>
                 </div>
 
-                <h2 className="text-center text-xl font-bold text-gray-900 dark:text-white">
-                    Sign in to your account
-                </h2>
-                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-gray-400">
-                    Continue exploring properties and managing your StayFinder
-                    account.
-                </p>
-
-                <form
-                    onSubmit={handleLogin}
-                    noValidate
-                    className="mt-4 space-y-3"
-                >
+                <form onSubmit={handleLogin} noValidate className="space-y-3">
                     <div>
                         <label
-                            htmlFor="properties-popup-email"
-                            className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300"
+                            htmlFor="popup-email"
+                            className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200"
                         >
                             Email address
                         </label>
                         <div className="relative">
                             <Mail
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                                size={18}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
                             />
                             <input
-                                id="properties-popup-email"
+                                id="popup-email"
                                 name="email"
                                 type="email"
                                 placeholder="you@example.com"
                                 autoComplete="email"
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <div className="mb-1.5 flex items-center justify-between">
+                        <div className="mb-2 flex items-center justify-between">
                             <label
-                                htmlFor="properties-popup-password"
-                                className="text-xs font-semibold text-gray-700 dark:text-gray-300"
+                                htmlFor="popup-password"
+                                className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
                             >
                                 Password
                             </label>
                             <Link
                                 href="/forgot-password"
                                 onClick={onClose}
-                                className="text-[11px] font-semibold text-yellow-600"
+                                className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
                             >
                                 Forgot password?
                             </Link>
                         </div>
+
                         <div className="relative">
                             <LockKeyhole
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                                size={18}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
                             />
                             <input
-                                id="properties-popup-password"
+                                id="popup-password"
                                 name="password"
                                 type={showPassword ? "text" : "password"}
                                 placeholder="Enter your password"
                                 autoComplete="current-password"
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
                             />
                             <button
                                 type="button"
@@ -531,16 +624,14 @@ function LoginModal({ onClose }: { onClose: () => void }) {
                                     setShowPassword((current) => !current)
                                 }
                                 aria-label={
-                                    showPassword
-                                        ? "Hide password"
-                                        : "Show password"
+                                    showPassword ? "Hide password" : "Show password"
                                 }
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400"
+                                className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
                             >
                                 {showPassword ? (
-                                    <EyeOff size={17} />
+                                    <EyeOff size={18} />
                                 ) : (
-                                    <Eye size={17} />
+                                    <Eye size={18} />
                                 )}
                             </button>
                         </div>
@@ -548,21 +639,22 @@ function LoginModal({ onClose }: { onClose: () => void }) {
 
                     <button
                         type="submit"
-                        className="w-full cursor-pointer rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 dark:bg-white dark:text-gray-900"
+                        disabled={isSubmitting}
+                        className="flex h-11 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-sm font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        Sign in
+                        {isSubmitting ? "Signing in..." : "Log in"}
                     </button>
                 </form>
 
-                <div className="my-4 flex items-center gap-3">
+                <div className="my-4 flex items-center gap-4">
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                    <span className="text-[11px] font-medium text-gray-400">
-                        OR
+                    <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Or continue with
                     </span>
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                 </div>
 
-                <div className="flex items-center justify-center gap-3">
+                <div className="grid grid-cols-2 gap-3">
                     <button
                         type="button"
                         onClick={() =>
@@ -571,10 +663,10 @@ function LoginModal({ onClose }: { onClose: () => void }) {
                                 message: "Google login is not connected yet.",
                             })
                         }
-                        aria-label="Sign in with Google"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
                     >
                         <GoogleIcon />
+                        <span>Google</span>
                     </button>
                     <button
                         type="button"
@@ -584,21 +676,21 @@ function LoginModal({ onClose }: { onClose: () => void }) {
                                 message: "Apple login is not connected yet.",
                             })
                         }
-                        aria-label="Sign in with Apple"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
                     >
                         <AppleIcon />
+                        <span>Apple</span>
                     </button>
                 </div>
 
-                <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-5 text-center text-sm text-gray-600 dark:text-gray-300">
                     Don&apos;t have an account?{" "}
                     <Link
                         href="/signup"
                         onClick={onClose}
-                        className="font-semibold text-yellow-600"
+                        className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
                     >
-                        Create one
+                        Create an account
                     </Link>
                 </p>
             </div>
@@ -944,9 +1036,7 @@ function TourBookingModal({
                                             <button
                                                 key={type}
                                                 type="button"
-                                                onClick={() =>
-                                                    setTourType(type)
-                                                }
+                                                onClick={() => setTourType(type)}
                                                 aria-pressed={tourType === type}
                                                 className={`rounded-xl border px-3 py-2 text-sm font-semibold transition ${
                                                     tourType === type
@@ -1208,13 +1298,17 @@ function Footer() {
                     <div>
                         <Link
                             href="/"
-                            className="flex items-center justify-center gap-2 text-xl font-bold md:justify-start"
+                            aria-label="StayFinder home"
+                            className="flex items-center justify-center gap-2 md:justify-start"
                         >
-                            <House
-                                size={25}
-                                className="text-yellow-500 dark:text-yellow-400"
+                            <Image
+                                src={logo}
+                                alt="StayFinder logo"
+                                width={48}
+                                height={48}
+                                className="h-10 w-10 object-contain"
                             />
-                            StayFinder
+                            <span className="text-xl font-bold">StayFinder</span>
                         </Link>
                         <p className="mx-auto mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400 md:mx-0">
                             Find comfortable, affordable, and reliable
@@ -1425,6 +1519,7 @@ export default function PropertyDetailPage() {
     const [isSaved, setIsSaved] = useState(false);
     const [activePhotoIndex, setActivePhotoIndex] = useState(0);
     const [touchStartX, setTouchStartX] = useState<number | null>(null);
+    const [searchQuery, setSearchQuery] = useState("");
     const [selectedTourType, setSelectedTourType] =
         useState<TourType>("In-person");
     const [tourBooking, setTourBooking] = useState<TourBooking | null>(null);
@@ -1645,8 +1740,6 @@ export default function PropertyDetailPage() {
 
     return (
         <main className="min-h-screen bg-white pb-0 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
-            <ThemeToggle />
-
             {bookingToast && (
                 <Toast
                     type={bookingToast.type}
@@ -1667,14 +1760,6 @@ export default function PropertyDetailPage() {
                         {isLoggedIn ? (
                             <>
                                 <Link
-                                    href="/properties?category=Favorites"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
-                                    <Heart size={21} />
-                                    <span>Wishlists</span>
-                                </Link>
-                                <Link
                                     href="/messages"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
@@ -1683,20 +1768,20 @@ export default function PropertyDetailPage() {
                                     <span>Messages</span>
                                 </Link>
                                 <Link
-                                    href="/profile"
+                                    href="/bookings"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
+                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <UserCircle size={21} />
-                                    <span>Profile</span>
+                                    <CalendarDays size={21} />
+                                    <span>Bookings</span>
                                 </Link>
                                 <Link
-                                    href="/notifications"
+                                    href="/properties?category=Favorites"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
-                                    <Bell size={21} />
-                                    <span>Notifications</span>
+                                    <Heart size={21} />
+                                    <span>Wishlists</span>
                                 </Link>
                                 <Link
                                     href="/account-settings"
@@ -1706,7 +1791,9 @@ export default function PropertyDetailPage() {
                                     <Settings size={21} />
                                     <span>Account settings</span>
                                 </Link>
+
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                                 <Link
                                     href="/help"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1724,7 +1811,9 @@ export default function PropertyDetailPage() {
                                     <span>Feedback</span>
                                 </Link>
                                 <ThemeToggle variant="menu" />
+
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                                 <button
                                     type="button"
                                     onClick={handleLogout}
@@ -1739,7 +1828,7 @@ export default function PropertyDetailPage() {
                                 <Link
                                     href="/help"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
@@ -1747,13 +1836,15 @@ export default function PropertyDetailPage() {
                                 <Link
                                     href="/feedback"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
                                     <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
                                 <ThemeToggle variant="menu" />
+
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
+
                                 <Link
                                     href="/signup"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1779,9 +1870,7 @@ export default function PropertyDetailPage() {
                 </div>
             )}
 
-            {isLoginOpen && (
-                <LoginModal onClose={handleLoginClose} />
-            )}
+            {isLoginOpen && <LoginModal onClose={handleLoginClose} />}
 
             {isTourBookingOpen && (
                 <TourBookingModal
@@ -1811,35 +1900,59 @@ export default function PropertyDetailPage() {
                 />
             )}
 
-            <header className="sticky top-0 z-40 bg-white backdrop-blur dark:bg-gray-950">
-                <div className="relative mx-auto hidden h-24 max-w-7xl items-center justify-between gap-8 px-6 md:flex">
-                    <Link
-                        href="/"
-                        className="flex items-center gap-2 text-2xl font-bold"
-                    >
-                        <House size={30} className="text-yellow-500" />
-                        StayFinder
+            <header className="sticky top-0 z-40 hidden bg-white backdrop-blur dark:bg-gray-950 md:block">
+                <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
+                    <Link href="/" className="flex items-center gap-2 text-xl font-bold">
+                        <Image
+                            src={logo}
+                            alt="StayFinder"
+                            width={160}
+                            height={56}
+                            priority
+                            className="h-12 w-auto object-contain"
+                        />
                     </Link>
 
-                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                    <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center gap-1">
+                        <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={(event) => setSearchQuery(event.target.value)}
+                            placeholder="Search for a place"
+                            className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Search"
+                            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                        >
+                            <Search size={18} />
+                        </button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={handleTourAction}
-                            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-6 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
+                            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-4 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
                         >
                             <CalendarDays size={18} />
                             <span>{getTourActionLabel()}</span>
                         </button>
-                    </div>
 
-                    <div className="flex items-center gap-4">
+                        {isLoggedIn && <NotificationsButton />}
+
                         {isLoggedIn ? (
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
-                                <UserCircle size={21} />
+                                <img
+                                    src={profileImage}
+                                    alt="Your profile"
+                                    className="h-9 w-9 rounded-full object-cover"
+                                />
                             </Link>
                         ) : (
                             <button
@@ -1848,7 +1961,7 @@ export default function PropertyDetailPage() {
                                 aria-label="Open login"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
-                                <UserCircle size={21} />
+                                <UserCircle size={19} />
                             </button>
                         )}
 
@@ -1858,34 +1971,32 @@ export default function PropertyDetailPage() {
                             aria-label="Open menu"
                             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
-                            {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
+                            {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
                     </div>
                 </div>
+            </header>
 
-                <div className="flex items-center gap-3 px-4 py-3 md:hidden">
-                    <Link
-                        href="/"
-                        aria-label="Back to home"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                        <ArrowLeft size={22} />
-                    </Link>
+            <header className="sticky top-0 z-40 bg-white dark:bg-gray-950 md:hidden">
+                <div className="flex items-center gap-2 px-4 py-3">
                     <button
                         type="button"
                         onClick={handleTourAction}
-                        className="flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-4 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
+                        className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-yellow-400 px-4 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500"
                     >
                         <CalendarDays size={18} className="shrink-0" />
                         <span>{getTourActionLabel()}</span>
                     </button>
+
+                    {isLoggedIn && <NotificationsButton />}
+
                     <button
                         type="button"
                         onClick={() => setIsMenuOpen((current) => !current)}
                         aria-label="Open menu"
-                        className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
                     >
-                        {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
                 </div>
             </header>
@@ -2528,40 +2639,47 @@ export default function PropertyDetailPage() {
 
             <Footer />
 
-            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
                 <Link
                     href="/"
                     className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
                 >
-                    <Search size={22} />
-                    <span className="text-xs font-medium">Explore</span>
+                    <House size={20} />
+                    <span className="text-[11px] font-medium">Home</span>
                 </Link>
+
                 {isLoggedIn ? (
                     <>
                         <Link
                             href="/messages"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageCircle size={22} />
-                            <span className="text-xs font-medium">
+                            <MessageCircle size={20} />
+                            <span className="text-[11px] font-medium">
                                 Messages
                             </span>
                         </Link>
                         <Link
-                            href="/notifications"
+                            href="/properties?category=Favorites"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <Bell size={22} />
-                            <span className="text-xs font-medium">
-                                Notifications
+                            <Heart size={20} />
+                            <span className="text-[11px] font-medium">
+                                Wishlists
                             </span>
                         </Link>
                         <Link
                             href="/profile"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Profile</span>
+                            <img
+                                src={profileImage}
+                                alt="Your profile"
+                                className="h-6 w-6 rounded-full object-cover"
+                            />
+                            <span className="text-[11px] font-medium">
+                                Profile
+                            </span>
                         </Link>
                     </>
                 ) : (
@@ -2570,18 +2688,27 @@ export default function PropertyDetailPage() {
                             href="/feedback"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageSquare size={22} />
-                            <span className="text-xs font-medium">
+                            <MessageSquare size={20} />
+                            <span className="text-[11px] font-medium">
                                 Feedback
                             </span>
+                        </Link>
+                        <Link
+                            href="/help"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+                        >
+                            <CircleHelp size={20} />
+                            <span className="text-[11px] font-medium">Help</span>
                         </Link>
                         <button
                             type="button"
                             onClick={() => setIsLoginOpen(true)}
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Log in</span>
+                            <UserCircle size={20} />
+                            <span className="text-[11px] font-medium">
+                                Log in
+                            </span>
                         </button>
                     </>
                 )}

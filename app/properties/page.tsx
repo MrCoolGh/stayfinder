@@ -1,11 +1,14 @@
 "use client";
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowLeft,
     Bell,
     BriefcaseBusiness,
+    CalendarDays,
     CircleHelp,
     Eye,
     EyeOff,
@@ -26,9 +29,9 @@ import {
     UserCircle,
     X,
 } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import Toast, { type ToastType } from "../components/toast";
 import ThemeToggle from "../components/theme-toggle";
+import logo from "../image/stayfinder_icon.svg";
 
 type Category = "Hostels" | "Houses";
 
@@ -48,6 +51,12 @@ type Property = {
 };
 
 const categories: Category[] = ["Hostels", "Houses"];
+const filterCategories = ["All", "Favorites", ...categories] as const;
+const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
+const allFilterOptions = [...filterCategories, ...filters];
+
+const profileImage =
+    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
 
 const properties: Property[] = [
     {
@@ -292,6 +301,88 @@ function WhatsAppIcon() {
     );
 }
 
+function NotificationsButton() {
+    const [isOpen, setIsOpen] = useState(false);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        function handlePointerDown(event: PointerEvent) {
+            const target = event.target;
+            if (
+                target instanceof Node &&
+                !document
+                    .getElementById("properties-notifications-popover")
+                    ?.parentElement?.contains(target)
+            ) {
+                setIsOpen(false);
+            }
+        }
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") setIsOpen(false);
+        }
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isOpen]);
+
+    return (
+        <div className="relative">
+            <button
+                type="button"
+                onClick={() => setIsOpen((open) => !open)}
+                aria-label="Open notifications"
+                aria-expanded={isOpen}
+                aria-controls="properties-notifications-popover"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 md:h-11 md:w-11"
+            >
+                <Bell size={18} className="md:h-5 md:w-5" />
+            </button>
+
+            {isOpen && (
+                <section
+                    id="properties-notifications-popover"
+                    role="dialog"
+                    aria-label="Your notifications"
+                    className="fixed left-3 right-3 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-auto overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900 md:absolute md:left-auto md:right-0 md:top-full md:mt-3 md:max-h-[calc(100vh-6rem)] md:w-[min(340px,calc(100vw-2rem))]"
+                >
+                    <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+                        <h2 className="font-semibold">Your notifications</h2>
+                        <button
+                            type="button"
+                            onClick={() => setIsOpen(false)}
+                            aria-label="Close notifications"
+                            className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                            <X size={18} />
+                        </button>
+                    </div>
+
+                    <p className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                        You&apos;re all caught up.
+                    </p>
+
+                    <div className="border-t border-gray-200 p-2 text-center dark:border-gray-700">
+                        <Link
+                            href="/notifications"
+                            onClick={() => setIsOpen(false)}
+                            className="block rounded-xl px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-950/30"
+                        >
+                            View all notifications
+                        </Link>
+                    </div>
+                </section>
+            )}
+        </div>
+    );
+}
+
 function LoginModal({
                         onClose,
                         onLoginSuccess,
@@ -350,7 +441,7 @@ function LoginModal({
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4 py-4"
+            className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6"
             onClick={onClose}
         >
             {toast && (
@@ -362,81 +453,79 @@ function LoginModal({
             )}
 
             <div
-                className="relative w-full max-w-sm rounded-3xl border border-gray-100 bg-white px-5 py-5 shadow-xl dark:border-gray-800 dark:bg-gray-900 sm:px-6"
+                className="relative my-auto w-full max-w-sm rounded-3xl bg-white px-5 py-6 shadow-2xl dark:bg-gray-950 sm:px-7"
                 onClick={(event) => event.stopPropagation()}
             >
                 <button
                     type="button"
                     onClick={onClose}
                     aria-label="Close login"
-                    className="absolute right-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                    className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                 >
-                    <X size={17} />
+                    <X size={18} />
                 </button>
 
-                <div className="mb-4 flex justify-center">
-                    <Link
-                        href="/"
-                        onClick={onClose}
-                        className="flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white"
-                    >
-                        <House size={21} className="text-yellow-500" />
-                        StayFinder
-                    </Link>
+                <Link
+                    href="/"
+                    onClick={onClose}
+                    aria-label="StayFinder home"
+                    className="mb-3 flex justify-center"
+                >
+                    <Image
+                        src={logo}
+                        alt="StayFinder"
+                        width={60}
+                        height={60}
+                        priority
+                        className="h-12 w-12 object-contain"
+                    />
+                </Link>
+
+                <div className="mb-5 text-center">
+                    <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+                        Log in to StayFinder
+                    </h2>
+                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-300">
+                        Welcome back. Enter your details to continue.
+                    </p>
                 </div>
 
-                <h2 className="text-center text-xl font-bold text-gray-900 dark:text-white">
-                    Sign in to your account
-                </h2>
-
-                <p className="mt-1.5 text-center text-xs text-gray-500 dark:text-gray-400">
-                    Continue exploring properties and managing your StayFinder
-                    account.
-                </p>
-
-                <form
-                    onSubmit={handleLogin}
-                    noValidate
-                    className="mt-4 space-y-3"
-                >
+                <form onSubmit={handleLogin} noValidate className="space-y-3">
                     <div>
                         <label
-                            htmlFor="properties-popup-email"
-                            className="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300"
+                            htmlFor="popup-email"
+                            className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-200"
                         >
                             Email address
                         </label>
-
                         <div className="relative">
                             <Mail
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                                size={18}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
                             />
-
                             <input
-                                id="properties-popup-email"
+                                id="popup-email"
                                 name="email"
                                 type="email"
                                 placeholder="you@example.com"
-                                required
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                autoComplete="email"
+                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <div className="mb-1.5 flex items-center justify-between">
+                        <div className="mb-2 flex items-center justify-between">
                             <label
-                                htmlFor="properties-popup-password"
-                                className="text-xs font-semibold text-gray-700 dark:text-gray-300"
+                                htmlFor="popup-password"
+                                className="block text-sm font-semibold text-gray-700 dark:text-gray-200"
                             >
                                 Password
                             </label>
-
                             <Link
                                 href="/forgot-password"
                                 onClick={onClose}
-                                className="text-[11px] font-semibold text-yellow-600"
+                                className="text-sm font-semibold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
                             >
                                 Forgot password?
                             </Link>
@@ -444,35 +533,31 @@ function LoginModal({
 
                         <div className="relative">
                             <LockKeyhole
-                                size={16}
-                                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                                size={18}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
                             />
-
                             <input
-                                id="properties-popup-password"
+                                id="popup-password"
                                 name="password"
                                 type={showPassword ? "text" : "password"}
                                 placeholder="Enter your password"
-                                required
-                                className="w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                autoComplete="current-password"
+                                className="h-11 w-full rounded-2xl border border-gray-300 bg-white pl-12 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-amber-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-500"
                             />
-
                             <button
                                 type="button"
                                 onClick={() =>
                                     setShowPassword((current) => !current)
                                 }
                                 aria-label={
-                                    showPassword
-                                        ? "Hide password"
-                                        : "Show password"
+                                    showPassword ? "Hide password" : "Show password"
                                 }
-                                className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400"
+                                className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer text-gray-500 transition hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
                             >
                                 {showPassword ? (
-                                    <EyeOff size={17} />
+                                    <EyeOff size={18} />
                                 ) : (
-                                    <Eye size={17} />
+                                    <Eye size={18} />
                                 )}
                             </button>
                         </div>
@@ -481,21 +566,21 @@ function LoginModal({
                     <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full cursor-pointer rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-gray-900"
+                        className="flex h-11 w-full cursor-pointer items-center justify-center rounded-2xl bg-amber-400 px-5 text-sm font-bold text-gray-950 transition hover:bg-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-500/25 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        {isSubmitting ? "Signing in..." : "Sign in"}
+                        {isSubmitting ? "Signing in..." : "Log in"}
                     </button>
                 </form>
 
-                <div className="my-4 flex items-center gap-3">
+                <div className="my-4 flex items-center gap-4">
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
-                    <span className="text-[11px] font-medium text-gray-400">
-                        OR
+                    <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Or continue with
                     </span>
                     <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
                 </div>
 
-                <div className="flex items-center justify-center gap-3">
+                <div className="grid grid-cols-2 gap-3">
                     <button
                         type="button"
                         onClick={() =>
@@ -504,10 +589,10 @@ function LoginModal({
                                 message: "Google login is not connected yet.",
                             })
                         }
-                        aria-label="Sign in with Google"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
                     >
                         <GoogleIcon />
+                        <span>Google</span>
                     </button>
 
                     <button
@@ -518,21 +603,21 @@ function LoginModal({
                                 message: "Apple login is not connected yet.",
                             })
                         }
-                        aria-label="Sign in with Apple"
-                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-gray-200 transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                        className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50"
                     >
                         <AppleIcon />
+                        <span>Apple</span>
                     </button>
                 </div>
 
-                <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-5 text-center text-sm text-gray-600 dark:text-gray-300">
                     Don&apos;t have an account?{" "}
                     <Link
                         href="/signup"
                         onClick={onClose}
-                        className="font-semibold text-yellow-600"
+                        className="font-bold text-amber-700 transition hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
                     >
-                        Create one
+                        Create an account
                     </Link>
                 </p>
             </div>
@@ -573,17 +658,13 @@ function PropertyCard({
                             : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
                     }`}
                 >
-                    <Heart
-                        size={20}
-                        fill={isFavorite ? "currentColor" : "none"}
-                    />
+                    <Heart size={20} fill={isFavorite ? "currentColor" : "none"} />
                 </button>
             </div>
 
             <Link href={`/properties/${property.id}`} className="block">
                 <div className="mt-3 flex items-start justify-between gap-3">
                     <h2 className="font-semibold">{property.title}</h2>
-
                     <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
                         <Star size={15} fill="currentColor" />
                         <span>
@@ -595,7 +676,6 @@ function PropertyCard({
                 <p className="mt-1 truncate text-sm font-medium text-gray-500">
                     {property.subtitle}
                 </p>
-
                 <p className="mt-1 text-sm text-gray-500">{property.details}</p>
 
                 <div className="mt-2">
@@ -611,7 +691,7 @@ function PropertyCard({
                 </div>
 
                 <p className="mt-2 text-sm">
-                    <span className="font-bold underline">{property.price}</span>{" "}
+                    <span className="font-bold">{property.price}</span>{" "}
                     {property.pricePeriod}
                 </p>
             </Link>
@@ -635,10 +715,7 @@ function PropertySection({
     return (
         <section className="mb-16">
             <div className="mb-5 flex items-center gap-2">
-                <h2 className="truncate text-xl font-bold md:text-2xl">
-                    {title}
-                </h2>
-
+                <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
                 <Link
                     href={`/properties?category=${encodeURIComponent(category)}`}
                     aria-label={`View all ${title.toLowerCase()}`}
@@ -650,10 +727,7 @@ function PropertySection({
 
             <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
                 {items.map((property) => (
-                    <div
-                        key={property.id}
-                        className="w-full shrink-0 snap-start"
-                    >
+                    <div key={property.id} className="w-full shrink-0 snap-start">
                         <PropertyCard
                             property={property}
                             isFavorite={favoriteIds.includes(property.id)}
@@ -681,27 +755,31 @@ function Footer() {
     const [isWhatsAppOptionsOpen, setIsWhatsAppOptionsOpen] = useState(false);
 
     return (
-        <footer className="mt-8 border-t border-gray-200 bg-white text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100">
-            <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 text-center md:px-6 md:text-left lg:pt-16">
+        <footer className="mt-8 border-t border-gray-200 bg-white text-left text-gray-900 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-100">
+            <div className="mx-auto max-w-7xl px-5 pb-0 pt-12 md:px-6 lg:pt-16">
                 <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
                     <div>
                         <Link
                             href="/"
-                            className="flex items-center justify-center gap-2 text-xl font-bold md:justify-start"
+                            aria-label="StayFinder home"
+                            className="flex w-fit items-center gap-2"
                         >
-                            <House
-                                size={25}
-                                className="text-yellow-500 dark:text-yellow-400"
+                            <Image
+                                src={logo}
+                                alt="StayFinder logo"
+                                width={48}
+                                height={48}
+                                className="h-10 w-10 object-contain"
                             />
-                            StayFinder
+                            <span className="text-lg font-bold">StayFinder</span>
                         </Link>
 
-                        <p className="mx-auto mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400 md:mx-0">
-                            Find comfortable, affordable, and reliable
-                            accommodation for your next stay.
+                        <p className="mt-4 max-w-xs text-sm leading-6 text-gray-500 dark:text-gray-400">
+                            Find comfortable, affordable, and reliable accommodation for your
+                            next stay.
                         </p>
 
-                        <div className="mt-6 flex items-center justify-center gap-3 md:justify-start">
+                        <div className="mt-6 flex items-center justify-start gap-3">
                             <a
                                 href="#"
                                 aria-label="Facebook"
@@ -731,10 +809,7 @@ function Footer() {
                             Explore
                         </h3>
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
-                            <Link
-                                href="/properties"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/properties" className="block hover:text-yellow-500">
                                 Find properties
                             </Link>
                             <Link
@@ -757,34 +832,19 @@ function Footer() {
                             StayFinder
                         </h3>
                         <div className="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
-                            <Link
-                                href="/about"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/about" className="block hover:text-yellow-500">
                                 About us
                             </Link>
-                            <Link
-                                href="/help"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/help" className="block hover:text-yellow-500">
                                 Help Center
                             </Link>
-                            <Link
-                                href="/feedback"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/feedback" className="block hover:text-yellow-500">
                                 Send feedback
                             </Link>
-                            <Link
-                                href="/signup"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/signup" className="block hover:text-yellow-500">
                                 Become an advertiser
                             </Link>
-                            <Link
-                                href="/privacy"
-                                className="block hover:text-yellow-500"
-                            >
+                            <Link href="/privacy" className="block hover:text-yellow-500">
                                 Privacy policy
                             </Link>
                         </div>
@@ -795,7 +855,7 @@ function Footer() {
                             Contact us
                         </h3>
                         <div className="mt-4 space-y-4 text-sm text-gray-500 dark:text-gray-400">
-                            <div className="flex items-start justify-center gap-3 md:justify-start">
+                            <div className="flex items-start justify-start gap-3">
                                 <MapPin
                                     size={18}
                                     className="mt-0.5 shrink-0 text-yellow-500 dark:text-yellow-400"
@@ -805,48 +865,37 @@ function Footer() {
 
                             <a
                                 href="mailto:support@stayfinder.com"
-                                className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                                className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
                             >
-                                <Mail
-                                    size={18}
-                                    className="text-yellow-500"
-                                />
+                                <Mail size={18} className="text-yellow-500" />
                                 <span>support@stayfinder.com</span>
                             </a>
 
-                            <div className="flex flex-col items-center gap-4 md:items-start">
+                            <div className="flex flex-col items-start gap-4">
                                 <a
                                     href="tel:+233543877778"
-                                    className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                                    className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
                                 >
-                                    <Phone
-                                        size={18}
-                                        className="shrink-0 text-yellow-500"
-                                    />
+                                    <Phone size={18} className="shrink-0 text-yellow-500" />
                                     <span>+233 54 387 7778</span>
                                 </a>
                                 <a
                                     href="tel:+233245851838"
-                                    className="flex cursor-pointer items-center justify-center gap-3 hover:text-yellow-500 md:justify-start"
+                                    className="flex cursor-pointer items-center justify-start gap-3 hover:text-yellow-500"
                                 >
-                                    <Phone
-                                        size={18}
-                                        className="shrink-0 text-yellow-500"
-                                    />
+                                    <Phone size={18} className="shrink-0 text-yellow-500" />
                                     <span>+233 24 585 1838</span>
                                 </a>
                             </div>
 
-                            <div className="relative flex flex-col items-center md:items-start">
+                            <div className="relative flex flex-col items-start">
                                 <button
                                     type="button"
                                     aria-expanded={isWhatsAppOptionsOpen}
                                     onClick={() =>
-                                        setIsWhatsAppOptionsOpen(
-                                            (isOpen) => !isOpen,
-                                        )
+                                        setIsWhatsAppOptionsOpen((isOpen) => !isOpen)
                                     }
-                                    className="flex cursor-pointer items-center justify-center gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400 md:justify-start"
+                                    className="flex cursor-pointer items-center justify-start gap-3 text-green-600 transition hover:text-yellow-500 dark:text-green-400 dark:hover:text-yellow-400"
                                 >
                                     <WhatsAppIcon />
                                     <span>WhatsApp us</span>
@@ -883,16 +932,10 @@ function Footer() {
                             © 2026 StayFinder. All rights reserved.
                         </p>
                         <div className="flex justify-center gap-4 text-xs font-medium sm:gap-6 sm:text-sm">
-                            <Link
-                                href="/terms"
-                                className="hover:text-yellow-500"
-                            >
+                            <Link href="/terms" className="hover:text-yellow-500">
                                 Terms
                             </Link>
-                            <Link
-                                href="/privacy"
-                                className="hover:text-yellow-500"
-                            >
+                            <Link href="/privacy" className="hover:text-yellow-500">
                                 Privacy
                             </Link>
                         </div>
@@ -905,18 +948,19 @@ function Footer() {
 
 function PropertiesContent() {
     const searchParams = useSearchParams();
+    const router = useRouter();
     const selectedCategory = searchParams.get("category") ?? "All";
 
-    const [searchQuery, setSearchQuery] = useState("");
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [activeFilter, setActiveFilter] = useState("");
+    const [areFiltersVisible, setAreFiltersVisible] = useState(true);
 
     useEffect(() => {
-        const savedFavorites = window.localStorage.getItem(
-            "stayfinder-favorites",
-        );
+        const savedFavorites = window.localStorage.getItem("stayfinder-favorites");
 
         if (!savedFavorites) return;
 
@@ -935,10 +979,16 @@ function PropertiesContent() {
         }
     }, []);
 
-    function handleLogout() {
-        setIsLoggedIn(false);
-        setIsMenuOpen(false);
-    }
+    useEffect(() => {
+        function handleScroll() {
+            setAreFiltersVisible(window.scrollY === 0);
+        }
+
+        handleScroll();
+        window.addEventListener("scroll", handleScroll, { passive: true });
+
+        return () => window.removeEventListener("scroll", handleScroll);
+    }, []);
 
     function toggleFavorite(propertyId: number) {
         if (!isLoggedIn) {
@@ -960,23 +1010,68 @@ function PropertiesContent() {
         });
     }
 
-    const query = searchQuery.trim().toLowerCase();
+    function handleOptionClick(option: string) {
+        if (filterCategories.includes(option as (typeof filterCategories)[number])) {
+            const nextCategory = selectedCategory === option ? "All" : option;
+            router.push(`/properties?category=${encodeURIComponent(nextCategory)}`);
+            setActiveFilter("");
+            return;
+        }
 
-    function matchesSearch(property: Property) {
-        return (
-            !query ||
-            property.title.toLowerCase().includes(query) ||
-            property.subtitle.toLowerCase().includes(query) ||
-            property.details.toLowerCase().includes(query) ||
-            property.category.toLowerCase().includes(query) ||
-            property.availability.toLowerCase().includes(query)
+        setActiveFilter((currentFilter) =>
+            currentFilter === option ? "" : option,
         );
+    }
+
+    function renderFilterButtons(mobile = false) {
+        return allFilterOptions.map((option) => {
+            const isCategory = filterCategories.includes(
+                option as (typeof filterCategories)[number],
+            );
+            const isActive = isCategory
+                ? selectedCategory === option
+                : activeFilter === option;
+
+            return (
+                <button
+                    key={option}
+                    type="button"
+                    onClick={() => handleOptionClick(option)}
+                    className={`flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border ${
+                        mobile ? "px-3 py-2 text-xs" : "px-4 py-2 text-sm"
+                    } font-medium transition ${
+                        isActive
+                            ? "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900"
+                            : "border-gray-300 hover:border-gray-900 dark:border-gray-700"
+                    }`}
+                >
+                    {option}
+                </button>
+            );
+        });
+    }
+
+    const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+
+    function matchesProperty(property: Property) {
+        const matchesSearch =
+            !normalizedSearchQuery ||
+            property.title.toLowerCase().includes(normalizedSearchQuery) ||
+            property.subtitle.toLowerCase().includes(normalizedSearchQuery) ||
+            property.details.toLowerCase().includes(normalizedSearchQuery) ||
+            property.category.toLowerCase().includes(normalizedSearchQuery) ||
+            property.availability.toLowerCase().includes(normalizedSearchQuery);
+
+        const matchesFilter =
+            !activeFilter || property.amenities.includes(activeFilter);
+
+        return matchesSearch && matchesFilter;
     }
 
     const favoriteProperties = properties
         .filter(
             (property) =>
-                favoriteIds.includes(property.id) && matchesSearch(property),
+                favoriteIds.includes(property.id) && matchesProperty(property),
         )
         .sort(
             (firstProperty, secondProperty) =>
@@ -991,8 +1086,7 @@ function PropertiesContent() {
             items: properties
                 .filter(
                     (property) =>
-                        property.category === category &&
-                        matchesSearch(property),
+                        property.category === category && matchesProperty(property),
                 )
                 .sort(
                     (firstProperty, secondProperty) =>
@@ -1027,63 +1121,59 @@ function PropertiesContent() {
             ? "All properties"
             : selectedCategory;
 
+    function openWishlists() {
+        router.push("/properties?category=Favorites");
+        setActiveFilter("");
+        setIsMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     return (
         <main className="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
-            <ThemeToggle />
-
             {isMenuOpen && (
                 <div
                     className="fixed inset-0 z-[70]"
                     onClick={() => setIsMenuOpen(false)}
                 >
                     <div
-                        className="absolute right-4 top-14 w-[280px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900 md:top-20"
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl bg-white p-3 shadow-2xl dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
                         {isLoggedIn ? (
                             <>
                                 <Link
-                                    href="/properties?category=Favorites"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
-                                    <Heart size={20} />
-                                    <span>Wishlists</span>
-                                </Link>
-
-                                <Link
                                     href="/messages"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
-                                    <MessageCircle size={20} />
+                                    <MessageCircle size={21} />
                                     <span>Messages</span>
                                 </Link>
 
                                 <Link
-                                    href="/profile"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
-                                    <UserCircle size={20} />
-                                    <span>Profile</span>
-                                </Link>
-
-                                <Link
-                                    href="/notifications"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
-                                    <Bell size={20} />
-                                    <span>Notifications</span>
-                                </Link>
-
-                                <Link
-                                    href="/settings"
+                                    href="/bookings"
                                     onClick={() => setIsMenuOpen(false)}
                                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <Settings size={20} />
+                                    <CalendarDays size={21} />
+                                    <span>Bookings</span>
+                                </Link>
+
+                                <button
+                                    type="button"
+                                    onClick={openWishlists}
+                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
+                                >
+                                    <Heart size={21} />
+                                    <span>Wishlists</span>
+                                </button>
+
+                                <Link
+                                    href="/account-settings"
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                >
+                                    <Settings size={21} />
                                     <span>Account settings</span>
                                 </Link>
 
@@ -1094,7 +1184,7 @@ function PropertiesContent() {
                                     onClick={() => setIsMenuOpen(false)}
                                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <CircleHelp size={20} />
+                                    <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
 
@@ -1103,7 +1193,7 @@ function PropertiesContent() {
                                     onClick={() => setIsMenuOpen(false)}
                                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <MessageSquare size={20} />
+                                    <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
 
@@ -1113,10 +1203,15 @@ function PropertiesContent() {
 
                                 <button
                                     type="button"
-                                    onClick={handleLogout}
+                                    onClick={() => {
+                                        setIsLoggedIn(false);
+                                        setIsMenuOpen(false);
+                                        router.push("/properties?category=All");
+                                        setActiveFilter("");
+                                    }}
                                     className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <LogOut size={20} />
+                                    <LogOut size={21} />
                                     <span>Log out</span>
                                 </button>
                             </>
@@ -1125,18 +1220,18 @@ function PropertiesContent() {
                                 <Link
                                     href="/help"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
-                                    <CircleHelp size={20} />
+                                    <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
 
                                 <Link
                                     href="/feedback"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
                                 >
-                                    <MessageSquare size={20} />
+                                    <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
 
@@ -1149,7 +1244,7 @@ function PropertiesContent() {
                                     onClick={() => setIsMenuOpen(false)}
                                     className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <BriefcaseBusiness size={20} />
+                                    <BriefcaseBusiness size={21} />
                                     <span>Become an Advertiser</span>
                                 </Link>
 
@@ -1161,7 +1256,7 @@ function PropertiesContent() {
                                     }}
                                     className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
                                 >
-                                    <LogIn size={20} />
+                                    <LogIn size={21} />
                                     <span>Log in or sign up</span>
                                 </button>
                             </>
@@ -1180,23 +1275,24 @@ function PropertiesContent() {
                 />
             )}
 
-            <header className="sticky top-0 z-40 bg-white backdrop-blur dark:bg-gray-950">
-                <div className="relative mx-auto hidden h-24 max-w-7xl items-center justify-between gap-8 px-6 md:flex">
-                    <Link
-                        href="/"
-                        className="flex items-center gap-2 text-2xl font-bold"
-                    >
-                        <House size={30} className="text-yellow-500" />
-                        StayFinder
+            <header className="sticky top-0 z-40 hidden bg-white backdrop-blur dark:bg-gray-950 md:block">
+                <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
+                    <Link href="/" className="flex items-center gap-2 text-xl font-bold">
+                        <Image
+                            src={logo}
+                            alt="StayFinder"
+                            width={160}
+                            height={56}
+                            priority
+                            className="h-12 w-auto object-contain"
+                        />
                     </Link>
 
                     <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center gap-1">
                         <input
                             type="search"
                             value={searchQuery}
-                            onChange={(event) =>
-                                setSearchQuery(event.target.value)
-                            }
+                            onChange={(event) => setSearchQuery(event.target.value)}
                             placeholder="Search for a place"
                             className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
                         />
@@ -1209,14 +1305,20 @@ function PropertiesContent() {
                         </button>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
+                        {isLoggedIn && <NotificationsButton />}
+
                         {isLoggedIn ? (
                             <Link
                                 href="/profile"
                                 aria-label="Open profile"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
-                                <UserCircle size={21} />
+                                <img
+                                    src={profileImage}
+                                    alt="Your profile"
+                                    className="h-9 w-9 rounded-full object-cover"
+                                />
                             </Link>
                         ) : (
                             <button
@@ -1225,69 +1327,71 @@ function PropertiesContent() {
                                 aria-label="Open login"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
-                                <UserCircle size={21} />
+                                <UserCircle size={19} />
                             </button>
                         )}
 
                         <button
                             type="button"
-                            onClick={() =>
-                                setIsMenuOpen((current) => !current)
-                            }
+                            onClick={() => setIsMenuOpen(!isMenuOpen)}
                             aria-label="Open menu"
                             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
-                            {isMenuOpen ? <X size={21} /> : <Menu size={21} />}
+                            {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 px-4 py-3 md:hidden">
-                    <Link
-                        href="/"
-                        aria-label="Back to home"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                        <ArrowLeft size={22} />
-                    </Link>
+                {areFiltersVisible && (
+                    <div className="flex justify-center px-6 pb-4 pt-4">
+                        <div className="flex max-w-full flex-wrap justify-center gap-2">
+                            {renderFilterButtons()}
+                        </div>
+                    </div>
+                )}
+            </header>
 
+            <header className="sticky top-0 z-40 bg-white dark:bg-gray-950 md:hidden">
+                <div className="flex items-center gap-2 px-4 py-3">
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                         <input
                             type="search"
                             value={searchQuery}
-                            onChange={(event) =>
-                                setSearchQuery(event.target.value)
-                            }
+                            onChange={(event) => setSearchQuery(event.target.value)}
                             placeholder="Search for a place"
-                            className="h-12 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
+                            className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
                         />
                         <button
                             type="button"
                             aria-label="Search"
-                            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
+                            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
                         >
-                            <Search size={19} />
+                            <Search size={17} />
                         </button>
                     </div>
 
+                    {isLoggedIn && <NotificationsButton />}
+
                     <button
                         type="button"
-                        onClick={() =>
-                            setIsMenuOpen((current) => !current)
-                        }
+                        onClick={() => setIsMenuOpen(!isMenuOpen)}
                         aria-label="Open menu"
-                        className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
                     >
-                        {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
                 </div>
+
+                {areFiltersVisible && (
+                    <div className="flex w-full items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {renderFilterButtons(true)}
+                    </div>
+                )}
             </header>
 
-            <section className="mx-auto max-w-7xl px-5 py-8 pb-28 md:px-6 md:pb-8">
+            <section className="mx-auto max-w-7xl px-5 py-8 pb-12 md:px-6 md:py-10">
                 <div className="mb-8 text-center">
-                    <h1 className="text-2xl font-bold md:text-3xl">
-                        {pageTitle}
-                    </h1>
+                    <h1 className="text-2xl font-bold md:text-3xl">{pageTitle}</h1>
                     <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                         Browse accommodation that matches your needs
                     </p>
@@ -1314,7 +1418,7 @@ function PropertiesContent() {
                         <p className="mt-2 text-sm text-gray-500">
                             {isFavoritesView
                                 ? "Tap the heart icon on a property to save it here."
-                                : "Try a different search term, category, or filter."}
+                                : "Try a different category."}
                         </p>
                     </div>
                 )}
@@ -1322,14 +1426,21 @@ function PropertiesContent() {
 
             <Footer />
 
-            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-4 dark:border-gray-800 dark:bg-gray-950 md:hidden">
-                <Link
-                    href="/"
-                    className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
+            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+                <button
+                    type="button"
+                    onClick={() => {
+                        router.push("/properties?category=All");
+                        setActiveFilter("");
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className={`flex cursor-pointer flex-col items-center gap-1 ${
+                        isFavoritesView ? "text-gray-500" : "text-yellow-600"
+                    }`}
                 >
-                    <Search size={22} />
-                    <span className="text-xs font-medium">Explore</span>
-                </Link>
+                    <House size={20} />
+                    <span className="text-[11px] font-medium">Home</span>
+                </button>
 
                 {isLoggedIn ? (
                     <>
@@ -1337,24 +1448,37 @@ function PropertiesContent() {
                             href="/messages"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageCircle size={22} />
-                            <span className="text-xs font-medium">Messages</span>
+                            <MessageCircle size={20} />
+                            <span className="text-[11px] font-medium">Messages</span>
                         </Link>
-                        <Link
-                            href="/notifications"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                router.push("/properties?category=Favorites");
+                                setActiveFilter("");
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                            aria-label="Open wishlists"
+                            className={`flex cursor-pointer flex-col items-center gap-1 ${
+                                isFavoritesView ? "text-yellow-600" : "text-gray-500"
+                            }`}
                         >
-                            <Bell size={22} />
-                            <span className="text-xs font-medium">
-                                Notifications
-                            </span>
-                        </Link>
+                            <Heart size={20} />
+                            <span className="text-[11px] font-medium">Wishlists</span>
+                        </button>
+
                         <Link
                             href="/profile"
+                            aria-label="Open profile"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Profile</span>
+                            <img
+                                src={profileImage}
+                                alt="Your profile"
+                                className="h-6 w-6 rounded-full object-cover"
+                            />
+                            <span className="text-[11px] font-medium">Profile</span>
                         </Link>
                     </>
                 ) : (
@@ -1363,16 +1487,25 @@ function PropertiesContent() {
                             href="/feedback"
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <MessageSquare size={22} />
-                            <span className="text-xs font-medium">Feedback</span>
+                            <MessageSquare size={20} />
+                            <span className="text-[11px] font-medium">Feedback</span>
                         </Link>
+
+                        <Link
+                            href="/help"
+                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
+                        >
+                            <CircleHelp size={20} />
+                            <span className="text-[11px] font-medium">Help</span>
+                        </Link>
+
                         <button
                             type="button"
                             onClick={() => setIsLoginOpen(true)}
                             className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                         >
-                            <UserCircle size={22} />
-                            <span className="text-xs font-medium">Log in</span>
+                            <UserCircle size={20} />
+                            <span className="text-[11px] font-medium">Log in</span>
                         </button>
                     </>
                 )}
