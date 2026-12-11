@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "./components/theme-provider";
 import ThemeToggle from "./components/theme-toggle";
+import ServiceWorkerRegistration from "./components/service-worker-registration";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -43,6 +44,7 @@ export default function RootLayout({
         >
             {children}
             <ThemeToggle />
+            <ServiceWorkerRegistration />
         </ThemeProvider>
         </body>
         </html>
