@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type FormEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,6 +14,8 @@ import {
     Bell,
     BriefcaseBusiness,
     CalendarDays,
+    ChevronLeft,
+    ChevronRight,
     CircleHelp,
     Eye,
     EyeOff,
@@ -61,6 +69,59 @@ type NotificationItem = {
 const categories = ["All", "Favorites", "Hostels", "Houses"] as const;
 const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 const allFilterOptions = [...categories, ...filters];
+
+// Recently viewed properties (saved in the browser)
+const RECENT_VIEWS_KEY = "stayfinder-recent-views";
+const RECENT_VIEWS_EVENT = "stayfinder-recent-views-change";
+const MAX_RECENT_VIEWS = 10;
+
+function subscribeToRecentViews(onChange: () => void) {
+    window.addEventListener("storage", onChange);
+    window.addEventListener(RECENT_VIEWS_EVENT, onChange);
+
+    return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(RECENT_VIEWS_EVENT, onChange);
+    };
+}
+
+function getRecentViewsSnapshot() {
+    try {
+        return window.localStorage.getItem(RECENT_VIEWS_KEY) ?? "[]";
+    } catch {
+        return "[]";
+    }
+}
+
+function getRecentViewsServerSnapshot() {
+    return "[]";
+}
+
+function parseRecentViews(value: string): number[] {
+    try {
+        const parsed: unknown = JSON.parse(value);
+        return Array.isArray(parsed)
+            ? parsed.filter((id): id is number => typeof id === "number")
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveRecentView(propertyId: number) {
+    const currentIds = parseRecentViews(getRecentViewsSnapshot());
+    const nextIds = [
+        propertyId,
+        ...currentIds.filter((id) => id !== propertyId),
+    ].slice(0, MAX_RECENT_VIEWS);
+
+    try {
+        window.localStorage.setItem(RECENT_VIEWS_KEY, JSON.stringify(nextIds));
+        window.dispatchEvent(new Event(RECENT_VIEWS_EVENT));
+    } catch {
+        // Storage is unavailable, so the view is not saved.
+    }
+}
 
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
@@ -597,16 +658,79 @@ function LoginModal({
 function PropertyCard({
                           property,
                           onToggleFavorite,
+                          compact = false,
                       }: {
     property: Property;
     onToggleFavorite: (propertyId: number) => void;
+    compact?: boolean;
 }) {
     const isAvailableNow = property.availability === "Available now";
+
+    // Simple photo card used by "Recently viewed" and "Your favourite"
+    if (compact) {
+        return (
+            <article className="min-w-0">
+                <div className="relative overflow-hidden rounded-2xl bg-gray-200 dark:bg-gray-800">
+                    <Link
+                        href={`/properties/${property.id}`}
+                        onClick={() => saveRecentView(property.id)}
+                        aria-label={property.title}
+                        className="block"
+                    >
+                        <div
+                            className="w-full bg-cover bg-center transition duration-500 hover:scale-105"
+                            style={{
+                                aspectRatio: "1 / 1",
+                                backgroundImage: `url("${property.image}")`,
+                            }}
+                        />
+                    </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => onToggleFavorite(property.id)}
+                        aria-label={
+                            property.isFavorite
+                                ? "Remove from wishlists"
+                                : "Add to wishlists"
+                        }
+                        className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center text-white transition hover:scale-105"
+                    >
+                        <Heart
+                            size={28}
+                            fill={property.isFavorite ? "#ef4444" : "rgba(0,0,0,0.5)"}
+                        />
+                    </button>
+                </div>
+
+                <Link
+                    href={`/properties/${property.id}`}
+                    onClick={() => saveRecentView(property.id)}
+                    className="mt-2 block px-1"
+                >
+                    <h3 className="truncate text-sm font-semibold md:text-base">
+                        {property.title}
+                    </h3>
+                    <p className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                        <span className="min-w-0 truncate">
+                            {property.price} {property.pricePeriod}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1">
+                            · <Star size={12} fill="currentColor" /> {property.rating}
+                        </span>
+                    </p>
+                </Link>
+            </article>
+        );
+    }
 
     return (
         <article className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
             <div className="relative overflow-hidden rounded-xl bg-gray-200">
-                <Link href={`/properties/${property.id}`}>
+                <Link
+                    href={`/properties/${property.id}`}
+                    onClick={() => saveRecentView(property.id)}
+                >
                     <div
                         className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60"
                         style={{ backgroundImage: `url("${property.image}")` }}
@@ -632,23 +756,19 @@ function PropertyCard({
                 </button>
             </div>
 
-            <Link href={`/properties/${property.id}`} className="block">
-                <div className="mt-3 flex items-start justify-between gap-3">
-                    <h3 className="font-semibold">{property.title}</h3>
-                    <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                        <Star size={15} fill="currentColor" />
-                        <span>
-                            {property.rating} ({property.reviews})
-                        </span>
-                    </div>
-                </div>
+            <Link
+                href={`/properties/${property.id}`}
+                onClick={() => saveRecentView(property.id)}
+                className="block"
+            >
+                <h3 className="mt-3 truncate font-semibold">{property.title}</h3>
 
-                <p className="mt-1 truncate text-sm font-medium text-gray-500">
+                <p className="mt-1 hidden truncate text-sm font-medium text-gray-500 md:block">
                     {property.subtitle}
                 </p>
-                <p className="mt-1 text-sm text-gray-500">{property.details}</p>
+                <p className="mt-1 truncate text-sm text-gray-500">{property.details}</p>
 
-                <div className="mt-2">
+                <div className="mt-2 hidden md:block">
                     <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                             isAvailableNow
@@ -660,9 +780,15 @@ function PropertyCard({
                     </span>
                 </div>
 
-                <p className="mt-2 text-sm">
-                    <span className="font-bold">{property.price}</span>{" "}
-                    {property.pricePeriod}
+                <p className="mt-2 flex items-center gap-1 text-sm">
+                    <span className="min-w-0 truncate">
+                        <span className="font-bold">{property.price}</span>{" "}
+                        {property.pricePeriod}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 font-semibold">
+                        · <Star size={14} fill="currentColor" /> {property.rating} (
+                        {property.reviews})
+                    </span>
                 </p>
             </Link>
         </article>
@@ -680,38 +806,143 @@ function PropertySection({
     items: Property[];
     onToggleFavorite: (propertyId: number) => void;
 }) {
+    // Favourites and recently viewed stay on one row and scroll sideways
+    const isSingleRow = category === "Favorites" || category === "Recent";
+    const rowRef = useRef<HTMLDivElement>(null);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
+    const [isWideScreen, setIsWideScreen] = useState(false);
+
+    useEffect(() => {
+        const row = rowRef.current;
+        if (!row) return;
+
+        function updateArrows() {
+            if (!row) return;
+            setIsWideScreen(window.innerWidth >= 768);
+            setCanScrollLeft(row.scrollLeft > 1);
+            setCanScrollRight(
+                row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+            );
+        }
+
+        row.addEventListener("scroll", updateArrows, { passive: true });
+        const resizeObserver = new ResizeObserver(updateArrows);
+        resizeObserver.observe(row);
+
+        return () => {
+            row.removeEventListener("scroll", updateArrows);
+            resizeObserver.disconnect();
+        };
+    }, [items.length, isWideScreen]);
+
+    function scrollRow(direction: -1 | 1) {
+        const row = rowRef.current;
+        if (!row) return;
+
+        row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
+    }
+
+    const arrowClassName =
+        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:disabled:hover:bg-gray-800";
+
     return (
         <section className="mb-16">
             <div className="mb-5 flex items-center gap-2">
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
-                <Link
-                    href={`/properties?category=${encodeURIComponent(category)}`}
-                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
-                >
-                    <ArrowRight size={17} />
-                </Link>
-            </div>
+                {category !== "Recent" && (
+                    <Link
+                        href={`/properties?category=${encodeURIComponent(category)}`}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                    >
+                        <ArrowRight size={17} />
+                    </Link>
+                )}
 
-            <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
-                {items.map((property) => (
-                    <div key={property.id} className="w-full shrink-0 snap-start">
-                        <PropertyCard
-                            property={property}
-                            onToggleFavorite={onToggleFavorite}
-                        />
+                {isSingleRow && (
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => scrollRow(-1)}
+                            disabled={!canScrollLeft}
+                            aria-label={`Scroll ${title} left`}
+                            className={arrowClassName}
+                        >
+                            <ChevronLeft size={17} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => scrollRow(1)}
+                            disabled={!canScrollRight}
+                            aria-label={`Scroll ${title} right`}
+                            className={arrowClassName}
+                        >
+                            <ChevronRight size={17} />
+                        </button>
                     </div>
-                ))}
+                )}
             </div>
 
-            <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
-                {items.map((property) => (
-                    <PropertyCard
-                        key={property.id}
-                        property={property}
-                        onToggleFavorite={onToggleFavorite}
-                    />
-                ))}
-            </div>
+            {isSingleRow ? (
+                <div
+                    ref={rowRef}
+                    className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    style={{
+                        gap: isWideScreen ? "1.25rem" : "1rem",
+                        margin: "0 -4px",
+                        padding: "4px 4px 12px",
+                        scrollPaddingInline: "4px",
+                    }}
+                >
+                    {items.map((property) => (
+                        <div
+                            key={property.id}
+                            className="snap-start"
+                            style={{
+                                // 6 cards per page on computers, 3 on phones
+                                flex: isWideScreen
+                                    ? "0 0 calc((100% - 6.25rem) / 6)"
+                                    : "0 0 calc((100% - 2rem) / 3)",
+                                minWidth: 0,
+                            }}
+                        >
+                            <PropertyCard
+                                property={property}
+                                onToggleFavorite={onToggleFavorite}
+                                compact
+                            />
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <>
+                    <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
+                        {items.map((property) => (
+                            <div
+                                key={property.id}
+                                className="snap-start"
+                                // 1 full card and part of the next on phones
+                                style={{ flex: "0 0 82%", minWidth: 0 }}
+                            >
+                                <PropertyCard
+                                    property={property}
+                                    onToggleFavorite={onToggleFavorite}
+                                />
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
+                        {items.map((property) => (
+                            <PropertyCard
+                                key={property.id}
+                                property={property}
+                                onToggleFavorite={onToggleFavorite}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
         </section>
     );
 }
@@ -923,6 +1154,11 @@ export default function HomePage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [notifications, setNotifications] =
         useState<NotificationItem[]>(initialNotifications);
+    const recentViewsValue = useSyncExternalStore(
+        subscribeToRecentViews,
+        getRecentViewsSnapshot,
+        getRecentViewsServerSnapshot,
+    );
 
     const unreadCount = notifications.filter(
         (notification) => !notification.isRead,
@@ -1022,6 +1258,14 @@ export default function HomePage() {
                 Number(secondProperty.availability === "Fully booked"),
         );
 
+    // Newest view first
+    const recentProperties = parseRecentViews(recentViewsValue)
+        .map((id) => properties.find((property) => property.id === id))
+        .filter(
+            (property): property is Property =>
+                property !== undefined && matchesProperty(property),
+        );
+
     const categorySections = (["Hostels", "Houses"] as Category[])
         .map((category) => ({
             title: category,
@@ -1042,6 +1286,15 @@ export default function HomePage() {
     const visibleSections =
         activeCategory === "All" || activeCategory === ""
             ? [
+                ...(recentProperties.length > 0
+                    ? [
+                        {
+                            title: "Recently viewed",
+                            category: "Recent",
+                            items: recentProperties,
+                        },
+                    ]
+                    : []),
                 ...(favoriteProperties.length > 0
                     ? [
                         {
