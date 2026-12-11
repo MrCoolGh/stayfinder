@@ -1,11 +1,11 @@
-const CACHE_NAME = "stayfinder-offline-page-v3";
+const CACHE_NAME = "stayfinder-offline-page-v4";
 const CACHE_PREFIX = "stayfinder-offline-page-";
 
 const OFFLINE_URL = "/offline.html";
 const OFFLINE_ASSETS = [
     OFFLINE_URL,
-    "/app/image/stayfinder_icon.svg",
-    "/app/image/offline_wifi.svg",
+    "/images/stayfinder_icon.svg",
+    "/images/offline_wifi.svg",
 ];
 
 self.addEventListener("install", (event) => {
