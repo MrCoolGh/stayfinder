@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import {
+    Suspense,
+    useEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type FormEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,6 +16,8 @@ import {
     Bell,
     BriefcaseBusiness,
     CalendarDays,
+    ChevronLeft,
+    ChevronRight,
     CircleHelp,
     Eye,
     EyeOff,
@@ -45,9 +54,13 @@ type Property = {
     pricePeriod: string;
     rating: string;
     reviews: number;
+    // Total number of bookings, used with the rating to rank popular places
+    bookings: number;
     category: Category;
     amenities: string[];
     image: string;
+    // Demo places that only appear in the popular sections
+    isPopularDemo?: boolean;
 };
 
 type NotificationItem = {
@@ -62,6 +75,70 @@ const categories: Category[] = ["Hostels", "Houses"];
 const filterCategories = ["All", "Favorites", ...categories] as const;
 const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 const allFilterOptions = [...filterCategories, ...filters];
+
+// Section keys that scroll sideways on a single row
+const SINGLE_ROW_SECTIONS = [
+    "Favorites",
+    "Recent",
+    "PopularHostels",
+    "PopularHouses",
+];
+
+// How many cards each popular section shows
+const POPULAR_LIMIT = 8;
+
+// Recently viewed properties (saved in the browser)
+const RECENT_VIEWS_KEY = "stayfinder-recent-views";
+const RECENT_VIEWS_EVENT = "stayfinder-recent-views-change";
+const MAX_RECENT_VIEWS = 10;
+
+function subscribeToRecentViews(onChange: () => void) {
+    window.addEventListener("storage", onChange);
+    window.addEventListener(RECENT_VIEWS_EVENT, onChange);
+
+    return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(RECENT_VIEWS_EVENT, onChange);
+    };
+}
+
+function getRecentViewsSnapshot() {
+    try {
+        return window.localStorage.getItem(RECENT_VIEWS_KEY) ?? "[]";
+    } catch {
+        return "[]";
+    }
+}
+
+function getRecentViewsServerSnapshot() {
+    return "[]";
+}
+
+function parseRecentViews(value: string): number[] {
+    try {
+        const parsed: unknown = JSON.parse(value);
+        return Array.isArray(parsed)
+            ? parsed.filter((id): id is number => typeof id === "number")
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveRecentView(propertyId: number) {
+    const currentIds = parseRecentViews(getRecentViewsSnapshot());
+    const nextIds = [
+        propertyId,
+        ...currentIds.filter((id) => id !== propertyId),
+    ].slice(0, MAX_RECENT_VIEWS);
+
+    try {
+        window.localStorage.setItem(RECENT_VIEWS_KEY, JSON.stringify(nextIds));
+        window.dispatchEvent(new Event(RECENT_VIEWS_EVENT));
+    } catch {
+        // Storage is unavailable, so the view is not saved.
+    }
+}
 
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
@@ -98,6 +175,7 @@ const properties: Property[] = [
         pricePeriod: "per week",
         rating: "4.8",
         reviews: 27,
+        bookings: 64,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi"],
         image: "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
@@ -112,6 +190,7 @@ const properties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.6",
         reviews: 18,
+        bookings: 88,
         category: "Hostels",
         amenities: ["Wi-Fi"],
         image: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
@@ -126,6 +205,7 @@ const properties: Property[] = [
         pricePeriod: "per year",
         rating: "4.7",
         reviews: 31,
+        bookings: 42,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
@@ -140,6 +220,7 @@ const properties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.5",
         reviews: 16,
+        bookings: 57,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
@@ -154,6 +235,7 @@ const properties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.7",
         reviews: 24,
+        bookings: 96,
         category: "Hostels",
         amenities: ["Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
@@ -168,6 +250,7 @@ const properties: Property[] = [
         pricePeriod: "per week",
         rating: "4.6",
         reviews: 19,
+        bookings: 49,
         category: "Hostels",
         amenities: ["Wi-Fi"],
         image: "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
@@ -182,6 +265,7 @@ const properties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.5",
         reviews: 12,
+        bookings: 31,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi"],
         image: "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
@@ -196,6 +280,7 @@ const properties: Property[] = [
         pricePeriod: "per year",
         rating: "4.8",
         reviews: 22,
+        bookings: 53,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
@@ -210,6 +295,7 @@ const properties: Property[] = [
         pricePeriod: "per year",
         rating: "4.9",
         reviews: 16,
+        bookings: 71,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
@@ -224,11 +310,300 @@ const properties: Property[] = [
         pricePeriod: "per day",
         rating: "4.7",
         reviews: 14,
+        bookings: 38,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
         image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
     },
+    // ---------------------------------------------------------------
+    // Demo places for the popular sections (8 hostels + 8 houses).
+    // They are hidden from the normal Hostels / Houses sections.
+    // Replace these with real data from your backend later.
+    // ---------------------------------------------------------------
+    {
+        id: 101,
+        title: "Unity Hall Hostel in Legon",
+        subtitle: "Furnished rooms a short walk from campus",
+        details: "1 bedroom · 2 beds · Shared kitchen",
+        availability: "Available now",
+        price: "GHC5,800",
+        pricePeriod: "per academic year",
+        rating: "4.9",
+        reviews: 64,
+        bookings: 142,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 102,
+        title: "Sunrise Hostel in Madina",
+        subtitle: "Bright rooms with reliable water and power",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Available now",
+        price: "GHC4,200",
+        pricePeriod: "per academic year",
+        rating: "4.8",
+        reviews: 52,
+        bookings: 121,
+        category: "Hostels",
+        amenities: ["Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 103,
+        title: "Scholars Lodge in Haatso",
+        subtitle: "Quiet study-friendly hostel with a lounge",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Fully booked",
+        price: "GHC5,500",
+        pricePeriod: "per academic year",
+        rating: "4.9",
+        reviews: 47,
+        bookings: 133,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 104,
+        title: "Palm Court Hostel in Adenta",
+        subtitle: "Affordable rooms near the main road",
+        details: "1 bedroom · 2 beds · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,800",
+        pricePeriod: "per academic year",
+        rating: "4.7",
+        reviews: 38,
+        bookings: 108,
+        category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 105,
+        title: "Royal Gate Hostel in Dome",
+        subtitle: "Clean rooms with 24-hour security",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Available now",
+        price: "GHC4,600",
+        pricePeriod: "per academic year",
+        rating: "4.6",
+        reviews: 33,
+        bookings: 97,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 106,
+        title: "Evergreen Hostel in Achimota",
+        subtitle: "Budget-friendly rooms close to transport",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,200",
+        pricePeriod: "per academic year",
+        rating: "4.5",
+        reviews: 29,
+        bookings: 86,
+        category: "Hostels",
+        amenities: ["Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 107,
+        title: "Victory Hostel in Legon",
+        subtitle: "Popular choice for first-year students",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Fully booked",
+        price: "GHC6,000",
+        pricePeriod: "per academic year",
+        rating: "4.8",
+        reviews: 71,
+        bookings: 128,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 108,
+        title: "Blue Door Hostel in Madina",
+        subtitle: "Simple rooms with a shared lounge",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,600",
+        pricePeriod: "per week",
+        rating: "4.4",
+        reviews: 21,
+        bookings: 74,
+        category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 111,
+        title: "Executive Villa in Airport Residential",
+        subtitle: "Elegant home with a private garden",
+        details: "4 bedrooms · 5 beds · 4 baths",
+        availability: "Available now",
+        price: "GHC32,000",
+        pricePeriod: "per year",
+        rating: "4.9",
+        reviews: 58,
+        bookings: 119,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 112,
+        title: "Cozy Townhouse in Osu",
+        subtitle: "Modern home close to restaurants and nightlife",
+        details: "2 bedrooms · 2 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC1,200",
+        pricePeriod: "per week",
+        rating: "4.8",
+        reviews: 44,
+        bookings: 112,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 113,
+        title: "Lakeside Family House in Tema",
+        subtitle: "Spacious home with a large compound",
+        details: "3 bedrooms · 4 beds · 3 baths",
+        availability: "Fully booked",
+        price: "GHC22,000",
+        pricePeriod: "per year",
+        rating: "4.7",
+        reviews: 36,
+        bookings: 104,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 114,
+        title: "Modern Duplex in Dzorwulu",
+        subtitle: "Stylish two-storey home in a gated community",
+        details: "4 bedrooms · 4 beds · 4 baths",
+        availability: "Available now",
+        price: "GHC28,500",
+        pricePeriod: "per year",
+        rating: "4.9",
+        reviews: 41,
+        bookings: 98,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 115,
+        title: "Sunny Bungalow in Cantonments",
+        subtitle: "Calm single-storey home with a patio",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC1,650",
+        pricePeriod: "per week",
+        rating: "4.7",
+        reviews: 33,
+        bookings: 91,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 116,
+        title: "Hilltop House in Labone",
+        subtitle: "Bright home with city views",
+        details: "3 bedrooms · 3 beds · 3 baths",
+        availability: "Available now",
+        price: "GHC24,000",
+        pricePeriod: "per year",
+        rating: "4.6",
+        reviews: 27,
+        bookings: 82,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 117,
+        title: "Garden Villa in Spintex",
+        subtitle: "Quiet home with a pool and parking",
+        details: "5 bedrooms · 6 beds · 5 baths",
+        availability: "Fully booked",
+        price: "GHC38,000",
+        pricePeriod: "per year",
+        rating: "4.8",
+        reviews: 25,
+        bookings: 69,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 118,
+        title: "Classic Home in Teshie",
+        subtitle: "Comfortable family home near the beach",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC14,500",
+        pricePeriod: "per year",
+        rating: "4.5",
+        reviews: 19,
+        bookings: 61,
+        category: "Houses",
+        amenities: ["Wi-Fi"],
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600573472592-401b489a3cdc?auto=format&fit=crop&w=1200&q=85",
+    },
 ];
+
+// Highest booking count, used to put bookings on the same 0–1 scale as ratings
+const MAX_BOOKINGS = Math.max(...properties.map((property) => property.bookings));
+
+// Popularity = 50% rating (out of 5) + 50% bookings (compared to the most booked place)
+function getPopularityScore(property: Property) {
+    const ratingScore = Number(property.rating) / 5;
+    const bookingsScore = property.bookings / MAX_BOOKINGS;
+
+    return ratingScore * 0.5 + bookingsScore * 0.5;
+}
 
 function GoogleIcon() {
     return (
@@ -414,39 +789,139 @@ function PropertyCard({
                           property,
                           isFavorite,
                           onToggleFavorite,
+                          compact = false,
                       }: {
     property: Property;
     isFavorite: boolean;
     onToggleFavorite: (propertyId: number) => void;
+    compact?: boolean;
 }) {
     const isAvailableNow = property.availability === "Available now";
+
+    // Simple photo card used by "Recently viewed", "Your favourite" and the popular sections
+    if (compact) {
+        return (
+            <article className="min-w-0">
+                <div className="relative overflow-hidden rounded-2xl bg-gray-200 dark:bg-gray-800">
+                    <Link
+                        href={`/properties/${property.id}`}
+                        onClick={() => saveRecentView(property.id)}
+                        aria-label={property.title}
+                        className="block"
+                    >
+                        <div
+                            className="w-full bg-cover bg-center transition duration-500 hover:scale-105"
+                            style={{
+                                aspectRatio: "1 / 1",
+                                backgroundImage: `url("${property.image}")`,
+                            }}
+                        />
+                    </Link>
+
+                    <button
+                        type="button"
+                        onClick={() => onToggleFavorite(property.id)}
+                        aria-label={
+                            isFavorite
+                                ? "Remove from wishlists"
+                                : "Add to wishlists"
+                        }
+                        className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center text-white transition hover:scale-105"
+                    >
+                        <Heart
+                            size={28}
+                            fill={isFavorite ? "#ef4444" : "rgba(0,0,0,0.5)"}
+                        />
+                    </button>
+                </div>
+
+                <Link
+                    href={`/properties/${property.id}`}
+                    onClick={() => saveRecentView(property.id)}
+                    className="mt-2 block px-1"
+                >
+                    <h3 className="truncate text-sm font-semibold md:text-base">
+                        {property.title}
+                    </h3>
+                    <p className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                        <span className="min-w-0 truncate">
+                            {property.price} {property.pricePeriod}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1">
+                            · <Star size={12} fill="currentColor" /> {property.rating}
+                        </span>
+                    </p>
+                </Link>
+            </article>
+        );
+    }
 
     return (
         <article className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
             <div className="relative overflow-hidden rounded-xl bg-gray-200">
-                <Link href={`/properties/${property.id}`}>
-                    <div className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60" style={{ backgroundImage: `url("${property.image}")` }} />
+                <Link
+                    href={`/properties/${property.id}`}
+                    onClick={() => saveRecentView(property.id)}
+                >
+                    <div
+                        className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60"
+                        style={{ backgroundImage: `url("${property.image}")` }}
+                    />
                 </Link>
-                <button type="button" onClick={() => onToggleFavorite(property.id)} aria-label={isFavorite ? "Remove from wishlists" : "Add to wishlists"} className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${isFavorite ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400" : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"}`}>
-                    <Heart size={20} fill={isFavorite ? "currentColor" : "none"} />
+
+                <button
+                    type="button"
+                    onClick={() => onToggleFavorite(property.id)}
+                    aria-label={
+                        isFavorite ? "Remove from wishlists" : "Add to wishlists"
+                    }
+                    className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${
+                        isFavorite
+                            ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400"
+                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                    }`}
+                >
+                    <Heart
+                        size={20}
+                        fill={isFavorite ? "currentColor" : "none"}
+                    />
                 </button>
             </div>
-            <Link href={`/properties/${property.id}`} className="block">
-                <div className="mt-3 flex items-start justify-between gap-3">
-                    <h2 className="font-semibold">{property.title}</h2>
-                    <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                        <Star size={15} fill="currentColor" />
-                        <span>{property.rating} ({property.reviews})</span>
-                    </div>
-                </div>
-                <p className="mt-1 truncate text-sm font-medium text-gray-500">{property.subtitle}</p>
-                <p className="mt-1 text-sm text-gray-500">{property.details}</p>
-                <div className="mt-2">
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isAvailableNow ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+
+            <Link
+                href={`/properties/${property.id}`}
+                onClick={() => saveRecentView(property.id)}
+                className="block"
+            >
+                <h3 className="mt-3 truncate font-semibold">{property.title}</h3>
+
+                <p className="mt-1 hidden truncate text-sm font-medium text-gray-500 md:block">
+                    {property.subtitle}
+                </p>
+                <p className="mt-1 truncate text-sm text-gray-500">{property.details}</p>
+
+                <div className="mt-2 hidden md:block">
+                    <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            isAvailableNow
+                                ? "bg-green-100 text-green-700"
+                                : "bg-red-100 text-red-700"
+                        }`}
+                    >
                         {property.availability}
                     </span>
                 </div>
-                <p className="mt-2 text-sm"><span className="font-bold">{property.price}</span>{" "}{property.pricePeriod}</p>
+
+                <p className="mt-2 flex items-center gap-1 text-sm">
+                    <span className="min-w-0 truncate">
+                        <span className="font-bold">{property.price}</span>{" "}
+                        {property.pricePeriod}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 font-semibold">
+                        · <Star size={14} fill="currentColor" /> {property.rating} (
+                        {property.reviews})
+                    </span>
+                </p>
             </Link>
         </article>
     );
@@ -465,26 +940,189 @@ function PropertySection({
     onToggleFavorite: (propertyId: number) => void;
     favoriteIds: number[];
 }) {
+    // Favourites, recently viewed and popular places stay on one row and scroll sideways
+    const isSingleRow =
+        SINGLE_ROW_SECTIONS.includes(category) ||
+        category === "Hostels" ||
+        category === "Houses" ||
+        category === "PopularHostels" ||
+        category === "PopularHouses";
+    // Hostels, Houses and the popular sections use the full card; Recent and Favorites use the compact card
+    const usesFullCards =
+        category === "Hostels" ||
+        category === "Houses" ||
+        category === "PopularHostels" ||
+        category === "PopularHouses";
+
+    // The arrow next to a popular section opens the matching full category
+    const seeAllCategory =
+        category === "PopularHostels"
+            ? "Hostels"
+            : category === "PopularHouses"
+                ? "Houses"
+                : category;
+
+    const rowRef = useRef<HTMLDivElement>(null);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
+    const [isWideScreen, setIsWideScreen] = useState(false);
+    const [isLargeScreen, setIsLargeScreen] = useState(false);
+
+    useEffect(() => {
+        const row = rowRef.current;
+        if (!row) return;
+
+        function updateArrows() {
+            if (!row) return;
+            setIsWideScreen(window.innerWidth >= 768);
+            setIsLargeScreen(window.innerWidth >= 1024);
+            setCanScrollLeft(row.scrollLeft > 1);
+            setCanScrollRight(
+                row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+            );
+        }
+
+        row.addEventListener("scroll", updateArrows, { passive: true });
+        const resizeObserver = new ResizeObserver(updateArrows);
+        resizeObserver.observe(row);
+
+        return () => {
+            row.removeEventListener("scroll", updateArrows);
+            resizeObserver.disconnect();
+        };
+    }, [items.length, isWideScreen]);
+
+    function scrollRow(direction: -1 | 1) {
+        const row = rowRef.current;
+        if (!row) return;
+
+        row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
+    }
+
+    const arrowClassName =
+        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:disabled:hover:bg-gray-800";
+
     return (
         <section className="mb-16">
             <div className="mb-5 flex items-center gap-2">
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
-                <Link href={`/properties?category=${encodeURIComponent(category)}`} aria-label={`View all ${title.toLowerCase()}`} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-                    <ArrowLeft className="rotate-180" size={17} />
-                </Link>
-            </div>
-            <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
-                {items.map((property) => (
-                    <div key={property.id} className="w-full shrink-0 snap-start">
-                        <PropertyCard property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
+                {category !== "Recent" && (
+                    <Link
+                        href={`/properties?category=${encodeURIComponent(seeAllCategory)}`}
+                        aria-label={`View all ${title.toLowerCase()}`}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+                    >
+                        <ArrowLeft className="rotate-180" size={17} />
+                    </Link>
+                )}
+
+                {isSingleRow && (
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => scrollRow(-1)}
+                            disabled={!canScrollLeft}
+                            aria-label={`Scroll ${title} left`}
+                            className={arrowClassName}
+                        >
+                            <ChevronLeft size={17} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => scrollRow(1)}
+                            disabled={!canScrollRight}
+                            aria-label={`Scroll ${title} right`}
+                            className={arrowClassName}
+                        >
+                            <ChevronRight size={17} />
+                        </button>
                     </div>
-                ))}
+                )}
             </div>
-            <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
-                {items.map((property) => (
-                    <PropertyCard key={property.id} property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
-                ))}
-            </div>
+
+            {isSingleRow ? (
+                <div
+                    ref={rowRef}
+                    className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    style={{
+                        gap:
+                            (usesFullCards ? isLargeScreen : isWideScreen)
+                                ? "1.25rem"
+                                : "1rem",
+                        // Hostels and Houses cards have a big hover shadow, so their row gets
+                        // extra room (the negative margin keeps the cards where they were)
+                        margin: usesFullCards ? "0 -16px -12px" : "0 -4px",
+                        padding: usesFullCards ? "4px 16px 40px" : "4px 4px 12px",
+                        scrollPaddingInline: usesFullCards ? "16px" : "4px",
+                    }}
+                >
+                    {items.map((property) => (
+                        <div
+                            key={property.id}
+                            className={usesFullCards ? "grid snap-start" : "snap-start"}
+                            style={
+                                usesFullCards
+                                    ? {
+                                        // Same widths the Hostels and Houses grid used:
+                                        // 4 per page on large screens, 2 on tablets,
+                                        // one card and part of the next on phones
+                                        flex: isLargeScreen
+                                            ? "0 0 calc((100% - 3.75rem) / 4)"
+                                            : isWideScreen
+                                                ? "0 0 calc((100% - 1rem) / 2)"
+                                                : "0 0 82%",
+                                        gridTemplateColumns: "minmax(0, 1fr)",
+                                        minWidth: 0,
+                                    }
+                                    : {
+                                        // 6 cards per page on computers, 3 on phones
+                                        flex: isWideScreen
+                                            ? "0 0 calc((100% - 6.25rem) / 6)"
+                                            : "0 0 calc((100% - 2rem) / 3)",
+                                        minWidth: 0,
+                                    }
+                            }
+                        >
+                            <PropertyCard
+                                property={property}
+                                isFavorite={favoriteIds.includes(property.id)}
+                                onToggleFavorite={onToggleFavorite}
+                                compact={!usesFullCards}
+                            />
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <>
+                    <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
+                        {items.map((property) => (
+                            <div
+                                key={property.id}
+                                className="snap-start"
+                                // 1 full card and part of the next on phones
+                                style={{ flex: "0 0 82%", minWidth: 0 }}
+                            >
+                                <PropertyCard
+                                    property={property}
+                                    isFavorite={favoriteIds.includes(property.id)}
+                                    onToggleFavorite={onToggleFavorite}
+                                />
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
+                        {items.map((property) => (
+                            <PropertyCard
+                                key={property.id}
+                                property={property}
+                                isFavorite={favoriteIds.includes(property.id)}
+                                onToggleFavorite={onToggleFavorite}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
         </section>
     );
 }
@@ -582,6 +1220,12 @@ function PropertiesContent() {
     const [areFiltersVisible, setAreFiltersVisible] = useState(true);
     const [notifications, setNotifications] =
         useState<NotificationItem[]>(initialNotifications);
+
+    const recentViewsValue = useSyncExternalStore(
+        subscribeToRecentViews,
+        getRecentViewsSnapshot,
+        getRecentViewsServerSnapshot,
+    );
 
     const unreadCount = notifications.filter(
         (notification) => !notification.isRead,
@@ -707,6 +1351,14 @@ function PropertiesContent() {
                 Number(secondProperty.availability === "Fully booked"),
         );
 
+    // Newest view first
+    const recentProperties = parseRecentViews(recentViewsValue)
+        .map((id) => properties.find((property) => property.id === id))
+        .filter(
+            (property): property is Property =>
+                property !== undefined && matchesProperty(property),
+        );
+
     const categorySections = categories
         .map((category) => ({
             title: category,
@@ -714,7 +1366,9 @@ function PropertiesContent() {
             items: properties
                 .filter(
                     (property) =>
-                        property.category === category && matchesProperty(property),
+                        property.category === category &&
+                        !property.isPopularDemo &&
+                        matchesProperty(property),
                 )
                 .sort(
                     (firstProperty, secondProperty) =>
@@ -723,6 +1377,24 @@ function PropertiesContent() {
                 ),
         }))
         .filter((section) => section.items.length > 0);
+
+    // Top places by rating + bookings, highest score first
+    function getPopularProperties(category: Category) {
+        return properties
+            .filter(
+                (property) =>
+                    property.category === category && matchesProperty(property),
+            )
+            .sort(
+                (firstProperty, secondProperty) =>
+                    getPopularityScore(secondProperty) -
+                    getPopularityScore(firstProperty),
+            )
+            .slice(0, POPULAR_LIMIT);
+    }
+
+    const popularHouses = getPopularProperties("Houses");
+    const popularHostels = getPopularProperties("Hostels");
 
     const isFavoritesView = selectedCategory === "Favorites";
     const isAllView = selectedCategory === "All";
@@ -738,7 +1410,36 @@ function PropertiesContent() {
             ]
             : []
         : isAllView
-            ? categorySections
+            ? [
+                ...(recentProperties.length > 0
+                    ? [
+                        {
+                            title: "Recently viewed",
+                            category: "Recent",
+                            items: recentProperties,
+                        },
+                    ]
+                    : []),
+                ...categorySections,
+                ...(popularHouses.length > 0
+                    ? [
+                        {
+                            title: "Popular houses",
+                            category: "PopularHouses",
+                            items: popularHouses,
+                        },
+                    ]
+                    : []),
+                ...(popularHostels.length > 0
+                    ? [
+                        {
+                            title: "Most popular hostels",
+                            category: "PopularHostels",
+                            items: popularHostels,
+                        },
+                    ]
+                    : []),
+            ]
             : categorySections.filter(
                 (section) => section.category === selectedCategory,
             );

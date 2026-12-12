@@ -1143,7 +1143,12 @@ function PropertySection({
     onToggleFavorite: (propertyId: number) => void;
 }) {
     // Favourites, recently viewed and popular places stay on one row and scroll sideways
-    const isSingleRow = SINGLE_ROW_SECTIONS.includes(category);
+    const isSingleRow =
+        SINGLE_ROW_SECTIONS.includes(category) ||
+        category === "Hostels" ||
+        category === "Houses";
+    // Hostels and Houses keep their full cards; the other sections use compact cards
+    const usesFullCards = category === "Hostels" || category === "Houses";
 
     // The arrow next to a popular section opens the matching full category
     const seeAllCategory =
@@ -1157,6 +1162,7 @@ function PropertySection({
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
     const [isWideScreen, setIsWideScreen] = useState(false);
+    const [isLargeScreen, setIsLargeScreen] = useState(false);
 
     useEffect(() => {
         const row = rowRef.current;
@@ -1165,6 +1171,7 @@ function PropertySection({
         function updateArrows() {
             if (!row) return;
             setIsWideScreen(window.innerWidth >= 768);
+            setIsLargeScreen(window.innerWidth >= 1024);
             setCanScrollLeft(row.scrollLeft > 1);
             setCanScrollRight(
                 row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
@@ -1233,28 +1240,48 @@ function PropertySection({
                     ref={rowRef}
                     className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     style={{
-                        gap: isWideScreen ? "1.25rem" : "1rem",
-                        margin: "0 -4px",
-                        padding: "4px 4px 12px",
-                        scrollPaddingInline: "4px",
+                        gap:
+                            (usesFullCards ? isLargeScreen : isWideScreen)
+                                ? "1.25rem"
+                                : "1rem",
+                        // Hostels and Houses cards have a big hover shadow, so their row gets
+                        // extra room (the negative margin keeps the cards where they were)
+                        margin: usesFullCards ? "0 -16px -12px" : "0 -4px",
+                        padding: usesFullCards ? "4px 16px 40px" : "4px 4px 12px",
+                        scrollPaddingInline: usesFullCards ? "16px" : "4px",
                     }}
                 >
                     {items.map((property) => (
                         <div
                             key={property.id}
-                            className="snap-start"
-                            style={{
-                                // 6 cards per page on computers, 3 on phones
-                                flex: isWideScreen
-                                    ? "0 0 calc((100% - 6.25rem) / 6)"
-                                    : "0 0 calc((100% - 2rem) / 3)",
-                                minWidth: 0,
-                            }}
+                            className={usesFullCards ? "grid snap-start" : "snap-start"}
+                            style={
+                                usesFullCards
+                                    ? {
+                                        // Same widths the Hostels and Houses grid used:
+                                        // 4 per page on large screens, 2 on tablets,
+                                        // one card and part of the next on phones
+                                        flex: isLargeScreen
+                                            ? "0 0 calc((100% - 3.75rem) / 4)"
+                                            : isWideScreen
+                                                ? "0 0 calc((100% - 1rem) / 2)"
+                                                : "0 0 82%",
+                                        gridTemplateColumns: "minmax(0, 1fr)",
+                                        minWidth: 0,
+                                    }
+                                    : {
+                                        // 6 cards per page on computers, 3 on phones
+                                        flex: isWideScreen
+                                            ? "0 0 calc((100% - 6.25rem) / 6)"
+                                            : "0 0 calc((100% - 2rem) / 3)",
+                                        minWidth: 0,
+                                    }
+                            }
                         >
                             <PropertyCard
                                 property={property}
                                 onToggleFavorite={onToggleFavorite}
-                                compact
+                                compact={!usesFullCards}
                             />
                         </div>
                     ))}
@@ -1294,6 +1321,35 @@ function PropertySection({
 
 // Three promo cards shown right after the Hostels section
 function PromoCards() {
+    // Desktop and tablet: three equal columns on one row (inline styles so the
+    // layout does not depend on newly generated Tailwind classes)
+    const [isWideScreen, setIsWideScreen] = useState(false);
+
+    useEffect(() => {
+        function updateScreen() {
+            setIsWideScreen(window.innerWidth >= 768);
+        }
+
+        updateScreen();
+        window.addEventListener("resize", updateScreen);
+
+        return () => window.removeEventListener("resize", updateScreen);
+    }, []);
+
+    const promoRowStyle = isWideScreen
+        ? {
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gridTemplateRows: "1fr",
+            gap: "1.25rem",
+            overflow: "visible",
+        }
+        : undefined;
+
+    const promoCardStyle = isWideScreen
+        ? { width: "100%", minWidth: 0, flex: "none" }
+        : undefined;
+
     // Smaller button, with a pointer and a hover effect
     const promoButtonClassName =
         "inline-flex w-fit cursor-pointer items-center rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700";
@@ -1311,9 +1367,9 @@ function PromoCards() {
         "text-sm font-medium leading-snug text-gray-900 dark:text-gray-100 lg:text-base";
 
     return (
-        <section className="mb-16 flex w-full flex-row flex-nowrap snap-x snap-mandatory gap-4 overflow-x-auto px-0 pb-6 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-5 md:overflow-visible">
+        <section style={promoRowStyle} className="mb-16 flex w-full flex-row flex-nowrap snap-x snap-mandatory gap-4 overflow-x-auto px-0 pb-6 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-5 md:overflow-visible">
             {/* Trusted places */}
-            <div className={promoCardClassName}>
+            <div className={promoCardClassName} style={promoCardStyle}>
                 <div
                     className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
                 >
@@ -1331,7 +1387,7 @@ function PromoCards() {
             </div>
 
             {/* Student hostels */}
-            <div className={promoCardClassName}>
+            <div className={promoCardClassName} style={promoCardStyle}>
                 <div
                     className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
                 >
@@ -1352,7 +1408,7 @@ function PromoCards() {
             </div>
 
             {/* Top rated stays */}
-            <div className={promoCardClassName}>
+            <div className={promoCardClassName} style={promoCardStyle}>
                 <div
                     className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
                 >
@@ -1573,6 +1629,8 @@ export default function HomePage() {
     const [activeCategory, setActiveCategory] = useState("All");
     const [activeFilter, setActiveFilter] = useState("");
     const [areFiltersVisible, setAreFiltersVisible] = useState(true);
+    // Desktop only: hides the filter bar the moment the user starts scrolling down
+    const [isDesktopFiltersHidden, setIsDesktopFiltersHidden] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [isLoginOpen, setIsLoginOpen] = useState(false);
@@ -1592,13 +1650,42 @@ export default function HomePage() {
 
     useEffect(() => {
         function handleScroll() {
-            setAreFiltersVisible(window.scrollY === 0);
+            const isAtTop = window.scrollY === 0;
+
+            setAreFiltersVisible(isAtTop);
+
+            if (isAtTop) {
+                setIsDesktopFiltersHidden(false);
+            }
+        }
+
+        // The scroll event only fires after the page has already moved, so the
+        // wheel event is used to hide the desktop filter bar straight away.
+        function handleWheel(event: WheelEvent) {
+            if (window.innerWidth < 768) return;
+
+            if (
+                event.deltaY > 0 &&
+                document.documentElement.scrollHeight > window.innerHeight
+            ) {
+                // Hiding the bar shrinks the header. Without this, the browser's scroll
+                // anchoring pushes the page back to the top and the bar reappears.
+                document.documentElement.style.overflowAnchor = "none";
+                setIsDesktopFiltersHidden(true);
+            } else if (event.deltaY < 0 && window.scrollY === 0) {
+                setIsDesktopFiltersHidden(false);
+            }
         }
 
         handleScroll();
         window.addEventListener("scroll", handleScroll, { passive: true });
+        window.addEventListener("wheel", handleWheel, { passive: true });
 
-        return () => window.removeEventListener("scroll", handleScroll);
+        return () => {
+            window.removeEventListener("scroll", handleScroll);
+            window.removeEventListener("wheel", handleWheel);
+            document.documentElement.style.overflowAnchor = "";
+        };
     }, []);
 
     function toggleFavorite(propertyId: number) {
@@ -2124,7 +2211,7 @@ export default function HomePage() {
                     </div>
                 </div>
 
-                {areFiltersVisible && (
+                {areFiltersVisible && !isDesktopFiltersHidden && (
                     <div className="flex justify-center px-6 pb-4 pt-4">
                         <div className="flex max-w-full flex-wrap justify-center gap-2">
                             {renderFilterButtons()}
