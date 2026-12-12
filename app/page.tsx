@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    Fragment,
     useEffect,
     useRef,
     useState,
@@ -19,6 +20,7 @@ import {
     CircleHelp,
     Eye,
     EyeOff,
+    GraduationCap,
     Heart,
     House,
     LockKeyhole,
@@ -32,7 +34,9 @@ import {
     Phone,
     Search,
     Settings,
+    ShieldCheck,
     Star,
+    Trophy,
     UserCircle,
     X,
 } from "lucide-react";
@@ -52,10 +56,14 @@ type Property = {
     pricePeriod: string;
     rating: string;
     reviews: number;
+    // Total number of bookings, used with the rating to rank popular places
+    bookings: number;
     category: Category;
     amenities: string[];
     isFavorite: boolean;
     image: string;
+    // Demo places that only appear in the popular sections
+    isPopularDemo?: boolean;
 };
 
 type NotificationItem = {
@@ -69,6 +77,17 @@ type NotificationItem = {
 const categories = ["All", "Favorites", "Hostels", "Houses"] as const;
 const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 const allFilterOptions = [...categories, ...filters];
+
+// Section keys that scroll sideways on a single row
+const SINGLE_ROW_SECTIONS = [
+    "Favorites",
+    "Recent",
+    "PopularHostels",
+    "PopularHouses",
+];
+
+// How many cards each popular section shows
+const POPULAR_LIMIT = 8;
 
 // Recently viewed properties (saved in the browser)
 const RECENT_VIEWS_KEY = "stayfinder-recent-views";
@@ -158,6 +177,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per week",
         rating: "4.8",
         reviews: 27,
+        bookings: 64,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi"],
         isFavorite: false,
@@ -174,6 +194,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.6",
         reviews: 18,
+        bookings: 88,
         category: "Hostels",
         amenities: ["Wi-Fi"],
         isFavorite: false,
@@ -190,6 +211,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per year",
         rating: "4.7",
         reviews: 31,
+        bookings: 42,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         isFavorite: false,
@@ -206,6 +228,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.5",
         reviews: 16,
+        bookings: 57,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         isFavorite: false,
@@ -222,6 +245,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.7",
         reviews: 24,
+        bookings: 96,
         category: "Hostels",
         amenities: ["Wi-Fi", "Air conditioning"],
         isFavorite: false,
@@ -238,6 +262,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per week",
         rating: "4.6",
         reviews: 19,
+        bookings: 49,
         category: "Hostels",
         amenities: ["Wi-Fi"],
         isFavorite: false,
@@ -254,6 +279,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per academic year",
         rating: "4.5",
         reviews: 12,
+        bookings: 31,
         category: "Hostels",
         amenities: ["Allows pets", "Wi-Fi"],
         isFavorite: false,
@@ -270,6 +296,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per year",
         rating: "4.8",
         reviews: 22,
+        bookings: 53,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
         isFavorite: false,
@@ -286,6 +313,7 @@ const initialProperties: Property[] = [
         pricePeriod: "per year",
         rating: "4.9",
         reviews: 16,
+        bookings: 71,
         category: "Houses",
         amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
         isFavorite: false,
@@ -302,13 +330,321 @@ const initialProperties: Property[] = [
         pricePeriod: "per day",
         rating: "4.7",
         reviews: 14,
+        bookings: 38,
         category: "Houses",
         amenities: ["Wi-Fi", "Air conditioning"],
         isFavorite: false,
         image:
             "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
     },
+
+    // ---------------------------------------------------------------
+    // Demo places for the popular sections (8 hostels + 8 houses).
+    // They are hidden from the normal Hostels / Houses sections.
+    // Replace these with real data from your backend later.
+    // ---------------------------------------------------------------
+    {
+        id: 101,
+        title: "Unity Hall Hostel in Legon",
+        subtitle: "Furnished rooms a short walk from campus",
+        details: "1 bedroom · 2 beds · Shared kitchen",
+        availability: "Available now",
+        price: "GHC5,800",
+        pricePeriod: "per academic year",
+        rating: "4.9",
+        reviews: 64,
+        bookings: 142,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 102,
+        title: "Sunrise Hostel in Madina",
+        subtitle: "Bright rooms with reliable water and power",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Available now",
+        price: "GHC4,200",
+        pricePeriod: "per academic year",
+        rating: "4.8",
+        reviews: 52,
+        bookings: 121,
+        category: "Hostels",
+        amenities: ["Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 103,
+        title: "Scholars Lodge in Haatso",
+        subtitle: "Quiet study-friendly hostel with a lounge",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Fully booked",
+        price: "GHC5,500",
+        pricePeriod: "per academic year",
+        rating: "4.9",
+        reviews: 47,
+        bookings: 133,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 104,
+        title: "Palm Court Hostel in Adenta",
+        subtitle: "Affordable rooms near the main road",
+        details: "1 bedroom · 2 beds · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,800",
+        pricePeriod: "per academic year",
+        rating: "4.7",
+        reviews: 38,
+        bookings: 108,
+        category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 105,
+        title: "Royal Gate Hostel in Dome",
+        subtitle: "Clean rooms with 24-hour security",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Available now",
+        price: "GHC4,600",
+        pricePeriod: "per academic year",
+        rating: "4.6",
+        reviews: 33,
+        bookings: 97,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 106,
+        title: "Evergreen Hostel in Achimota",
+        subtitle: "Budget-friendly rooms close to transport",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,200",
+        pricePeriod: "per academic year",
+        rating: "4.5",
+        reviews: 29,
+        bookings: 86,
+        category: "Hostels",
+        amenities: ["Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 107,
+        title: "Victory Hostel in Legon",
+        subtitle: "Popular choice for first-year students",
+        details: "1 bedroom · 2 beds · Shared facilities",
+        availability: "Fully booked",
+        price: "GHC6,000",
+        pricePeriod: "per academic year",
+        rating: "4.8",
+        reviews: 71,
+        bookings: 128,
+        category: "Hostels",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 108,
+        title: "Blue Door Hostel in Madina",
+        subtitle: "Simple rooms with a shared lounge",
+        details: "1 bedroom · 1 bed · Shared kitchen",
+        availability: "Available now",
+        price: "GHC3,600",
+        pricePeriod: "per week",
+        rating: "4.4",
+        reviews: 21,
+        bookings: 74,
+        category: "Hostels",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 111,
+        title: "Executive Villa in Airport Residential",
+        subtitle: "Elegant home with a private garden",
+        details: "4 bedrooms · 5 beds · 4 baths",
+        availability: "Available now",
+        price: "GHC32,000",
+        pricePeriod: "per year",
+        rating: "4.9",
+        reviews: 58,
+        bookings: 119,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 112,
+        title: "Cozy Townhouse in Osu",
+        subtitle: "Modern home close to restaurants and nightlife",
+        details: "2 bedrooms · 2 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC1,200",
+        pricePeriod: "per week",
+        rating: "4.8",
+        reviews: 44,
+        bookings: 112,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 113,
+        title: "Lakeside Family House in Tema",
+        subtitle: "Spacious home with a large compound",
+        details: "3 bedrooms · 4 beds · 3 baths",
+        availability: "Fully booked",
+        price: "GHC22,000",
+        pricePeriod: "per year",
+        rating: "4.7",
+        reviews: 36,
+        bookings: 104,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 114,
+        title: "Modern Duplex in Dzorwulu",
+        subtitle: "Stylish two-storey home in a gated community",
+        details: "4 bedrooms · 4 beds · 4 baths",
+        availability: "Available now",
+        price: "GHC28,500",
+        pricePeriod: "per year",
+        rating: "4.9",
+        reviews: 41,
+        bookings: 98,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 115,
+        title: "Sunny Bungalow in Cantonments",
+        subtitle: "Calm single-storey home with a patio",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC1,650",
+        pricePeriod: "per week",
+        rating: "4.7",
+        reviews: 33,
+        bookings: 91,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 116,
+        title: "Hilltop House in Labone",
+        subtitle: "Bright home with city views",
+        details: "3 bedrooms · 3 beds · 3 baths",
+        availability: "Available now",
+        price: "GHC24,000",
+        pricePeriod: "per year",
+        rating: "4.6",
+        reviews: 27,
+        bookings: 82,
+        category: "Houses",
+        amenities: ["Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 117,
+        title: "Garden Villa in Spintex",
+        subtitle: "Quiet home with a pool and parking",
+        details: "5 bedrooms · 6 beds · 5 baths",
+        availability: "Fully booked",
+        price: "GHC38,000",
+        pricePeriod: "per year",
+        rating: "4.8",
+        reviews: 25,
+        bookings: 69,
+        category: "Houses",
+        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=1200&q=85",
+    },
+    {
+        id: 118,
+        title: "Classic Home in Teshie",
+        subtitle: "Comfortable family home near the beach",
+        details: "3 bedrooms · 3 beds · 2 baths",
+        availability: "Available now",
+        price: "GHC14,500",
+        pricePeriod: "per year",
+        rating: "4.5",
+        reviews: 19,
+        bookings: 61,
+        category: "Houses",
+        amenities: ["Wi-Fi"],
+        isFavorite: false,
+        isPopularDemo: true,
+        image:
+            "https://images.unsplash.com/photo-1600573472592-401b489a3cdc?auto=format&fit=crop&w=1200&q=85",
+    },
 ];
+
+// Highest booking count, used to put bookings on the same 0–1 scale as ratings
+const MAX_BOOKINGS = Math.max(
+    ...initialProperties.map((property) => property.bookings),
+);
+
+// Popularity = 50% rating (out of 5) + 50% bookings (compared to the most booked place)
+function getPopularityScore(property: Property) {
+    const ratingScore = Number(property.rating) / 5;
+    const bookingsScore = property.bookings / MAX_BOOKINGS;
+
+    return ratingScore * 0.5 + bookingsScore * 0.5;
+}
 
 function GoogleIcon() {
     return (
@@ -666,7 +1002,7 @@ function PropertyCard({
 }) {
     const isAvailableNow = property.availability === "Available now";
 
-    // Simple photo card used by "Recently viewed" and "Your favourite"
+    // Simple photo card used by "Recently viewed", "Your favourite" and the popular sections
     if (compact) {
         return (
             <article className="min-w-0">
@@ -806,8 +1142,17 @@ function PropertySection({
     items: Property[];
     onToggleFavorite: (propertyId: number) => void;
 }) {
-    // Favourites and recently viewed stay on one row and scroll sideways
-    const isSingleRow = category === "Favorites" || category === "Recent";
+    // Favourites, recently viewed and popular places stay on one row and scroll sideways
+    const isSingleRow = SINGLE_ROW_SECTIONS.includes(category);
+
+    // The arrow next to a popular section opens the matching full category
+    const seeAllCategory =
+        category === "PopularHostels"
+            ? "Hostels"
+            : category === "PopularHouses"
+                ? "Houses"
+                : category;
+
     const rowRef = useRef<HTMLDivElement>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
@@ -852,7 +1197,7 @@ function PropertySection({
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
                 {category !== "Recent" && (
                     <Link
-                        href={`/properties?category=${encodeURIComponent(category)}`}
+                        href={`/properties?category=${encodeURIComponent(seeAllCategory)}`}
                         className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
                     >
                         <ArrowRight size={17} />
@@ -943,6 +1288,87 @@ function PropertySection({
                     </div>
                 </>
             )}
+        </section>
+    );
+}
+
+// Three promo cards shown right after the Hostels section
+function PromoCards() {
+    // Smaller button, with a pointer and a hover effect
+    const promoButtonClassName =
+        "inline-flex w-fit cursor-pointer items-center rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700";
+
+    // Shorter card (less padding top to bottom).
+    // On phones each card is 85% wide: one card plus a little of the next one shows.
+    // Hover: pointer, lift up, bigger shadow and a darker border.
+    const promoCardClassName =
+        "flex min-h-[9.5rem] min-w-0 shrink-0 grow-0 basis-[80%] cursor-pointer snap-start items-center justify-center gap-4 rounded-3xl border border-gray-300 bg-white px-5 py-4 shadow-[0_6px_24px_rgba(0,0,0,0.08)] transition duration-300 hover:-translate-y-1 hover:border-gray-400 hover:shadow-[0_12px_30px_rgba(0,0,0,0.15)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-none dark:hover:border-gray-500 md:basis-0 md:flex-1 md:shrink";
+
+    const promoIconClassName =
+        "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl";
+
+    const promoTitleClassName =
+        "text-sm font-medium leading-snug text-gray-900 dark:text-gray-100 lg:text-base";
+
+    return (
+        <section className="mb-16 flex w-full flex-row flex-nowrap snap-x snap-mandatory gap-4 overflow-x-auto px-0 pb-6 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-5 md:overflow-visible">
+            {/* Trusted places */}
+            <div className={promoCardClassName}>
+                <div
+                    className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
+                >
+                    <ShieldCheck size={30} strokeWidth={1.75} />
+                </div>
+
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                    <h3 className={promoTitleClassName}>
+                        Stay safe with places you can trust
+                    </h3>
+                    <Link href="/help" className={promoButtonClassName}>
+                        Learn how
+                    </Link>
+                </div>
+            </div>
+
+            {/* Student hostels */}
+            <div className={promoCardClassName}>
+                <div
+                    className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
+                >
+                    <GraduationCap size={30} strokeWidth={1.75} />
+                </div>
+
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                    <h3 className={promoTitleClassName}>
+                        Find a student hostel close to campus
+                    </h3>
+                    <Link
+                        href="/properties?category=Hostels"
+                        className={promoButtonClassName}
+                    >
+                        Browse hostels
+                    </Link>
+                </div>
+            </div>
+
+            {/* Top rated stays */}
+            <div className={promoCardClassName}>
+                <div
+                    className={`${promoIconClassName} bg-yellow-50 text-yellow-500 dark:bg-yellow-950/50 dark:text-yellow-400`}
+                >
+                    <Trophy size={30} strokeWidth={1.75} />
+                </div>
+
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <h3 className={promoTitleClassName}>Discover top-rated stays</h3>
+                    <p className="text-xs leading-snug text-gray-500 dark:text-gray-400">
+                        The most loved hostels and houses in Accra
+                    </p>
+                    <Link href="/properties" className={`${promoButtonClassName} mt-1`}>
+                        Browse places
+                    </Link>
+                </div>
+            </div>
         </section>
     );
 }
@@ -1273,7 +1699,9 @@ export default function HomePage() {
             items: properties
                 .filter(
                     (property) =>
-                        property.category === category && matchesProperty(property),
+                        property.category === category &&
+                        !property.isPopularDemo &&
+                        matchesProperty(property),
                 )
                 .sort(
                     (firstProperty, secondProperty) =>
@@ -1282,6 +1710,31 @@ export default function HomePage() {
                 ),
         }))
         .filter((section) => section.items.length > 0);
+
+    // Top places by rating + bookings, highest score first
+    function getPopularProperties(category: Category) {
+        return properties
+            .filter(
+                (property) =>
+                    property.category === category && matchesProperty(property),
+            )
+            .sort(
+                (firstProperty, secondProperty) =>
+                    getPopularityScore(secondProperty) -
+                    getPopularityScore(firstProperty),
+            )
+            .slice(0, POPULAR_LIMIT);
+    }
+
+    const popularHostels = getPopularProperties("Hostels");
+    const popularHouses = getPopularProperties("Houses");
+
+    const hostelsSection = categorySections.find(
+        (section) => section.category === "Hostels",
+    );
+    const housesSection = categorySections.find(
+        (section) => section.category === "Houses",
+    );
 
     const visibleSections =
         activeCategory === "All" || activeCategory === ""
@@ -1304,7 +1757,26 @@ export default function HomePage() {
                         },
                     ]
                     : []),
-                ...categorySections,
+                ...(hostelsSection ? [hostelsSection] : []),
+                ...(housesSection ? [housesSection] : []),
+                ...(popularHostels.length > 0
+                    ? [
+                        {
+                            title: "Most popular hostels",
+                            category: "PopularHostels",
+                            items: popularHostels,
+                        },
+                    ]
+                    : []),
+                ...(popularHouses.length > 0
+                    ? [
+                        {
+                            title: "Popular houses",
+                            category: "PopularHouses",
+                            items: popularHouses,
+                        },
+                    ]
+                    : []),
             ]
             : activeCategory === "Favorites"
                 ? favoriteProperties.length > 0
@@ -1713,13 +2185,20 @@ export default function HomePage() {
             <section className="mx-auto max-w-7xl px-5 py-6 md:px-6 md:py-8">
                 {visibleSections.length > 0 ? (
                     visibleSections.map((section) => (
-                        <PropertySection
-                            key={section.category}
-                            title={section.title}
-                            category={section.category}
-                            items={section.items}
-                            onToggleFavorite={toggleFavorite}
-                        />
+                        <Fragment key={section.category}>
+                            <PropertySection
+                                title={section.title}
+                                category={section.category}
+                                items={section.items}
+                                onToggleFavorite={toggleFavorite}
+                            />
+
+                            {/* Promo cards appear right after the Hostels section */}
+                            {section.category === "Hostels" &&
+                                (activeCategory === "All" || activeCategory === "") && (
+                                    <PromoCards />
+                                )}
+                        </Fragment>
                     ))
                 ) : (
                     <div className="py-20 text-center">
