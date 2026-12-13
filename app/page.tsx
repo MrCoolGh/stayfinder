@@ -646,6 +646,40 @@ function getPopularityScore(property: Property) {
     return ratingScore * 0.5 + bookingsScore * 0.5;
 }
 
+// Hostel room details: how many students share a room, what comes with it and
+// who the hostel is for. They are picked from the property id, so a hostel always
+// shows the same details (replace with real data from your backend later).
+const HOSTEL_PERKS = [
+    "With kitchen",
+    "Free water",
+    "Free light",
+    "Free Wi-Fi",
+    "Study area",
+];
+
+function getHostelInfo(property: Property) {
+    const id = property.id;
+    const peopleInRoom = [4, 2, 6][(id * 5 + Math.floor(id / 3)) % 3];
+    const firstPerk = (id * 7 + Math.floor(id / 2)) % HOSTEL_PERKS.length;
+    const secondPerk =
+        (firstPerk + 1 + ((id * 3) % 4)) % HOSTEL_PERKS.length;
+    const gender =
+        (id * 11 + Math.floor(id / 2)) % 2 === 0 ? "Female" : "Male";
+
+    return {
+        roomLine: `${peopleInRoom} in 1 room · ${HOSTEL_PERKS[firstPerk]} · ${HOSTEL_PERKS[secondPerk]}`,
+        genderLine: `${gender} only`,
+    };
+}
+
+// Houses: some owners only rent to one gender, so each house says who it is for.
+// Picked from the property id for now (replace with real data from your backend later).
+function getHouseGenderLine(property: Property) {
+    const options = ["Female only", "Male only", "Male & Female"];
+
+    return options[(property.id + Math.floor(property.id / 3)) % options.length];
+}
+
 function GoogleIcon() {
     return (
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -1047,12 +1081,12 @@ function PropertyCard({
                     <h3 className="truncate text-sm font-semibold md:text-base">
                         {property.title}
                     </h3>
-                    <p className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                    <p className="flex items-center justify-between gap-2 text-sm text-gray-500 dark:text-gray-400">
                         <span className="min-w-0 truncate">
                             {property.price} {property.pricePeriod}
                         </span>
                         <span className="flex shrink-0 items-center gap-1">
-                            · <Star size={12} fill="currentColor" /> {property.rating}
+                            <Star size={12} fill="currentColor" /> {property.rating}
                         </span>
                     </p>
                 </Link>
@@ -1099,12 +1133,28 @@ function PropertyCard({
             >
                 <h3 className="mt-3 truncate font-semibold">{property.title}</h3>
 
-                <p className="mt-1 hidden truncate text-sm font-medium text-gray-500 md:block">
+                <p className="mt-1 truncate text-sm font-medium text-gray-500">
                     {property.subtitle}
                 </p>
-                <p className="mt-1 truncate text-sm text-gray-500">{property.details}</p>
+                {property.category === "Hostels" ? (
+                    <>
+                        <p className="mt-1 truncate text-sm text-gray-500">
+                            {getHostelInfo(property).roomLine}
+                        </p>
+                        <p className="mt-1 truncate text-sm font-medium text-gray-500">
+                            {getHostelInfo(property).genderLine}
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <p className="mt-1 truncate text-sm text-gray-500">{property.details}</p>
+                        <p className="mt-1 truncate text-sm font-medium text-gray-500">
+                            {getHouseGenderLine(property)}
+                        </p>
+                    </>
+                )}
 
-                <div className="mt-2 hidden md:block">
+                <div className="mt-2">
                     <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                             isAvailableNow
@@ -1116,13 +1166,13 @@ function PropertyCard({
                     </span>
                 </div>
 
-                <p className="mt-2 flex items-center gap-1 text-sm">
+                <p className="mt-2 flex items-center justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate">
                         <span className="font-bold">{property.price}</span>{" "}
                         {property.pricePeriod}
                     </span>
                     <span className="flex shrink-0 items-center gap-1 font-semibold">
-                        · <Star size={14} fill="currentColor" /> {property.rating} (
+                        <Star size={14} fill="currentColor" /> {property.rating} (
                         {property.reviews})
                     </span>
                 </p>
@@ -1136,11 +1186,13 @@ function PropertySection({
                              category,
                              items,
                              onToggleFavorite,
+                             isLast = false,
                          }: {
     title: string;
     category: string;
     items: Property[];
     onToggleFavorite: (propertyId: number) => void;
+    isLast?: boolean;
 }) {
     // Favourites, recently viewed and popular places stay on one row and scroll sideways
     const isSingleRow =
@@ -1199,7 +1251,12 @@ function PropertySection({
         "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:disabled:hover:bg-gray-800";
 
     return (
-        <section className="mb-16">
+        <section
+            className="mb-16"
+            // The last section sits right above the footer, so on phones it gets
+            // less space below it
+            style={isLast && !isWideScreen ? { marginBottom: "0.5rem" } : undefined}
+        >
             <div className="mb-5 flex items-center gap-2">
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
                 {category !== "Recent" && (
@@ -1260,12 +1317,12 @@ function PropertySection({
                                     ? {
                                         // Same widths the Hostels and Houses grid used:
                                         // 4 per page on large screens, 2 on tablets,
-                                        // one card and part of the next on phones
+                                        // one card per page on phones
                                         flex: isLargeScreen
                                             ? "0 0 calc((100% - 3.75rem) / 4)"
                                             : isWideScreen
                                                 ? "0 0 calc((100% - 1rem) / 2)"
-                                                : "0 0 82%",
+                                                : "0 0 100%",
                                         gridTemplateColumns: "minmax(0, 1fr)",
                                         minWidth: 0,
                                     }
@@ -1293,8 +1350,8 @@ function PropertySection({
                             <div
                                 key={property.id}
                                 className="snap-start"
-                                // 1 full card and part of the next on phones
-                                style={{ flex: "0 0 82%", minWidth: 0 }}
+                                // 1 card per page on phones
+                                style={{ flex: "0 0 100%", minWidth: 0 }}
                             >
                                 <PropertyCard
                                     property={property}
@@ -1352,7 +1409,7 @@ function PromoCards() {
 
     // Smaller button, with a pointer and a hover effect
     const promoButtonClassName =
-        "inline-flex w-fit cursor-pointer items-center rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700";
+        "inline-flex w-fit cursor-pointer items-center rounded-full border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700";
 
     // Shorter card (less padding top to bottom).
     // On phones each card is 85% wide: one card plus a little of the next one shows.
@@ -1415,12 +1472,9 @@ function PromoCards() {
                     <Trophy size={30} strokeWidth={1.75} />
                 </div>
 
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
                     <h3 className={promoTitleClassName}>Discover top-rated stays</h3>
-                    <p className="text-xs leading-snug text-gray-500 dark:text-gray-400">
-                        The most loved hostels and houses in Accra
-                    </p>
-                    <Link href="/properties" className={`${promoButtonClassName} mt-1`}>
+                    <Link href="/properties" className={promoButtonClassName}>
                         Browse places
                     </Link>
                 </div>
@@ -1604,7 +1658,7 @@ function Footer() {
                     </div>
                 </div>
 
-                <div className="mt-10 border-t border-gray-200 pb-24 pt-5 dark:border-gray-800 md:pb-4 md:pt-6">
+                <div className="mt-10 border-t border-gray-200 pb-14 pt-5 dark:border-gray-800 md:pb-4 md:pt-6">
                     <div className="flex flex-col items-center gap-2 text-center text-xs text-gray-500 dark:text-gray-400 sm:flex-row sm:justify-between sm:gap-4 sm:text-sm">
                         <p className="text-xs font-medium sm:text-sm">
                             © 2026 StayFinder. All rights reserved.
@@ -1629,6 +1683,8 @@ export default function HomePage() {
     const [activeCategory, setActiveCategory] = useState("All");
     const [activeFilter, setActiveFilter] = useState("");
     const [areFiltersVisible, setAreFiltersVisible] = useState(true);
+    // Mobile bottom navigation: hides while scrolling down, returns when scrolling up
+    const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
     // Desktop only: hides the filter bar the moment the user starts scrolling down
     const [isDesktopFiltersHidden, setIsDesktopFiltersHidden] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -1649,10 +1705,22 @@ export default function HomePage() {
     ).length;
 
     useEffect(() => {
+        let lastScrollY = window.scrollY;
+
         function handleScroll() {
             const isAtTop = window.scrollY === 0;
 
             setAreFiltersVisible(isAtTop);
+
+            if (isAtTop || window.scrollY < lastScrollY - 6) {
+                setIsBottomNavHidden(false);
+            } else if (window.scrollY > lastScrollY + 6) {
+                setIsBottomNavHidden(true);
+            }
+
+            if (Math.abs(window.scrollY - lastScrollY) > 6) {
+                lastScrollY = window.scrollY;
+            }
 
             if (isAtTop) {
                 setIsDesktopFiltersHidden(false);
@@ -2271,9 +2339,10 @@ export default function HomePage() {
             {/* Property listings */}
             <section className="mx-auto max-w-7xl px-5 py-6 md:px-6 md:py-8">
                 {visibleSections.length > 0 ? (
-                    visibleSections.map((section) => (
+                    visibleSections.map((section, sectionIndex) => (
                         <Fragment key={section.category}>
                             <PropertySection
+                                isLast={sectionIndex === visibleSections.length - 1}
                                 title={section.title}
                                 category={section.category}
                                 items={section.items}
@@ -2300,7 +2369,13 @@ export default function HomePage() {
             <Footer />
 
             {/* Mobile bottom navigation */}
-            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+            <nav
+                className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden"
+                style={{
+                    transform: isBottomNavHidden ? "translateY(100%)" : "translateY(0)",
+                    transition: "transform 300ms ease",
+                }}
+            >
                 <button
                     type="button"
                     onClick={() => {
