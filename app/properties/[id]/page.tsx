@@ -322,6 +322,10 @@ const hostListings: Listing[] = [
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
 
+// Second title and who the place is for (replace with real data from your backend later)
+const propertySubtitle = "Affordable rooms close to transport";
+const propertyGenderLine = "Male & Female"; // "Male only" | "Female only" | "Male & Female"
+
 function formatTourDate(dateLabel: string) {
     const date = new Date(`${dateLabel}T00:00:00`);
 
@@ -1594,6 +1598,8 @@ export default function PropertyDetailPage() {
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isTourBookingOpen, setIsTourBookingOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    // Mobile bottom navigation: hides while scrolling down, returns when scrolling up
+    const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
     const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
     const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
     const [isSaved, setIsSaved] = useState(false);
@@ -1630,6 +1636,29 @@ export default function PropertyDetailPage() {
                 reviews.length
             ).toFixed(1)
             : "0.0";
+
+    useEffect(() => {
+        let lastScrollY = window.scrollY;
+
+        function handleScroll() {
+            const isAtTop = window.scrollY === 0;
+
+            if (isAtTop || window.scrollY < lastScrollY - 6) {
+                setIsBottomNavHidden(false);
+            } else if (window.scrollY > lastScrollY + 6) {
+                setIsBottomNavHidden(true);
+            }
+
+            if (Math.abs(window.scrollY - lastScrollY) > 6) {
+                lastScrollY = window.scrollY;
+            }
+        }
+
+        handleScroll();
+        window.addEventListener("scroll", handleScroll, { passive: true });
+
+        return () => window.removeEventListener("scroll", handleScroll);
+    }, []);
 
     function handleLogout() {
         setCurrentUser(null);
@@ -2349,8 +2378,14 @@ export default function PropertyDetailPage() {
                         <h2 className="text-xl font-semibold md:text-2xl">
                             Entire rental unit in Ga East, Ghana
                         </h2>
+                        <p className="mt-1 text-base font-medium text-gray-500 dark:text-gray-400">
+                            {propertySubtitle}
+                        </p>
                         <p className="mt-1 text-base">
                             6 guests · 2 bedrooms · 2 beds · 2 baths
+                        </p>
+                        <p className="mt-1 text-base font-medium text-gray-500 dark:text-gray-400">
+                            {propertyGenderLine}
                         </p>
                         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                             <span className="text-yellow-500">★</span>
@@ -2901,7 +2936,13 @@ export default function PropertyDetailPage() {
 
             <Footer />
 
-            <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden">
+            <nav
+                className="fixed bottom-0 left-0 right-0 z-40 flex h-20 items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-950 md:hidden"
+                style={{
+                    transform: isBottomNavHidden ? "translateY(100%)" : "translateY(0)",
+                    transition: "transform 300ms ease",
+                }}
+            >
                 <Link
                     href="/"
                     className="flex cursor-pointer flex-col items-center gap-1 text-yellow-600"
