@@ -370,6 +370,48 @@ export default function MessagesPage() {
 
     const messagesContainerRef = useRef<HTMLDivElement>(null);
 
+    // Opens the chat of a booking when coming from the Bookings page
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const bookingId = Number(params.get("booking"));
+        const role = params.get("as") ?? "seeker";
+        if (!bookingId) return;
+
+        try {
+            const booking = JSON.parse(
+                localStorage.getItem("stayfinder-bookings") ?? "[]",
+            ).find((item: { id: number }) => item.id === bookingId);
+            if (!booking) return;
+
+            const chat: { from: string; text: string; time: string }[] =
+                booking.chat;
+            const conversation: Conversation = {
+                id: 5000 + bookingId,
+                name: role === "seeker" ? booking.advertiser : booking.seeker,
+                image: profileImage,
+                isVerified: false,
+                property: booking.property,
+                lastMessage: chat.at(-1)?.text ?? "Start the conversation.",
+                time: chat.at(-1)?.time ?? "New",
+                unread: 0,
+                messages: chat.map((message, index) => ({
+                    id: index + 1,
+                    text: message.text,
+                    time: message.time,
+                    sentByMe: message.from === role,
+                })),
+            };
+
+            setConversations((current) => [
+                conversation,
+                ...current.filter((item) => item.id !== conversation.id),
+            ]);
+            setSelectedConversationId(conversation.id);
+        } catch {
+            // Ignore unreadable booking data
+        }
+    }, []);
+
     const selectedConversation =
         conversations.find(
             (conversation) => conversation.id === selectedConversationId,
