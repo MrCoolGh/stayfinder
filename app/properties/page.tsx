@@ -23,6 +23,7 @@ import {
     EyeOff,
     Heart,
     House,
+    LayoutDashboard,
     LockKeyhole,
     LogIn,
     LogOut,
@@ -43,6 +44,7 @@ import ThemeToggle from "../components/theme-toggle";
 import logo from "../image/stayfinder_icon.svg";
 
 type Category = "Hostels" | "Houses";
+type Role = "seeker" | "advertiser" | "admin";
 
 type Property = {
     id: number;
@@ -92,6 +94,10 @@ const RECENT_VIEWS_KEY = "stayfinder-recent-views";
 const RECENT_VIEWS_EVENT = "stayfinder-recent-views-change";
 const MAX_RECENT_VIEWS = 10;
 
+// Demo role, shared with the bookings page role switcher
+const ROLE_KEY = "stayfinder-role";
+const DEFAULT_ROLE: Role = "advertiser";
+
 function subscribeToRecentViews(onChange: () => void) {
     window.addEventListener("storage", onChange);
     window.addEventListener(RECENT_VIEWS_EVENT, onChange);
@@ -138,6 +144,29 @@ function saveRecentView(propertyId: number) {
     } catch {
         // Storage is unavailable, so the view is not saved.
     }
+}
+
+function subscribeToRole(onChange: () => void) {
+    window.addEventListener("storage", onChange);
+
+    return () => window.removeEventListener("storage", onChange);
+}
+
+function getRoleSnapshot(): Role {
+    try {
+        const value = window.localStorage.getItem(ROLE_KEY);
+        if (value === "seeker" || value === "advertiser" || value === "admin") {
+            return value;
+        }
+    } catch {
+        // Storage is unavailable, so the default role is used.
+    }
+
+    return DEFAULT_ROLE;
+}
+
+function getRoleServerSnapshot(): Role {
+    return DEFAULT_ROLE;
 }
 
 const profileImage =
@@ -1287,10 +1316,18 @@ function PropertiesContent() {
         getRecentViewsSnapshot,
         getRecentViewsServerSnapshot,
     );
+    const role = useSyncExternalStore(
+        subscribeToRole,
+        getRoleSnapshot,
+        getRoleServerSnapshot,
+    );
 
     const unreadCount = notifications.filter(
         (notification) => !notification.isRead,
     ).length;
+
+    const canManageListings = isLoggedIn && role === "advertiser";
+    const isAdmin = isLoggedIn && role === "admin";
 
     useEffect(() => {
         const savedFavorites = window.localStorage.getItem("stayfinder-favorites");
@@ -1594,6 +1631,17 @@ function PropertiesContent() {
                     >
                         {isLoggedIn ? (
                             <>
+                                {isAdmin && (
+                                    <Link
+                                        href="/admin/dashboard"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    >
+                                        <LayoutDashboard size={21} />
+                                        <span>Dashboard</span>
+                                    </Link>
+                                )}
+
                                 <Link
                                     href="/messages"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1611,6 +1659,17 @@ function PropertiesContent() {
                                     <CalendarDays size={21} />
                                     <span>Bookings</span>
                                 </Link>
+
+                                {(canManageListings || isAdmin) && (
+                                    <Link
+                                        href="/my-listings"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    >
+                                        <BriefcaseBusiness size={21} />
+                                        <span>My listings</span>
+                                    </Link>
+                                )}
 
                                 <button
                                     type="button"
@@ -1849,6 +1908,15 @@ function PropertiesContent() {
                                 href="/profile"
                                 aria-label="Open profile"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                style={
+                                    isAdmin
+                                        ? {
+                                            borderWidth: "2px",
+                                            borderStyle: "solid",
+                                            borderColor: "#dc2626",
+                                        }
+                                        : undefined
+                                }
                             >
                                 <img
                                     src={profileImage}
@@ -2032,6 +2100,15 @@ function PropertiesContent() {
                                 src={profileImage}
                                 alt="Your profile"
                                 className="h-6 w-6 rounded-full object-cover"
+                                style={
+                                    isAdmin
+                                        ? {
+                                            borderWidth: "2px",
+                                            borderStyle: "solid",
+                                            borderColor: "#dc2626",
+                                        }
+                                        : undefined
+                                }
                             />
                             <span className="text-[11px] font-medium">Profile</span>
                         </Link>

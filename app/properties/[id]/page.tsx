@@ -4,6 +4,7 @@ import {
     useEffect,
     useRef,
     useState,
+    useSyncExternalStore,
     type FormEvent,
     type TouchEvent,
 } from "react";
@@ -27,6 +28,7 @@ import {
     Flag,
     Heart,
     House,
+    LayoutDashboard,
     LockKeyhole,
     LogIn,
     LogOut,
@@ -97,11 +99,7 @@ type UserAccount = {
     fullName: string;
 };
 
-type DemoAccount = UserAccount & {
-    role: "Listing Owner" | "Regular User";
-    email: string;
-    password: string;
-};
+type Role = "seeker" | "advertiser" | "admin";
 
 type Listing = {
     id: number;
@@ -130,28 +128,74 @@ type NotificationItem = {
     isRead: boolean;
 };
 
-// Temporary demo accounts (hardcoded). Replace with Supabase auth later.
-const demoAccounts: DemoAccount[] = [
-    {
-        id: "demo-owner",
-        fullName: "Patrick Otabil",
-        role: "Listing Owner",
-        email: "owner@stayfinder.demo",
-        password: "Owner@123",
-    },
-    {
-        id: "demo-user",
-        fullName: "Demo Guest",
-        role: "Regular User",
-        email: "user@stayfinder.demo",
-        password: "User@123",
-    },
-];
+const ADMIN_USER_ID = "demo-admin";
 
 const propertyListing: PropertyOwnership = {
     id: 1,
-    ownerId: "demo-owner",
+    ownerId: "demo-advertiser",
 };
+
+// Demo role, shared with the other pages
+const ROLE_KEY = "stayfinder-role";
+const ROLE_EVENT = "stayfinder-role-change";
+const DEFAULT_ROLE: Role = "advertiser";
+
+const demoRoles: { role: Role; label: string }[] = [
+    { role: "seeker", label: "Seeker" },
+    { role: "advertiser", label: "Advertiser" },
+    { role: "admin", label: "Admin" },
+];
+
+function getDemoAccount(role: Role): UserAccount {
+    const fullNames: Record<Role, string> = {
+        seeker: "Demo Guest",
+        advertiser: "Patrick Otabil",
+        admin: "Admin",
+    };
+
+    return {
+        id: `demo-${role}`,
+        fullName: fullNames[role],
+    };
+}
+
+function saveRole(role: Role) {
+    try {
+        window.localStorage.setItem(ROLE_KEY, role);
+    } catch {
+        // Storage is unavailable, so the role is not saved.
+    }
+
+    window.dispatchEvent(new Event(ROLE_EVENT));
+}
+
+function subscribeToRole(onChange: () => void) {
+    window.addEventListener("storage", onChange);
+    window.addEventListener(ROLE_EVENT, onChange);
+
+    return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(ROLE_EVENT, onChange);
+    };
+}
+
+function getRoleSnapshot(): Role {
+    try {
+        const value = window.localStorage.getItem(ROLE_KEY);
+
+        if (value === "seeker" || value === "advertiser" || value === "admin") {
+            return value;
+        }
+    } catch {
+        // Storage is unavailable, so the default role is used.
+    }
+
+    return DEFAULT_ROLE;
+}
+
+function getRoleServerSnapshot(): Role {
+    return DEFAULT_ROLE;
+}
 
 const reportReasons: ReportReason[] = [
     "It’s inaccurate or incorrect",
@@ -524,26 +568,13 @@ function LoginModal({
             return;
         }
 
-        setIsSubmitting(true);
-
-        // Temporary demo authentication (hardcoded accounts, no external service).
-        const matchedAccount = demoAccounts.find(
-            (account) =>
-                account.email.toLowerCase() === email.toLowerCase() &&
-                account.password === password,
-        );
-
-        if (!matchedAccount) {
-            setToast({
-                type: "error",
-                message: "Incorrect email or password.",
-            });
-            setIsSubmitting(false);
-            return;
-        }
-
-        onLogin({ id: matchedAccount.id, fullName: matchedAccount.fullName });
         setIsSubmitting(false);
+        onLogin(getDemoAccount(getRoleSnapshot()));
+    }
+
+    function handleDemoLogin(role: Role) {
+        saveRole(role);
+        onLogin(getDemoAccount(role));
     }
 
     return (
@@ -714,6 +745,24 @@ function LoginModal({
                         <AppleIcon />
                         <span>Apple</span>
                     </button>
+                </div>
+
+                <div className="mt-5">
+                    <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Demo login
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                        {demoRoles.map(({ role, label }) => (
+                            <button
+                                key={role}
+                                type="button"
+                                onClick={() => handleDemoLogin(role)}
+                                className="flex h-10 cursor-pointer items-center justify-center rounded-2xl border border-gray-300 bg-white px-2 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:hover:bg-gray-800"
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
 
                 <p className="mt-5 text-center text-sm text-gray-600 dark:text-gray-300">
@@ -1330,6 +1379,53 @@ function DeleteListingModal({
     );
 }
 
+function DeleteReviewModal({
+                               onClose,
+                               onConfirm,
+                           }: {
+    onClose: () => void;
+    onConfirm: () => void;
+}) {
+    return (
+        <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4"
+            onClick={onClose}
+        >
+            <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-review-title"
+                className="w-full max-w-sm rounded-2xl bg-white p-6 text-gray-900 shadow-2xl dark:bg-gray-900 dark:text-gray-100"
+                onClick={(event) => event.stopPropagation()}
+            >
+                <h2 id="delete-review-title" className="text-lg font-bold">
+                    Delete this review?
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+                    This will permanently remove the review. This action cannot
+                    be undone.
+                </p>
+                <div className="mt-6 flex justify-end gap-3">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="cursor-pointer rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold transition hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onConfirm}
+                        className="cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </section>
+        </div>
+    );
+}
+
 function ListingCard({ listing }: { listing: Listing }) {
     return (
         <Link
@@ -1598,6 +1694,7 @@ export default function PropertyDetailPage() {
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isTourBookingOpen, setIsTourBookingOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    const [reviewIdToDelete, setReviewIdToDelete] = useState<string | null>(null);
     // Mobile bottom navigation: hides while scrolling down, returns when scrolling up
     const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
     const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
@@ -1619,6 +1716,12 @@ export default function PropertyDetailPage() {
         message: string;
     } | null>(null);
 
+    const role = useSyncExternalStore(
+        subscribeToRole,
+        getRoleSnapshot,
+        getRoleServerSnapshot,
+    );
+
     const unreadCount = notifications.filter(
         (notification) => !notification.isRead,
     ).length;
@@ -1628,6 +1731,12 @@ export default function PropertyDetailPage() {
         currentUser !== null &&
         propertyListing.ownerId !== null &&
         currentUser.id === propertyListing.ownerId;
+    const canManageListings = isLoggedIn && role === "advertiser";
+    const isAdmin =
+        currentUser !== null &&
+        (role === "admin" || currentUser.id === ADMIN_USER_ID);
+    const canEditListing = isOwner || isAdmin;
+    const canDeleteListing = isOwner || isAdmin;
 
     const reviewAverage =
         reviews.length > 0
@@ -1699,11 +1808,15 @@ export default function PropertyDetailPage() {
     }
 
     function handleEditListing() {
+        if (!canEditListing) return;
+
         // Edit page will be added later.
         router.push(`/properties/${propertyListing.id}/edit`);
     }
 
     function handleDeleteListing() {
+        if (!canDeleteListing) return;
+
         // Demo only: connect to the database when Supabase is added.
         setIsDeleteOpen(false);
         setBookingToast({
@@ -1774,7 +1887,7 @@ export default function PropertyDetailPage() {
     function handleSubmitReview(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if (!isLoggedIn || !currentUser || !tourBooking) return;
+        if (!isLoggedIn || !currentUser || (!tourBooking && !isAdmin)) return;
 
         const comment = reviewMessage.trim();
         if (reviewRating === 0 || comment.length < 10) return;
@@ -1811,7 +1924,7 @@ export default function PropertyDetailPage() {
                 location: "StayFinder guest",
                 image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
                 date,
-                stay: "Booked a tour",
+                stay: isAdmin ? "StayFinder admin" : "Booked a tour",
                 comment,
                 rating: reviewRating,
             };
@@ -1830,6 +1943,16 @@ export default function PropertyDetailPage() {
         setShowAllReviews(true);
     }
 
+    function canDeleteReview(review: GuestReview) {
+        if (!currentUser) return false;
+
+        return isAdmin || review.userId === currentUser.id;
+    }
+
+    function requestDeleteReview(reviewId: string) {
+        setReviewIdToDelete(reviewId);
+    }
+
     function handleDeleteReview(reviewId: string) {
         if (!currentUser) return;
 
@@ -1837,7 +1960,9 @@ export default function PropertyDetailPage() {
             (review) => review.id === reviewId,
         );
 
-        if (!reviewToDelete || reviewToDelete.userId !== currentUser.id) {
+        if (!reviewToDelete) return;
+
+        if (!isAdmin && reviewToDelete.userId !== currentUser.id) {
             return;
         }
 
@@ -1858,6 +1983,13 @@ export default function PropertyDetailPage() {
         });
     }
 
+    function handleConfirmDeleteReview() {
+        if (!reviewIdToDelete) return;
+
+        handleDeleteReview(reviewIdToDelete);
+        setReviewIdToDelete(null);
+    }
+
     function handleReportSuccess() {
         const reportedUser = reportTarget === "user";
         setReportTarget(null);
@@ -1867,6 +1999,38 @@ export default function PropertyDetailPage() {
                 ? "Thanks for reporting this user. Our team will review it."
                 : "Thanks for reporting this listing. Our team will review it.",
         });
+    }
+
+    async function handleShare() {
+        const shareData = {
+            title: "Pabi Villa",
+            text: "Check out Pabi Villa on StayFinder.",
+            url: window.location.href,
+        };
+
+        if (navigator.share) {
+            try {
+                await navigator.share(shareData);
+                return;
+            } catch (error) {
+                if (error instanceof DOMException && error.name === "AbortError") {
+                    return;
+                }
+            }
+        }
+
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setBookingToast({
+                type: "success",
+                message: "Listing link copied to clipboard.",
+            });
+        } catch {
+            setBookingToast({
+                type: "error",
+                message: "Unable to share this listing. Please copy the URL from your browser.",
+            });
+        }
     }
 
     function handleGalleryTouchStart(event: TouchEvent<HTMLDivElement>) {
@@ -1918,6 +2082,16 @@ export default function PropertyDetailPage() {
                     >
                         {isLoggedIn ? (
                             <>
+                                {isAdmin && (
+                                    <Link
+                                        href="/admin/dashboard"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    >
+                                        <LayoutDashboard size={21} />
+                                        <span>Dashboard</span>
+                                    </Link>
+                                )}
                                 <Link
                                     href="/messages"
                                     onClick={() => setIsMenuOpen(false)}
@@ -1934,6 +2108,16 @@ export default function PropertyDetailPage() {
                                     <CalendarDays size={21} />
                                     <span>Bookings</span>
                                 </Link>
+                                {(canManageListings || isAdmin) && (
+                                    <Link
+                                        href="/my-listings"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                    >
+                                        <BriefcaseBusiness size={21} />
+                                        <span>My listings</span>
+                                    </Link>
+                                )}
                                 <Link
                                     href="/properties?category=Favorites"
                                     onClick={() => setIsMenuOpen(false)}
@@ -2135,10 +2319,17 @@ export default function PropertyDetailPage() {
                 />
             )}
 
-            {isDeleteOpen && isOwner && (
+            {isDeleteOpen && canDeleteListing && (
                 <DeleteListingModal
                     onClose={() => setIsDeleteOpen(false)}
                     onConfirm={handleDeleteListing}
+                />
+            )}
+
+            {reviewIdToDelete !== null && (
+                <DeleteReviewModal
+                    onClose={() => setReviewIdToDelete(null)}
+                    onConfirm={handleConfirmDeleteReview}
                 />
             )}
 
@@ -2188,6 +2379,15 @@ export default function PropertyDetailPage() {
                                 href="/profile"
                                 aria-label="Open profile"
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+                                style={
+                                    isAdmin
+                                        ? {
+                                            borderWidth: "2px",
+                                            borderStyle: "solid",
+                                            borderColor: "#dc2626",
+                                        }
+                                        : undefined
+                                }
                             >
                                 <img
                                     src={profileImage}
@@ -2271,6 +2471,7 @@ export default function PropertyDetailPage() {
                     <div className="flex shrink-0 items-center gap-4">
                         <button
                             type="button"
+                            onClick={handleShare}
                             aria-label="Share Pabi Villa"
                             className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium"
                         >
@@ -2440,6 +2641,15 @@ export default function PropertyDetailPage() {
                                         src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=85"
                                         alt="Patrick Otabil"
                                         className="h-12 w-12 rounded-full object-cover"
+                                        style={
+                                            propertyListing.ownerId === ADMIN_USER_ID
+                                                ? {
+                                                    borderWidth: "2px",
+                                                    borderStyle: "solid",
+                                                    borderColor: "#dc2626",
+                                                }
+                                                : undefined
+                                        }
                                     />
                                     <span className="absolute -bottom-1 -right-1 rounded-full bg-white p-0.5">
                                         <VerifiedBadge />
@@ -2480,23 +2690,6 @@ export default function PropertyDetailPage() {
                                 service—perfect for families, groups, or
                                 individuals seeking comfort and convenience.
                             </p>
-
-                            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
-                                <p className="font-semibold">
-                                    Demo login details (for testing)
-                                </p>
-                                {demoAccounts.map((account) => (
-                                    <p key={account.id} className="mt-2">
-                                        <span className="font-semibold">
-                                            {account.role}
-                                        </span>
-                                        <br />
-                                        Email: {account.email}
-                                        <br />
-                                        Password: {account.password}
-                                    </p>
-                                ))}
-                            </div>
 
                             <section className="border-t border-gray-200 pt-6 dark:border-gray-800">
                                 <h2 className="text-xl font-semibold">
@@ -2592,6 +2785,15 @@ export default function PropertyDetailPage() {
                                                         src={review.image}
                                                         alt=""
                                                         className="h-12 w-12 shrink-0 rounded-full object-cover"
+                                                        style={
+                                                            review.userId === ADMIN_USER_ID
+                                                                ? {
+                                                                    borderWidth: "2px",
+                                                                    borderStyle: "solid",
+                                                                    borderColor: "#dc2626",
+                                                                }
+                                                                : undefined
+                                                        }
                                                     />
                                                     <div className="min-w-0">
                                                         <h3 className="text-sm font-semibold">
@@ -2631,21 +2833,19 @@ export default function PropertyDetailPage() {
                                                     {review.comment}
                                                 </p>
 
-                                                {currentUser &&
-                                                    review.userId ===
-                                                    currentUser.id && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleDeleteReview(
-                                                                    review.id,
-                                                                )
-                                                            }
-                                                            className="mt-3 cursor-pointer text-sm font-semibold text-red-600"
-                                                        >
-                                                            Delete review
-                                                        </button>
-                                                    )}
+                                                {canDeleteReview(review) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            requestDeleteReview(
+                                                                review.id,
+                                                            )
+                                                        }
+                                                        className="mt-3 cursor-pointer text-sm font-semibold text-red-600"
+                                                    >
+                                                        Delete review
+                                                    </button>
+                                                )}
                                             </article>
                                         ))}
                                 </div>
@@ -2673,7 +2873,7 @@ export default function PropertyDetailPage() {
                                             Leave a review
                                         </h3>
 
-                                        {!tourBooking ? (
+                                        {!tourBooking && !isAdmin ? (
                                             <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-600 dark:bg-gray-900 dark:text-gray-400">
                                                 Only guests who have booked a
                                                 tour for this listing can leave
@@ -2699,7 +2899,7 @@ export default function PropertyDetailPage() {
                                                     <button
                                                         type="button"
                                                         onClick={() =>
-                                                            handleDeleteReview(
+                                                            requestDeleteReview(
                                                                 userReview.id,
                                                             )
                                                         }
@@ -2872,25 +3072,25 @@ export default function PropertyDetailPage() {
                             >
                                 {getTourActionLabel()}
                             </button>
-                            {isOwner && (
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={handleEditListing}
-                                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-gray-300 py-3 text-sm font-semibold transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                                    >
-                                        <Pencil size={18} />
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsDeleteOpen(true)}
-                                        className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-red-300 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
-                                    >
-                                        <Trash2 size={18} />
-                                        Delete
-                                    </button>
-                                </>
+                            {canEditListing && (
+                                <button
+                                    type="button"
+                                    onClick={handleEditListing}
+                                    className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-gray-300 py-3 text-sm font-semibold transition hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                                >
+                                    <Pencil size={18} />
+                                    Edit
+                                </button>
+                            )}
+                            {canDeleteListing && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsDeleteOpen(true)}
+                                    className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-red-300 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950"
+                                >
+                                    <Trash2 size={18} />
+                                    Delete
+                                </button>
                             )}
                             {!isOwner && (
                                 <button
@@ -2979,6 +3179,15 @@ export default function PropertyDetailPage() {
                                 src={profileImage}
                                 alt="Your profile"
                                 className="h-6 w-6 rounded-full object-cover"
+                                style={
+                                    isAdmin
+                                        ? {
+                                            borderWidth: "2px",
+                                            borderStyle: "solid",
+                                            borderColor: "#dc2626",
+                                        }
+                                        : undefined
+                                }
                             />
                             <span className="text-[11px] font-medium">
                                 Profile

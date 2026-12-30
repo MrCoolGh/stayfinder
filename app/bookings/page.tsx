@@ -1,20 +1,26 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import {
     ArrowLeft,
     BadgeCheck,
     CalendarDays,
+    Check,
     Clock,
     MapPin,
     MessageCircle,
+    MoreVertical,
     Pencil,
+    Plus,
+    RefreshCcw,
+    Reply,
     Send,
     Star,
     Trash2,
     Video,
     X,
+    XCircle,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
 
@@ -49,6 +55,7 @@ type Booking = {
     advertiserImage: string;
     advertiserVerified: boolean;
     note: string;
+    noteFrom?: Role | null;
     chat: { from: Member; text: string; time: string }[];
 };
 
@@ -134,6 +141,7 @@ const demoBookings: Booking[] = [
         type: "In-person",
         status: "changes",
         note: "Could we move the tour to the afternoon?",
+        noteFrom: "advertiser",
         chat: [],
     },
     {
@@ -180,6 +188,7 @@ const demoBookings: Booking[] = [
         type: "In-person",
         status: "rejected",
         note: "The requested tour date is no longer available.",
+        noteFrom: "advertiser",
         chat: [],
     },
     {
@@ -228,6 +237,13 @@ const statusStyles: Record<Status, { label: string; className: string }> = {
     },
 };
 
+const statusBadgeStyles: Record<Status, CSSProperties> = {
+    pending: { backgroundColor: "#374151", color: "#ffffff" },
+    accepted: { backgroundColor: "#15803d", color: "#ffffff" },
+    rejected: { backgroundColor: "#b91c1c", color: "#ffffff" },
+    changes: { backgroundColor: "#1d4ed8", color: "#ffffff" },
+};
+
 const tourTimes = Array.from({ length: 17 }, (_, index) => {
     const total = 9 * 60 + index * 30;
     const hour = Math.floor(total / 60);
@@ -250,6 +266,28 @@ function formatDate(value: string) {
         month: "short",
         year: "numeric",
     });
+}
+
+function firstName(fullName: string) {
+    return fullName.split(" ")[0];
+}
+
+function noteSenderOf(booking: Booking): Role {
+    return (
+        booking.noteFrom ??
+        (booking.status === "changes" || booking.status === "rejected"
+            ? "advertiser"
+            : "seeker")
+    );
+}
+
+function noteSenderName(booking: Booking): string {
+    const sender = noteSenderOf(booking);
+    return sender === "seeker"
+        ? booking.seeker
+        : sender === "advertiser"
+            ? booking.advertiser
+            : "Admin";
 }
 
 function loadDemoBookings(): Booking[] {
@@ -329,8 +367,9 @@ function withRandomImages(bookings: Booking[]): Booking[] {
 }
 
 type Dialog = {
-    kind: "edit" | "delete" | "reject" | "changes" | "chat";
+    kind: "edit" | "delete" | "reject" | "changes" | "chat" | "note";
     id: number;
+    noteMode?: "add" | "edit" | "reply";
 } | null;
 
 export default function BookingsPage() {
@@ -338,6 +377,7 @@ export default function BookingsPage() {
     const [bookings, setBookings] = useState<Booking[]>(demoBookings);
     const [filter, setFilter] = useState<Status | "all">("all");
     const [dialog, setDialog] = useState<Dialog>(null);
+    const [menuOpen, setMenuOpen] = useState<number | null>(null);
     const [text, setText] = useState("");
     const [toast, setToast] = useState<{
         type: ToastType;
@@ -347,6 +387,19 @@ export default function BookingsPage() {
     useEffect(() => {
         setBookings(withRandomImages(loadDemoBookings()));
     }, []);
+
+    useEffect(() => {
+        if (menuOpen === null) return;
+
+        function handleClick(event: Event) {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest("[data-actions-menu]")) return;
+            setMenuOpen(null);
+        }
+
+        window.addEventListener("click", handleClick);
+        return () => window.removeEventListener("click", handleClick);
+    }, [menuOpen]);
 
     const active = bookings.find((booking) => booking.id === dialog?.id);
     const visible = bookings.filter(
@@ -372,9 +425,19 @@ export default function BookingsPage() {
         }
     }
 
-    function open(kind: NonNullable<Dialog>["kind"], id: number) {
-        setText("");
-        setDialog({ kind, id });
+    function open(
+        kind: NonNullable<Dialog>["kind"],
+        id: number,
+        noteMode?: "add" | "edit" | "reply",
+    ) {
+        const booking = bookings.find((item) => item.id === id);
+        setText(
+            kind === "note" && noteMode === "edit"
+                ? (booking?.note ?? "")
+                : "",
+        );
+        setMenuOpen(null);
+        setDialog({ kind, id, noteMode });
     }
 
     function update(id: number, changes: Partial<Booking>) {
@@ -390,6 +453,31 @@ export default function BookingsPage() {
         setToast({ type: "success", message });
     }
 
+    function sendChatMessage() {
+        if (!active || role === "admin" || !text.trim()) return;
+
+        const time = new Date().toLocaleTimeString("en", {
+            hour: "numeric",
+            minute: "2-digit",
+        });
+
+        const updatedBookings = bookings.map((booking) =>
+            booking.id === active.id
+                ? {
+                    ...booking,
+                    chat: [
+                        ...booking.chat,
+                        { from: role, text: text.trim(), time },
+                    ],
+                }
+                : booking,
+        );
+
+        setBookings(updatedBookings);
+        persistBookings(updatedBookings);
+        setText("");
+    }
+
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!dialog || !active) return;
@@ -401,7 +489,6 @@ export default function BookingsPage() {
                 time: String(data.get("time")),
                 type: String(data.get("type")) as TourType,
                 status: "pending",
-                note: "",
             });
             finish("Booking updated and sent for review.");
         } else if (dialog.kind === "delete") {
@@ -410,7 +497,12 @@ export default function BookingsPage() {
             );
             finish("Booking deleted.");
         } else if (dialog.kind === "reject") {
-            update(active.id, { status: "rejected", note: text.trim() });
+            const reason = text.trim();
+            update(active.id, {
+                status: "rejected",
+                note: reason ? reason : active.note,
+                noteFrom: reason ? "advertiser" : (active.noteFrom ?? null),
+            });
             finish("Booking rejected.");
         } else if (dialog.kind === "changes") {
             if (!text.trim()) {
@@ -420,34 +512,95 @@ export default function BookingsPage() {
                 });
                 return;
             }
-            update(active.id, { status: "changes", note: text.trim() });
-            finish("Your change request was sent.");
-        } else if (role !== "admin" && text.trim()) {
-            const time = new Date().toLocaleTimeString("en", {
-                hour: "numeric",
-                minute: "2-digit",
+            update(active.id, {
+                status: "changes",
+                note: text.trim(),
+                noteFrom: "advertiser",
             });
-
-            const updatedBookings = bookings.map((booking) =>
-                booking.id === active.id
-                    ? {
-                        ...booking,
-                        chat: [
-                            ...booking.chat,
-                            { from: role, text: text.trim(), time },
-                        ],
-                    }
-                    : booking,
+            finish("Your change request was sent.");
+        } else if (dialog.kind === "note") {
+            if (!text.trim()) {
+                setToast({
+                    type: "error",
+                    message: "Please write a note.",
+                });
+                return;
+            }
+            update(active.id, { note: text.trim(), noteFrom: role });
+            finish(
+                dialog.noteMode === "reply"
+                    ? "Your reply was sent."
+                    : dialog.noteMode === "edit"
+                        ? "Your note was updated."
+                        : "Your note was added.",
             );
-
-            setBookings(updatedBookings);
-            persistBookings(updatedBookings);
-            setText("");
+        } else if (dialog.kind === "chat") {
+            sendChatMessage();
         }
     }
 
     return (
         <main className="min-h-screen bg-white px-4 pb-16 text-gray-900 dark:bg-gray-950 dark:text-gray-100 sm:px-6 lg:px-12">
+            <style>{`
+                .bookings-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 1.25rem;
+                }
+                .booking-schedule {
+                    display: flex;
+                    flex-wrap: nowrap;
+                    align-items: center;
+                    gap: 0.3rem;
+                    font-size: 0.6875rem;
+                    white-space: nowrap;
+                }
+                .booking-schedule > p {
+                    gap: 0.2rem;
+                }
+                .booking-schedule svg {
+                    width: 0.875rem;
+                    height: 0.875rem;
+                }
+                @media (min-width: 640px) {
+                    .booking-schedule {
+                        gap: 1rem;
+                        font-size: 0.875rem;
+                    }
+                    .booking-schedule > p {
+                        gap: 0.5rem;
+                    }
+                    .booking-schedule svg {
+                        width: 1rem;
+                        height: 1rem;
+                    }
+                }
+                @media (max-width: 639px) {
+                    .bookings-filters {
+                        flex-wrap: nowrap;
+                        justify-content: flex-start;
+                        overflow-x: auto;
+                        margin-inline: -1rem;
+                        padding-inline: 1rem;
+                        padding-bottom: 0.25rem;
+                        scrollbar-width: none;
+                        -webkit-overflow-scrolling: touch;
+                    }
+                    .bookings-filters::-webkit-scrollbar {
+                        display: none;
+                    }
+                    .bookings-filters > button {
+                        flex-shrink: 0;
+                        white-space: nowrap;
+                    }
+                }
+                @media (max-width: 767px) {
+                    .bookings-grid {
+                        grid-template-columns: minmax(0, 1fr);
+                    }
+                }
+            `}</style>
+
             {toast && (
                 <Toast
                     type={toast.type}
@@ -483,7 +636,7 @@ export default function BookingsPage() {
                     </div>
                 </div>
 
-                <div className="mb-5 flex flex-wrap justify-center gap-2">
+                <div className="bookings-filters mb-5 flex flex-wrap justify-center gap-2">
                     {(
                         [
                             "all",
@@ -512,23 +665,46 @@ export default function BookingsPage() {
                         </Link>
                     </p>
                 ) : (
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="bookings-grid">
                         {visible.map((booking) => {
                             const TypeIcon =
                                 booking.type === "Online" ? Video : MapPin;
+                            const seekerLocked =
+                                role === "seeker" &&
+                                booking.status === "accepted";
+                            const hasNote = booking.note.trim().length > 0;
+                            const noteSender = noteSenderOf(booking);
+                            const noteName = noteSenderName(booking);
+                            const isNoteSender = hasNote && role === noteSender;
+                            const isNoteReceiver =
+                                hasNote && role !== noteSender;
+                            const statusMessage =
+                                booking.status === "accepted"
+                                    ? role === "advertiser"
+                                        ? "You accepted this booking. It's confirmed!"
+                                        : role === "seeker"
+                                            ? "The advertiser accepted your booking. It's all set!"
+                                            : "The advertiser accepted this booking."
+                                    : booking.status === "rejected"
+                                        ? role === "advertiser"
+                                            ? "You rejected this booking."
+                                            : role === "seeker"
+                                                ? "The advertiser rejected your booking. Please explore other listings."
+                                                : "The advertiser rejected this booking."
+                                        : null;
 
                             return (
                                 <article
                                     key={booking.id}
-                                    className="group relative min-w-0 overflow-hidden rounded-2xl border border-gray-200 transition duration-300 hover:-translate-y-1 hover:border-gray-300 hover:shadow-lg dark:border-gray-700 dark:hover:border-gray-600"
+                                    className={`group relative min-w-0 rounded-2xl border border-gray-200 transition duration-300 hover:-translate-y-1 hover:border-gray-300 hover:shadow-lg dark:border-gray-700 dark:hover:border-gray-600 ${
+                                        menuOpen === booking.id ? "z-40" : ""
+                                    }`}
                                 >
                                     <Link
                                         href={`/properties/${booking.id}`}
                                         aria-label={`View ${booking.property}`}
-                                        className="absolute inset-0 z-10 cursor-pointer"
-                                    />
-
-                                    <div className="relative h-64 w-full overflow-hidden bg-gray-100 dark:bg-gray-800 md:h-60">
+                                        className="relative block h-64 w-full overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800 md:h-60"
+                                    >
                                         <img
                                             src={
                                                 booking.image ||
@@ -544,16 +720,215 @@ export default function BookingsPage() {
                                             }}
                                         />
                                         <span
-                                            className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${statusStyles[booking.status].className}`}
+                                            className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold shadow-md"
+                                            style={
+                                                statusBadgeStyles[
+                                                    booking.status
+                                                    ]
+                                            }
                                         >
                                             {statusStyles[booking.status].label}
                                         </span>
-                                    </div>
+                                    </Link>
 
-                                    <div className="pointer-events-none relative z-20 min-w-0 p-4">
-                                        <h2 className="truncate text-lg font-bold">
-                                            {booking.property}
-                                        </h2>
+                                    <div className="min-w-0 p-4">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <h2 className="min-w-0 truncate text-lg font-bold">
+                                                {booking.property}
+                                            </h2>
+
+                                            <div
+                                                data-actions-menu
+                                                className="relative shrink-0"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    aria-label="More actions"
+                                                    aria-expanded={
+                                                        menuOpen === booking.id
+                                                    }
+                                                    onClick={() =>
+                                                        setMenuOpen(
+                                                            menuOpen ===
+                                                            booking.id
+                                                                ? null
+                                                                : booking.id,
+                                                        )
+                                                    }
+                                                    className="inline-flex cursor-pointer items-center justify-center rounded-full border border-gray-300 p-2 transition hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-700"
+                                                >
+                                                    <MoreVertical
+                                                        size={18}
+                                                        className={`transition-transform duration-200 ${
+                                                            menuOpen ===
+                                                            booking.id
+                                                                ? "rotate-90"
+                                                                : ""
+                                                        }`}
+                                                    />
+                                                </button>
+
+                                                <div
+                                                    className={`absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-2xl border border-gray-200 bg-white p-2 shadow-xl transition-all duration-200 dark:border-gray-700 dark:bg-gray-900 ${
+                                                        menuOpen === booking.id
+                                                            ? "visible scale-100 opacity-100"
+                                                            : "invisible scale-95 opacity-0 pointer-events-none"
+                                                    }`}
+                                                >
+                                                    {!hasNote && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "note",
+                                                                    booking.id,
+                                                                    "add",
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                        >
+                                                            <Plus size={16} />
+                                                            Add note
+                                                        </button>
+                                                    )}
+
+                                                    {isNoteSender && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "note",
+                                                                    booking.id,
+                                                                    "edit",
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                        >
+                                                            <Pencil size={16} />
+                                                            Edit note
+                                                        </button>
+                                                    )}
+
+                                                    {isNoteReceiver && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "note",
+                                                                    booking.id,
+                                                                    "reply",
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                        >
+                                                            <Reply size={16} />
+                                                            Reply to{" "}
+                                                            {firstName(noteName)}
+                                                        </button>
+                                                    )}
+
+                                                    {role !== "seeker" && (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    booking.status ===
+                                                                    "accepted"
+                                                                }
+                                                                onClick={() => {
+                                                                    setMenuOpen(null);
+                                                                    update(
+                                                                        booking.id,
+                                                                        {
+                                                                            status: "accepted",
+                                                                        },
+                                                                    );
+                                                                    finish(
+                                                                        "Booking accepted.",
+                                                                    );
+                                                                }}
+                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-green-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-green-400 dark:hover:bg-gray-800"
+                                                            >
+                                                                <Check size={16} />
+                                                                Accept
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    open(
+                                                                        "changes",
+                                                                        booking.id,
+                                                                    )
+                                                                }
+                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                            >
+                                                                <RefreshCcw size={16} />
+                                                                Ask for changes
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    open(
+                                                                        "reject",
+                                                                        booking.id,
+                                                                    )
+                                                                }
+                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
+                                                            >
+                                                                <XCircle size={16} />
+                                                                Reject
+                                                            </button>
+                                                        </>
+                                                    )}
+
+                                                    {role !== "advertiser" && !seekerLocked && (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    open(
+                                                                        "edit",
+                                                                        booking.id,
+                                                                    )
+                                                                }
+                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                            >
+                                                                <Pencil size={16} />
+                                                                Edit
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    open(
+                                                                        "delete",
+                                                                        booking.id,
+                                                                    )
+                                                                }
+                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
+                                                            >
+                                                                <Trash2 size={16} />
+                                                                Delete
+                                                            </button>
+                                                        </>
+                                                    )}
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            open(
+                                                                "chat",
+                                                                booking.id,
+                                                            )
+                                                        }
+                                                        className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                    >
+                                                        <MessageCircle size={16} />
+                                                        Chat ({booking.chat.length})
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
                                         <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-gray-500 dark:text-gray-400">
                                             <MapPin
                                                 size={15}
@@ -573,13 +948,14 @@ export default function BookingsPage() {
                                                 <Star
                                                     size={14}
                                                     fill="currentColor"
+                                                    className="text-yellow-400"
                                                 />
                                                 {booking.rating} (
                                                 {booking.reviews})
                                             </span>
                                         </p>
 
-                                        <div className="mt-4 space-y-2 border-t border-gray-100 pt-3 text-sm dark:border-gray-700">
+                                        <div className="booking-schedule mt-6 border-t border-gray-100 pt-4 dark:border-gray-700">
                                             <p className="flex items-center gap-2">
                                                 <CalendarDays
                                                     size={16}
@@ -637,106 +1013,36 @@ export default function BookingsPage() {
                                             )}
                                         </div>
 
-                                        {booking.note && (
-                                            <p className="mt-4 rounded-xl bg-gray-100 p-3 text-sm dark:bg-gray-800">
+                                        {statusMessage ? (
+                                            <p
+                                                className={`mt-4 rounded-xl p-3 text-sm font-medium ${
+                                                    booking.status === "accepted"
+                                                        ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+                                                        : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
+                                                }`}
+                                            >
+                                                {statusMessage}
+                                            </p>
+                                        ) : hasNote ? (
+                                            <p
+                                                className={`mt-4 rounded-xl p-3 text-sm ${
+                                                    noteSender === "admin"
+                                                        ? "bg-yellow-100 dark:bg-yellow-950"
+                                                        : "bg-gray-100 dark:bg-gray-800"
+                                                }`}
+                                            >
                                                 <span className="font-semibold">
-                                                    Note:
+                                                    {firstName(noteName)}:
                                                 </span>{" "}
                                                 {booking.note}
                                             </p>
+                                        ) : (
+                                            <p className="mt-4 rounded-xl bg-gray-100 p-3 text-sm italic text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                                                {role === "advertiser"
+                                                    ? "Pending for your response"
+                                                    : "Pending for advertiser to respond"}
+                                            </p>
                                         )}
-
-                                        <div className="pointer-events-auto relative z-30 mt-4 flex flex-wrap justify-center gap-2 border-t border-gray-100 pt-4 dark:border-gray-700">
-                                            {role !== "seeker" && (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        className={primary}
-                                                        disabled={
-                                                            booking.status ===
-                                                            "accepted"
-                                                        }
-                                                        onClick={() => {
-                                                            update(booking.id, {
-                                                                status: "accepted",
-                                                                note: "",
-                                                            });
-                                                            finish(
-                                                                "Booking accepted.",
-                                                            );
-                                                        }}
-                                                    >
-                                                        Accept
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={secondary}
-                                                        onClick={() =>
-                                                            open(
-                                                                "changes",
-                                                                booking.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        Ask for changes
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={`${secondary} text-red-600`}
-                                                        onClick={() =>
-                                                            open(
-                                                                "reject",
-                                                                booking.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        Reject
-                                                    </button>
-                                                </>
-                                            )}
-
-                                            {role !== "advertiser" && (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        className={primary}
-                                                        onClick={() =>
-                                                            open(
-                                                                "edit",
-                                                                booking.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        <Pencil size={15} />
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={`${secondary} text-red-600`}
-                                                        onClick={() =>
-                                                            open(
-                                                                "delete",
-                                                                booking.id,
-                                                            )
-                                                        }
-                                                    >
-                                                        <Trash2 size={15} />
-                                                        Delete
-                                                    </button>
-                                                </>
-                                            )}
-
-                                            <button
-                                                type="button"
-                                                className={secondary}
-                                                onClick={() =>
-                                                    open("chat", booking.id)
-                                                }
-                                            >
-                                                <MessageCircle size={15} />
-                                                Chat ({booking.chat.length})
-                                            </button>
-                                        </div>
                                     </div>
                                 </article>
                             );
@@ -763,6 +1069,12 @@ export default function BookingsPage() {
                                         delete: "Delete this booking?",
                                         reject: "Reject this booking?",
                                         changes: "Ask for changes",
+                                        note:
+                                            dialog.noteMode === "edit"
+                                                ? "Edit your note"
+                                                : dialog.noteMode === "reply"
+                                                    ? `Reply to ${firstName(noteSenderName(active))}`
+                                                    : "Add a note",
                                         chat:
                                             role === "admin"
                                                 ? "Booking chat"
@@ -835,6 +1147,7 @@ export default function BookingsPage() {
                                     <option>In-person</option>
                                     <option>Online</option>
                                 </select>
+
                                 <button type="submit" className={primary}>
                                     Save changes
                                 </button>
@@ -881,9 +1194,35 @@ export default function BookingsPage() {
                             </>
                         )}
 
-                        {dialog.kind === "chat" && (
+                        {dialog.kind === "note" && (
                             <>
-                                <div className="max-h-72 min-h-32 space-y-3 overflow-y-auto">
+                                <textarea
+                                    value={text}
+                                    onChange={(event) =>
+                                        setText(event.target.value)
+                                    }
+                                    rows={3}
+                                    aria-label="Note"
+                                    placeholder={
+                                        dialog.noteMode === "reply"
+                                            ? `Reply to ${firstName(noteSenderName(active))}...`
+                                            : "Write your note..."
+                                    }
+                                    className={field}
+                                />
+                                <button type="submit" className={primary}>
+                                    {dialog.noteMode === "edit"
+                                        ? "Save note"
+                                        : dialog.noteMode === "reply"
+                                            ? "Send reply"
+                                            : "Add note"}
+                                </button>
+                            </>
+                        )}
+
+                        {dialog.kind === "chat" && (
+                            <div className="flex min-h-0 flex-1 flex-col gap-4">
+                                <div className="min-h-32 flex-1 space-y-3 overflow-y-auto">
                                     {active.chat.map((message, index) => {
                                         const isOwnMessage =
                                             message.from ===
@@ -922,11 +1261,16 @@ export default function BookingsPage() {
                                             </div>
                                         );
                                     })}
+                                    {active.chat.length === 0 && (
+                                        <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                                            No messages yet. Say hello!
+                                        </p>
+                                    )}
                                 </div>
 
                                 {role !== "admin" && (
                                     <>
-                                        <div className="flex gap-2">
+                                        <div className="flex shrink-0 gap-2">
                                             <input
                                                 value={text}
                                                 onChange={(event) =>
@@ -947,13 +1291,13 @@ export default function BookingsPage() {
                                         <Link
                                             href={`/messages?booking=${active.id}&as=${role}`}
                                             onClick={continueToMessages}
-                                            className="text-center text-sm font-semibold underline"
+                                            className="shrink-0 text-center text-sm font-semibold underline"
                                         >
                                             Continue in Messages
                                         </Link>
                                     </>
                                 )}
-                            </>
+                            </div>
                         )}
                     </form>
                 </div>
@@ -994,7 +1338,7 @@ function PersonInfo({ label, person }: { label: string; person: Person }) {
 
 function DoneHeader() {
     return (
-        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+        <header className="sticky top-0 z-50 bg-white dark:bg-gray-950">
             <div className="relative mx-auto flex h-20 max-w-7xl items-center justify-end px-4 md:px-7">
                 <Link
                     href="/properties"
@@ -1006,7 +1350,7 @@ function DoneHeader() {
 
                 <Link
                     href="/properties"
-                    className="inline-flex cursor-pointer items-center justify-center rounded-full bg-gray-100 px-5 py-2 text-sm font-semibold dark:bg-gray-800 dark:text-white"
+                    className="inline-flex cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-gray-100 px-5 py-2 text-sm font-semibold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 >
                     Done
                 </Link>

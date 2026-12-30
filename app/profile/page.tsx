@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Toast, { type ToastType } from "../components/toast";
 import {
@@ -52,9 +52,9 @@ const user: UserProfile = {
     image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=85",
     email: "PD855000@GMAIL.COM",
     phone: "+233543877778",
-    address: "",
-    birthday: "",
-    gender: "",
+    address: "12 Osu Circle, Accra",
+    birthday: "1995-06-15",
+    gender: "Male",
     location: "Accra, Ghana",
     memberSince: "January 2026",
     accountType: "Property seeker",
@@ -201,10 +201,35 @@ export default function ProfilePage() {
     const [reviewTab, setReviewTab] = useState<"about" | "by">("by");
     const [writtenReviews, setWrittenReviews] = useState(initialWrittenReviews);
     const [reviewToDelete, setReviewToDelete] = useState<number | null>(null);
+    const [isAdmin, setIsAdmin] = useState(false);
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
     } | null>(null);
+
+    useEffect(() => {
+        function updateAdminRole() {
+            try {
+                setIsAdmin(
+                    window.localStorage.getItem("stayfinder-role") === "admin",
+                );
+            } catch {
+                setIsAdmin(false);
+            }
+        }
+
+        updateAdminRole();
+        window.addEventListener("storage", updateAdminRole);
+        window.addEventListener("stayfinder-role-change", updateAdminRole);
+
+        return () => {
+            window.removeEventListener("storage", updateAdminRole);
+            window.removeEventListener(
+                "stayfinder-role-change",
+                updateAdminRole,
+            );
+        };
+    }, []);
 
     function deleteReview(reviewId: number) {
         setWrittenReviews((current) =>
@@ -676,11 +701,11 @@ export default function ProfilePage() {
             </header>
 
             <div className="mx-auto flex max-w-7xl">
-                <aside className="hidden w-[390px] shrink-0 border-r border-gray-200 py-6 pl-5 pr-10 dark:border-gray-700 md:block">
-                    <h1 className="mb-6 text-2xl font-bold">Profile</h1>
+                <aside className="sticky top-20 hidden w-[390px] shrink-0 self-start border-r border-gray-200 py-4 pl-5 pr-10 dark:border-gray-700 md:block">
+                    <h1 className="mb-4 text-2xl font-bold">Profile</h1>
 
-                    <div className="rounded-3xl border border-gray-200 px-5 py-6 dark:border-gray-700">
-                        <ProfileSummary size={112} />
+                    <div className="rounded-3xl border border-gray-200 px-5 py-4 dark:border-gray-700">
+                        <ProfileSummary size={112} isAdmin={isAdmin} />
                     </div>
                 </aside>
 
@@ -722,7 +747,7 @@ export default function ProfilePage() {
                         {!showMobileDetails && (
                             <div className="md:hidden">
                                 <div style={{ paddingTop: 8, paddingBottom: 32 }}>
-                                    <ProfileSummary size={136} />
+                                    <ProfileSummary size={136} isAdmin={isAdmin} />
                                 </div>
 
                                 <div className="space-y-3">
@@ -773,7 +798,13 @@ export default function ProfilePage() {
     );
 }
 
-function ProfileSummary({ size }: { size: number }) {
+function ProfileSummary({
+                            size,
+                            isAdmin,
+                        }: {
+    size: number;
+    isAdmin: boolean;
+}) {
     const isVerified = user.verification === "verified";
     const badge = verificationBadges[user.verification];
     const AccountIcon =
@@ -799,6 +830,10 @@ function ProfileSummary({ size }: { size: number }) {
                         height: size,
                         borderRadius: "50%",
                         overflow: "hidden",
+                        boxSizing: "border-box",
+                        borderWidth: isAdmin ? "2px" : undefined,
+                        borderStyle: isAdmin ? "solid" : undefined,
+                        borderColor: isAdmin ? "#dc2626" : undefined,
                     }}
                 >
                     {user.image ? (
@@ -829,7 +864,7 @@ function ProfileSummary({ size }: { size: number }) {
                 </div>
             </div>
 
-            <h2 className="mt-4 flex items-center justify-center gap-2 text-2xl font-bold tracking-tight">
+            <h2 className="mt-3 flex items-center justify-center gap-2 text-2xl font-bold tracking-tight">
                 <span>{user.name}</span>
                 {isVerified && (
                     <BadgeCheck
@@ -841,7 +876,7 @@ function ProfileSummary({ size }: { size: number }) {
                 )}
             </h2>
 
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-900 bg-gray-900 px-3 py-1 text-xs font-semibold text-white dark:border-white dark:bg-white dark:text-gray-900">
                     <AccountIcon size={14} />
                     {user.accountType}
@@ -855,12 +890,12 @@ function ProfileSummary({ size }: { size: number }) {
                 </span>
             </div>
 
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
                 <CalendarDays size={15} />
                 Member since {user.memberSince}
             </p>
 
-            <dl className="mt-5 w-full text-left text-sm">
+            <dl className="mt-3 w-full text-left text-sm">
                 {[
                     { label: "Email", value: maskEmail(user.email), icon: Mail },
                     { label: "Phone", value: maskPhone(user.phone), icon: Phone },
@@ -878,7 +913,7 @@ function ProfileSummary({ size }: { size: number }) {
                     return (
                         <div
                             key={item.label}
-                            className="flex items-center justify-between gap-4 px-1 py-2"
+                            className="flex items-center justify-between gap-4 px-1 py-1"
                         >
                             <dt className="flex shrink-0 items-center gap-2 text-gray-500 dark:text-gray-400">
                                 <ItemIcon size={16} />
@@ -900,7 +935,7 @@ function ProfileSummary({ size }: { size: number }) {
 
             <Link
                 href="/settings"
-                className="mt-5 inline-flex w-full max-w-[260px] cursor-pointer items-center justify-center rounded-full border border-gray-900 bg-gray-900 text-white py-2.5 text-sm font-semibold transition hover:bg-gray-700 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                className="mt-3 inline-flex w-full max-w-[260px] cursor-pointer items-center justify-center rounded-full border border-gray-900 bg-gray-900 text-white py-2.5 text-sm font-semibold transition hover:bg-gray-700 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
             >
                 Edit profile
             </Link>

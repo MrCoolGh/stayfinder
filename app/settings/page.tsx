@@ -964,7 +964,7 @@ export default function SettingsPage() {
             </header>
 
             <div className="mx-auto flex max-w-7xl">
-                <aside className="hidden w-[390px] shrink-0 border-r border-gray-200 py-6 pl-5 pr-10 dark:border-gray-800 md:block">
+                <aside className="sticky top-20 hidden w-[390px] shrink-0 self-start border-r border-gray-200 py-6 pl-5 pr-10 dark:border-gray-800 md:block">
                     <h1 className="mb-6 text-2xl font-bold">
                         Account settings
                     </h1>
