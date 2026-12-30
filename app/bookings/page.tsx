@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import {
+    useEffect,
+    useState,
+    type CSSProperties,
+    type FormEvent,
+    type MouseEvent,
+} from "react";
 import Link from "next/link";
 import {
     ArrowLeft,
@@ -373,12 +379,13 @@ type Dialog = {
 } | null;
 
 export default function BookingsPage() {
-    const [role, setRole] = useState<Role>("seeker");
+    const [role] = useState<Role>("seeker");
     const [bookings, setBookings] = useState<Booking[]>(demoBookings);
     const [filter, setFilter] = useState<Status | "all">("all");
     const [dialog, setDialog] = useState<Dialog>(null);
     const [menuOpen, setMenuOpen] = useState<number | null>(null);
     const [text, setText] = useState("");
+    const [chatText, setChatText] = useState("");
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
@@ -436,6 +443,11 @@ export default function BookingsPage() {
                 ? (booking?.note ?? "")
                 : "",
         );
+
+        if (kind === "chat") {
+            setChatText("");
+        }
+
         setMenuOpen(null);
         setDialog({ kind, id, noteMode });
     }
@@ -454,7 +466,7 @@ export default function BookingsPage() {
     }
 
     function sendChatMessage() {
-        if (!active || role === "admin" || !text.trim()) return;
+        if (!active || role === "admin" || !chatText.trim()) return;
 
         const time = new Date().toLocaleTimeString("en", {
             hour: "numeric",
@@ -467,7 +479,7 @@ export default function BookingsPage() {
                     ...booking,
                     chat: [
                         ...booking.chat,
-                        { from: role, text: text.trim(), time },
+                        { from: role, text: chatText.trim(), time },
                     ],
                 }
                 : booking,
@@ -475,7 +487,7 @@ export default function BookingsPage() {
 
         setBookings(updatedBookings);
         persistBookings(updatedBookings);
-        setText("");
+        setChatText("");
     }
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -614,26 +626,6 @@ export default function BookingsPage() {
             <div className="mx-auto w-full max-w-7xl">
                 <div className="flex flex-wrap items-center justify-between gap-3 py-6">
                     <h1 className="text-2xl font-bold">Bookings</h1>
-
-                    <div className="flex rounded-full bg-gray-100 p-1 dark:bg-gray-800">
-                        {(["seeker", "advertiser", "admin"] as const).map(
-                            (item) => (
-                                <button
-                                    key={item}
-                                    type="button"
-                                    onClick={() => setRole(item)}
-                                    aria-pressed={role === item}
-                                    className={`cursor-pointer rounded-full px-3 py-1.5 text-sm font-semibold capitalize ${
-                                        role === item
-                                            ? "bg-white shadow-sm dark:bg-gray-950"
-                                            : "text-gray-500 dark:text-gray-300"
-                                    }`}
-                                >
-                                    {item}
-                                </button>
-                            ),
-                        )}
-                    </div>
                 </div>
 
                 <div className="bookings-filters mb-5 flex flex-wrap justify-center gap-2">
@@ -881,36 +873,37 @@ export default function BookingsPage() {
                                                         </>
                                                     )}
 
-                                                    {role !== "advertiser" && !seekerLocked && (
-                                                        <>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    open(
-                                                                        "edit",
-                                                                        booking.id,
-                                                                    )
-                                                                }
-                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                            >
-                                                                <Pencil size={16} />
-                                                                Edit
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    open(
-                                                                        "delete",
-                                                                        booking.id,
-                                                                    )
-                                                                }
-                                                                className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
-                                                            >
-                                                                <Trash2 size={16} />
-                                                                Delete
-                                                            </button>
-                                                        </>
-                                                    )}
+                                                    {role !== "advertiser" &&
+                                                        !seekerLocked && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        open(
+                                                                            "edit",
+                                                                            booking.id,
+                                                                        )
+                                                                    }
+                                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                                >
+                                                                    <Pencil size={16} />
+                                                                    Edit
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        open(
+                                                                            "delete",
+                                                                            booking.id,
+                                                                        )
+                                                                    }
+                                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
+                                                                >
+                                                                    <Trash2 size={16} />
+                                                                    Delete
+                                                                </button>
+                                                            </>
+                                                        )}
 
                                                     <button
                                                         type="button"
@@ -1013,17 +1006,7 @@ export default function BookingsPage() {
                                             )}
                                         </div>
 
-                                        {statusMessage ? (
-                                            <p
-                                                className={`mt-4 rounded-xl p-3 text-sm font-medium ${
-                                                    booking.status === "accepted"
-                                                        ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                                                        : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-                                                }`}
-                                            >
-                                                {statusMessage}
-                                            </p>
-                                        ) : hasNote ? (
+                                        {hasNote ? (
                                             <p
                                                 className={`mt-4 rounded-xl p-3 text-sm ${
                                                     noteSender === "admin"
@@ -1035,6 +1018,16 @@ export default function BookingsPage() {
                                                     {firstName(noteName)}:
                                                 </span>{" "}
                                                 {booking.note}
+                                            </p>
+                                        ) : statusMessage ? (
+                                            <p
+                                                className={`mt-4 rounded-xl p-3 text-sm font-medium ${
+                                                    booking.status === "accepted"
+                                                        ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+                                                        : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
+                                                }`}
+                                            >
+                                                {statusMessage}
                                             </p>
                                         ) : (
                                             <p className="mt-4 rounded-xl bg-gray-100 p-3 text-sm italic text-gray-500 dark:bg-gray-800 dark:text-gray-400">
@@ -1251,6 +1244,7 @@ export default function BookingsPage() {
                                                 <span className="text-[11px] text-gray-500">
                                                     {role === "admin" &&
                                                         `${
+
                                                             message.from ===
                                                             "seeker"
                                                                 ? active.seeker
@@ -1269,34 +1263,47 @@ export default function BookingsPage() {
                                 </div>
 
                                 {role !== "admin" && (
-                                    <>
-                                        <div className="flex shrink-0 gap-2">
-                                            <input
-                                                value={text}
-                                                onChange={(event) =>
-                                                    setText(event.target.value)
+                                    <div className="flex shrink-0 gap-2">
+                                        <input
+                                            type="text"
+                                            value={chatText}
+                                            onChange={(event) =>
+                                                setChatText(event.target.value)
+                                            }
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") {
+                                                    event.preventDefault();
+                                                    sendChatMessage();
                                                 }
-                                                aria-label="Write a message"
-                                                placeholder="Write a message..."
-                                                className={field}
-                                            />
-                                            <button
-                                                type="submit"
-                                                aria-label="Send"
-                                                className={primary}
-                                            >
-                                                <Send size={16} />
-                                            </button>
-                                        </div>
-                                        <Link
-                                            href={`/messages?booking=${active.id}&as=${role}`}
-                                            onClick={continueToMessages}
-                                            className="shrink-0 text-center text-sm font-semibold underline"
+                                            }}
+                                            aria-label="Write a message"
+                                            placeholder="Write a message..."
+                                            autoComplete="off"
+                                            autoFocus
+                                            className={field}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={sendChatMessage}
+                                            aria-label="Send"
+                                            className={primary}
                                         >
-                                            Continue in Messages
-                                        </Link>
-                                    </>
+                                            <Send size={16} />
+                                        </button>
+                                    </div>
                                 )}
+
+                                <Link
+                                    href={
+                                        role === "admin"
+                                            ? `/messages?booking=${active.id}`
+                                            : `/messages?booking=${active.id}&as=${role}`
+                                    }
+                                    onClick={continueToMessages}
+                                    className="shrink-0 text-center text-sm font-semibold underline"
+                                >
+                                    Open chat page
+                                </Link>
                             </div>
                         )}
                     </form>
