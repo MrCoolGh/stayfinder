@@ -193,6 +193,8 @@ type BookingRow = {
     propertyId?: number;
     user: string;
     userAvatar: string;
+    postedBy: string;
+    postedByAvatar: string;
     listing: string;
     listingImage: string;
     date: string;
@@ -287,6 +289,11 @@ const primaryNav: NavItem[] = [
     { label: "Reviews", icon: Star },
     { label: "Announcement", icon: Megaphone },
 ];
+
+const hiddenListingIds = new Set<number>([5]);
+const hiddenBookingIds = new Set<string>([
+    "f69c4df6-17a3-499b-aba2-a201c91638e5",
+]);
 
 const statusStyles: Record<UserStatus, string> = {
     Active:
@@ -615,6 +622,7 @@ function mapBookingToRow(
 ): BookingRow {
     const user = users.find((item) => item.id === row.user_id);
     const property = properties.find((item) => item.id === row.property_id);
+    const owner = users.find((item) => item.id === property?.owner_id);
     const statusMap: Record<TourBookingRow["status"], BookingStatus> = {
         pending: "Pending",
         accepted: "Confirmed",
@@ -628,6 +636,12 @@ function mapBookingToRow(
         propertyId: row.property_id,
         user: user?.name ?? row.name,
         userAvatar: user?.avatar ?? "",
+        postedBy:
+            owner?.name ?? property?.host_name ?? "Unknown owner",
+        postedByAvatar:
+            owner?.avatar ||
+            resolveAvatarUrl(property?.host_image) ||
+            "",
         listing: property?.title ?? "Unknown listing",
         listingImage: property?.image ?? "",
         date: formatDate(row.tour_date),
@@ -689,19 +703,23 @@ function mapSwitchToRequest(
 
 function StayFinderLogo() {
     return (
-        <div className="flex items-center gap-2">
+        <Link
+            href="/"
+            aria-label="StayFinder home"
+            className="flex items-center gap-2"
+        >
             <Image
                 src={logo}
                 alt="StayFinder icon"
                 width={36}
                 height={36}
-                className="h-9 w-9 object-contain"
+                className="hidden h-9 w-9 object-contain lg:block"
                 priority
             />
             <span className="hidden text-xl font-bold tracking-tight text-slate-800 dark:text-white sm:inline">
                 StayFinder
             </span>
-        </div>
+        </Link>
     );
 }
 
@@ -811,7 +829,7 @@ function NotificationsPanel({
     return (
         <div className="fixed inset-0 z-[70]" onClick={onClose}>
             <div
-                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900"
+                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900 md:w-96"
                 onClick={(event) => event.stopPropagation()}
             >
                 {loading ? (
@@ -820,56 +838,58 @@ function NotificationsPanel({
                         <span>Loading notifications...</span>
                     </div>
                 ) : notifications.length > 0 ? (
-                    notifications.map((notification) => (
-                        <div
-                            key={notification.id}
-                            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
-                                notification.isRead
-                                    ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
-                                    : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
-                            }`}
-                        >
-                            <button
-                                type="button"
-                                onClick={() => onSelect(notification.id)}
-                                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                    <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+                        {notifications.map((notification) => (
+                            <div
+                                key={notification.id}
+                                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                    notification.isRead
+                                        ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                        : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                }`}
                             >
-                                <Bell
-                                    size={21}
-                                    className="shrink-0 text-gray-700 dark:text-gray-200"
-                                />
-                                <span className="min-w-0 flex-1">
-                                    <span
-                                        className={`block ${
-                                            notification.isRead
-                                                ? "font-normal text-gray-900 dark:text-gray-100"
-                                                : "font-semibold text-gray-950 dark:text-gray-100"
-                                        }`}
-                                    >
-                                        {notification.title}
+                                <button
+                                    type="button"
+                                    onClick={() => onSelect(notification.id)}
+                                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                >
+                                    <Bell
+                                        size={21}
+                                        className="shrink-0 text-gray-700 dark:text-gray-200"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span
+                                            className={`block ${
+                                                notification.isRead
+                                                    ? "font-normal text-gray-900 dark:text-gray-100"
+                                                    : "font-semibold text-gray-950 dark:text-gray-100"
+                                            }`}
+                                        >
+                                            {notification.title}
+                                        </span>
+                                        {notification.message && (
+                                            <span className="block text-sm text-gray-600 dark:text-gray-300">
+                                                {notification.message}
+                                            </span>
+                                        )}
+                                        {notification.time && (
+                                            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                                                {notification.time}
+                                            </span>
+                                        )}
                                     </span>
-                                    {notification.message && (
-                                        <span className="block text-sm text-gray-600 dark:text-gray-300">
-                                            {notification.message}
-                                        </span>
-                                    )}
-                                    {notification.time && (
-                                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                                            {notification.time}
-                                        </span>
-                                    )}
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onRemove(notification.id)}
-                                aria-label={`Remove ${notification.title} notification`}
-                                className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-                    ))
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onRemove(notification.id)}
+                                    aria-label={`Remove ${notification.title} notification`}
+                                    className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                >
+                                    <X size={16} />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
                 ) : (
                     <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
                         <Bell size={21} />
@@ -887,18 +907,22 @@ function UserActionsMenu({
                              onEdit,
                              onDelete,
                              onToggleSuspend,
+                             onToggleVerification,
                          }: {
     user: UserRow;
     onView: (user: UserRow) => void;
     onEdit: (user: UserRow) => void;
     onDelete: (user: UserRow) => void;
     onToggleSuspend: (id: string) => void;
+    onToggleVerification: (user: UserRow) => void;
 }) {
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
     const buttonRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const isActive = user.status === "Active";
+    const isVerified =
+        user.verified || user.verificationStatus === "verified";
 
     function toggleMenu() {
         if (!open) {
@@ -906,7 +930,7 @@ function UserActionsMenu({
 
             if (rect) {
                 const menuWidth = 176;
-                const menuHeight = 134;
+                const menuHeight = 174;
                 const left = Math.max(
                     8,
                     Math.min(
@@ -1014,6 +1038,24 @@ function UserActionsMenu({
                                 )}
                                 {isActive ? "Suspend" : "Unsuspend"}
                             </button>
+
+                            <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                    setOpen(false);
+                                    onToggleVerification(user);
+                                }}
+                                className={itemClass}
+                            >
+                                {isVerified ? (
+                                    <X size={16} />
+                                ) : (
+                                    <ShieldCheck size={16} />
+                                )}
+                                {isVerified ? "Unverify" : "Verify"}
+                            </button>
+
                             <button
                                 type="button"
                                 role="menuitem"
@@ -1070,9 +1112,13 @@ function Sidebar({
 
     return (
         <aside
-            className={`sticky top-24 z-50 mt-8 ml-8 mr-4 mb-4 flex h-[calc(100vh-7rem)] w-[250px] shrink-0 self-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:top-0 max-lg:m-0 max-lg:h-screen max-lg:rounded-none max-lg:border-0 ${
+            className={`lg:sticky lg:top-24 z-50 mt-8 ml-8 mr-4 mb-4 flex h-[calc(100vh-7rem)] w-[250px] shrink-0 self-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:top-0 max-lg:m-0 max-lg:h-screen max-lg:rounded-none max-lg:border-0 ${
                 minimized ? "lg:w-20" : ""
-            } ${open ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"}`}
+            } ${
+                open
+                    ? "max-lg:flex max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
+                    : "max-lg:hidden max-lg:pointer-events-none"
+            }`}
         >
             <div
                 className={`flex h-14 shrink-0 items-center justify-end gap-2 px-5 ${
@@ -1308,9 +1354,6 @@ function Topbar({
                 </div>
             </div>
 
-            <div className="mx-auto w-full max-w-md px-4 pb-3 lg:hidden">
-                <SearchBar value={search} onChange={onSearchChange} />
-            </div>
         </header>
     );
 }
@@ -1735,8 +1778,7 @@ function UserFormModal({
                                         <EyeOff size={18} />
                                     ) : (
                                         <Eye size={18} />
-                                    )}
-                                </button>
+                                    )}                                </button>
                             </div>
                         </div>
                     </div>
@@ -3065,8 +3107,7 @@ function AnnouncementsPage({
             {viewingAnnouncement && typeof document !== "undefined"
                 ? createPortal(
                     <div
-                        className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
-                        style={{ zIndex: 200000, overflow: "hidden" }}
+                        className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"                        style={{ zIndex: 200000, overflow: "hidden" }}
                         onClick={(event) => {
                             if (event.target === event.currentTarget) {
                                 setViewingAnnouncement(null);
@@ -3317,7 +3358,7 @@ function ReportActionsMenu({
                                 <>
                                     {report.listingId && (
                                         <Link
-                                            href={`/listings/${report.listingId}`}
+                                            href={`/properties/${report.listingId}`}
                                             role="menuitem"
                                             onClick={() => setOpen(false)}
                                             className={itemClass}
@@ -3783,7 +3824,11 @@ function ListingsPage({
                                 className="border-b border-gray-200 bg-white transition-all duration-200 hover:translate-x-1 hover:bg-gray-100 hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-900"
                             >
                                 <td className="px-6 py-4">
-                                    <div className="flex items-center gap-3">
+                                    <Link
+                                        href={`/properties/${listing.id}`}
+                                        aria-label={`View ${listing.title}`}
+                                        className="flex items-center gap-3"
+                                    >
                                         <img
                                             src={listing.image}
                                             alt={listing.title}
@@ -3797,7 +3842,7 @@ function ListingsPage({
                                                 Listing #{listing.id}
                                             </p>
                                         </div>
-                                    </div>
+                                    </Link>
                                 </td>
                                 <td className="px-4 py-4">
                                     <div className="flex items-center gap-2">
@@ -3944,8 +3989,8 @@ function BookingsPage({
                     <table className="w-full min-w-[1200px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
                         <tr>
-                            <th className="px-6 py-4">Booking</th>
-                            <th className="px-4 py-4">Booked by</th>
+                            <th className="px-6 py-4">Booked by</th>
+                            <th className="px-4 py-4">Posted by</th>
                             <th className="px-4 py-4">Listing</th>
                             <th className="px-4 py-4">Date</th>
                             <th className="px-4 py-4">Amount</th>
@@ -3962,11 +4007,6 @@ function BookingsPage({
                                 className="border-b border-gray-200 bg-white transition-all duration-200 hover:translate-x-1 hover:bg-gray-100 hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-900"
                             >
                                 <td className="px-6 py-4">
-                                        <span className="font-semibold text-slate-800 dark:text-white">
-                                            #{booking.id}
-                                        </span>
-                                </td>
-                                <td className="px-4 py-4">
                                     <div className="flex items-center gap-2">
                                         <Avatar
                                             src={booking.userAvatar}
@@ -3978,6 +4018,21 @@ function BookingsPage({
                                         />
                                         <span className="font-medium text-slate-600 dark:text-gray-300">
                                                 {booking.user}
+                                            </span>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-4">
+                                    <div className="flex items-center gap-2">
+                                        <Avatar
+                                            src={booking.postedByAvatar}
+                                            name={booking.postedBy}
+                                            initials={getInitials(
+                                                booking.postedBy,
+                                            )}
+                                            size="sm"
+                                        />
+                                        <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                {booking.postedBy}
                                             </span>
                                     </div>
                                 </td>
@@ -4459,8 +4514,7 @@ export default function AdminDashboardPage() {
                     ? user.verified
                     : !user.verified);
             const matchesStatus = !statusFilter || user.status === statusFilter;
-            const matchesSearch =
-                !query ||
+            const matchesSearch =                !query ||
                 user.name.toLowerCase().includes(query) ||
                 user.email.toLowerCase().includes(query) ||
                 user.phone.toLowerCase().includes(query);
@@ -4987,7 +5041,9 @@ export default function AdminDashboardPage() {
         }
 
         if (!user.verificationId) {
-            throw new Error("Verification record not found.");
+            throw new Error(
+                "This user has not submitted an identity document for verification.",
+            );
         }
 
         const { error } = await supabase
@@ -5055,6 +5111,17 @@ export default function AdminDashboardPage() {
             });
         } catch (error) {
             showError(error);
+        }
+    }
+
+    function toggleUserVerification(user: UserRow) {
+        const isVerified =
+            user.verified || user.verificationStatus === "verified";
+
+        if (isVerified) {
+            void handleUnverifyUser(user);
+        } else {
+            void handleApproveVerification(user);
         }
     }
 
@@ -5187,7 +5254,7 @@ export default function AdminDashboardPage() {
 
                 setToast({
                     type: "success",
-                    message: "Listing deleted successfully.",
+                    message: `Listing "${listing.title}" was deleted successfully.`,
                 });
             },
         });
@@ -5234,7 +5301,7 @@ export default function AdminDashboardPage() {
 
             setToast({
                 type: "success",
-                message: `Booking #${booking.id} was ${status === "accepted" ? "approved" : "rejected"}.`,
+                message: `Booking for "${booking.listing}" was ${status === "accepted" ? "approved" : "rejected"}.`,
             });
         } catch (error) {
             showError(error);
@@ -5252,7 +5319,7 @@ export default function AdminDashboardPage() {
     function handleDeleteBooking(booking: BookingRow) {
         setDeleteConfirmation({
             title: "Delete booking?",
-            message: `Are you sure you want to delete booking #${booking.id}?`,
+            message: `Are you sure you want to delete the booking for "${booking.listing}"?`,
             onConfirm: async () => {
                 const { error } = await supabase
                     .from("tour_bookings")
@@ -5265,7 +5332,7 @@ export default function AdminDashboardPage() {
 
                 setToast({
                     type: "success",
-                    message: `Booking #${booking.id} was deleted successfully.`,
+                    message: `Booking for "${booking.listing}" was deleted successfully.`,
                 });
             },
         });
@@ -5454,11 +5521,7 @@ export default function AdminDashboardPage() {
     }
 
     function removeNotification(notificationId: string) {
-        setDeleteConfirmation({
-            title: "Remove notification?",
-            message: "Are you sure you want to remove this notification?",
-            onConfirm: () => confirmRemoveNotification(notificationId),
-        });
+        void confirmRemoveNotification(notificationId).catch(showError);
     }
 
     function exportUsers() {
@@ -5541,13 +5604,19 @@ export default function AdminDashboardPage() {
                 <div className="min-w-0 flex-1">
                     {activePage === "listings" ? (
                         <ListingsPage
-                            listings={listingRows}
+                            listings={listingRows.filter(
+                                (listing) =>
+                                    !hiddenListingIds.has(listing.id),
+                            )}
                             onDelete={handleDeleteListing}
                             onToggleVisibility={handleToggleListingVisibility}
                         />
                     ) : activePage === "bookings" ? (
                         <BookingsPage
-                            bookings={bookingRows}
+                            bookings={bookingRows.filter(
+                                (booking) =>
+                                    !hiddenBookingIds.has(booking.id),
+                            )}
                             onApprove={handleApproveBooking}
                             onReject={handleRejectBooking}
                             onDelete={handleDeleteBooking}
@@ -5854,6 +5923,9 @@ export default function AdminDashboardPage() {
                                                                     }
                                                                     onToggleSuspend={
                                                                         toggleUserSuspension
+                                                                    }
+                                                                    onToggleVerification={
+                                                                        toggleUserVerification
                                                                     }
                                                                 />
                                                             </div>
