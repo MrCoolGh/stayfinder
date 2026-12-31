@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    Suspense,
     useEffect,
     useState,
     type FormEvent,
@@ -985,9 +986,7 @@ function Footer() {
             </div>
         </footer>
     );
-}
-
-export default function PropertyDetailPage() {
+}function PropertyDetailContent() {
     const router = useRouter();
     const params = useParams();
     const propertyId = Number(params.id);
@@ -2264,5 +2263,19 @@ export default function PropertyDetailPage() {
                 )}
             </nav>
         </main>
+    );
+}
+
+export default function PropertyDetailPage() {
+    return (
+        <Suspense
+            fallback={
+                <main className="flex min-h-screen items-center justify-center bg-white dark:bg-gray-950">
+                    <p className="text-sm text-gray-500">Loading property...</p>
+                </main>
+            }
+        >
+            <PropertyDetailContent />
+        </Suspense>
     );
 }
