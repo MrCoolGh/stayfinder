@@ -11,6 +11,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
+import { supabase as stayFinderSupabase } from "../../lib/supabase/client";
 import {
     ArrowLeftRight,
     Bell,
@@ -50,6 +51,12 @@ import {
 } from "lucide-react";
 import Toast, { type ToastType } from "../../components/toast";
 import logo from "../../image/stayfinder_icon.svg";
+
+const supabase =
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        ? stayFinderSupabase
+        : null;
 
 type NavItem = {
     label: string;
@@ -125,6 +132,19 @@ type NotificationItem = {
     message?: string;
     time?: string;
     isRead: boolean;
+};
+
+type SupabaseProfileRow = {
+    full_name: string | null;
+    avatar_url: string | null;
+};
+
+type SupabaseNotificationRow = {
+    id: string;
+    title: string;
+    message: string | null;
+    is_read: boolean;
+    created_at: string;
 };
 
 type AnnouncementItem = {
@@ -627,6 +647,16 @@ function getInitials(name: string) {
         .toUpperCase();
 }
 
+function resolveAvatarUrl(path: string | null) {
+    if (!path) return "";
+
+    if (/^(https?:|data:|blob:)/.test(path) || !supabase) {
+        return path;
+    }
+
+    return supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+}
+
 function getRoleIcon(role: string) {
     return role === "Admin"
         ? ShieldCheck
@@ -696,6 +726,10 @@ function Avatar({
     isAdmin?: boolean;
 }) {
     const [imageFailed, setImageFailed] = useState(false);
+
+    useEffect(() => {
+        setImageFailed(false);
+    }, [src]);
 
     const sizeClass =
         size === "sm"
@@ -770,11 +804,13 @@ function NotificationsButton({
 
 function NotificationsPanel({
                                 notifications,
+                                loading,
                                 onClose,
                                 onSelect,
                                 onRemove,
                             }: {
     notifications: NotificationItem[];
+    loading: boolean;
     onClose: () => void;
     onSelect: (id: NotificationItem["id"]) => void;
     onRemove: (id: NotificationItem["id"]) => void;
@@ -782,55 +818,69 @@ function NotificationsPanel({
     return (
         <div className="fixed inset-0 z-[70]" onClick={onClose}>
             <div
-                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900"
+                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900 md:w-96"
                 onClick={(event) => event.stopPropagation()}
             >
-                {notifications.length > 0 ? (
-                    notifications.map((notification) => (
-                        <div
-                            key={notification.id}
-                            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
-                                notification.isRead
-                                    ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
-                                    : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
-                            }`}
-                        >
-                            <button
-                                type="button"
-                                onClick={() => onSelect(notification.id)}
-                                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                {loading ? (
+                    <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
+                        <Bell size={21} />
+                        <span>Loading notifications...</span>
+                    </div>
+                ) : notifications.length > 0 ? (
+                    <div
+                        className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1"
+                    >
+                        {notifications.map((notification) => (
+                            <div
+                                key={notification.id}
+                                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                    notification.isRead
+                                        ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                        : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                }`}
                             >
-                                <Bell
-                                    size={21}
-                                    className="shrink-0 text-gray-700 dark:text-gray-200"
-                                />
-                                <span className="min-w-0 flex-1">
-                                    <span
-                                        className={`block ${
-                                            notification.isRead
-                                                ? "font-normal text-gray-900 dark:text-gray-100"
-                                                : "font-semibold text-gray-950 dark:text-gray-100"
-                                        }`}
-                                    >
-                                        {notification.title}
-                                    </span>
-                                    {notification.message && (
-                                        <span className="block text-sm text-gray-600 dark:text-gray-300">
-                                            {notification.message}
+                                <button
+                                    type="button"
+                                    onClick={() => onSelect(notification.id)}
+                                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                >
+                                    <Bell
+                                        size={21}
+                                        className="shrink-0 text-gray-700 dark:text-gray-200"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span
+                                            className={`block ${
+                                                notification.isRead
+                                                    ? "font-normal text-gray-900 dark:text-gray-100"
+                                                    : "font-semibold text-gray-950 dark:text-gray-100"
+                                            }`}
+                                        >
+                                            {notification.title}
                                         </span>
-                                    )}
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onRemove(notification.id)}
-                                aria-label={`Remove ${notification.title} notification`}
-                                className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-                    ))
+                                        {notification.message && (
+                                            <span className="block text-sm text-gray-600 dark:text-gray-300">
+                                                {notification.message}
+                                            </span>
+                                        )}
+                                        {notification.time && (
+                                            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                                                {notification.time}
+                                            </span>
+                                        )}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onRemove(notification.id)}
+                                    aria-label={`Remove ${notification.title} notification`}
+                                    className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                >
+                                    <X size={16} />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
                 ) : (
                     <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
                         <Bell size={21} />
@@ -1129,9 +1179,7 @@ function Sidebar({
                         activePage === "verification" ? "page" : undefined
                     }
                     title={minimized ? "Verification" : undefined}
-                    className={navButtonClass(
-                        activePage === "verification",
-                    )}
+                    className={navButtonClass(activePage === "verification")}
                 >
                     <ShieldCheck size={22} className="shrink-0" />
                     <span className={minimized ? "lg:hidden" : ""}>
@@ -1191,6 +1239,8 @@ function Topbar({
                     isNotificationsOpen,
                     unreadCount,
                     onToggleNotifications,
+                    userName,
+                    avatarUrl,
                 }: {
     onMenuClick: () => void;
     search: string;
@@ -1198,6 +1248,8 @@ function Topbar({
     isNotificationsOpen: boolean;
     unreadCount: number;
     onToggleNotifications: () => void;
+    userName: string;
+    avatarUrl: string;
 }) {
     return (
         <header className="sticky top-0 z-40 w-full bg-white text-slate-700 shadow-[0_6px_25px_rgba(15,23,42,0.1)] transition-shadow hover:shadow-[0_10px_35px_rgba(15,23,42,0.14)] dark:bg-gray-900 dark:text-gray-100 dark:shadow-[0_6px_25px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_10px_35px_rgba(0,0,0,0.6)]">
@@ -1246,11 +1298,11 @@ function Topbar({
                         unreadCount={unreadCount}
                         onClick={onToggleNotifications}
                     />
-                    <div className="relative">
+                    <div className="relative" title={userName}>
                         <Avatar
-                            src="https://randomuser.me/api/portraits/men/32.jpg"
-                            name="Admin avatar"
-                            initials="AD"
+                            src={avatarUrl || undefined}
+                            name={userName}
+                            initials={getInitials(userName)}
                             size="nav"
                             isAdmin
                         />
@@ -1699,7 +1751,8 @@ function UserFormModal({
                                                     ? {
                                                         backgroundColor:
                                                             "#4f46e5",
-                                                        borderColor: "#4f46e5",
+                                                        borderColor:
+                                                            "#4f46e5",
                                                         color: "#ffffff",
                                                     }
                                                     : undefined
@@ -1820,13 +1873,7 @@ function ViewUserModal({
                             <UserCheck size={20} />
                         </span>
                         <div className="min-w-0">
-                            <p
-                                className={`break-words text-xs font-bold leading-5 ${
-                                    user.status === "Inactive"
-                                        ? "text-black dark:text-black"
-                                        : "text-slate-800 dark:text-white"
-                                }`}
-                            >
+                            <p className="break-words text-xs font-bold leading-5 text-slate-800 dark:text-white">
                                 {user.status}
                             </p>
                             <p className="text-xs text-slate-500 dark:text-gray-400">
@@ -1873,11 +1920,6 @@ function ViewUserModal({
                                                 size={14}
                                                 className={user.roleClass}
                                             />
-                                            {detail.value}
-                                        </span>
-                                    ) : detail.label === "Status" &&
-                                    user.status === "Inactive" ? (
-                                        <span className="text-black dark:text-black">
                                             {detail.value}
                                         </span>
                                     ) : (
@@ -3314,9 +3356,7 @@ function ReportsPage({
                 </p>
             </div>
 
-            <section
-                className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
-            >
+            <section className="mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1100px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -3670,9 +3710,7 @@ function ListingsPage({
                 </p>
             </div>
 
-            <section
-                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
-            >
+            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1200px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -3849,9 +3887,7 @@ function BookingsPage({
                 </p>
             </div>
 
-            <section
-                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
-            >
+            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1200px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -4003,7 +4039,6 @@ function VerificationDetailsModal({
     return createPortal(
         <div
             className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
-            style={{ zIndex: 9999 }}
             onClick={(event) => {
                 if (event.target === event.currentTarget) {
                     onClose();
@@ -4260,16 +4295,26 @@ export default function AdminDashboardPage() {
     const [notifications, setNotifications] = useState<NotificationItem[]>(
         initialNotifications,
     );
-    const [switchRequests, setSwitchRequests] =
-        useState<AccountSwitchRequest[]>(initialAccountSwitchRequests);
+    const [isNotificationsLoading, setIsNotificationsLoading] = useState(
+        Boolean(supabase),
+    );
+    const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
+    const [adminName, setAdminName] = useState("Admin User");
+    const [adminAvatarUrl, setAdminAvatarUrl] = useState("");
+    const [switchRequests, setSwitchRequests] = useState<AccountSwitchRequest[]>(
+        initialAccountSwitchRequests,
+    );
     const [userReports, setUserReports] =
         useState<ReportRow[]>(initialUserReports);
-    const [listingReports, setListingReports] =
-        useState<ReportRow[]>(initialListingReports);
-    const [listingRows, setListingRows] =
-        useState<ListingRow[]>(initialListingRows);
-    const [bookingRows, setBookingRows] =
-        useState<BookingRow[]>(initialBookingRows);
+    const [listingReports, setListingReports] = useState<ReportRow[]>(
+        initialListingReports,
+    );
+    const [listingRows, setListingRows] = useState<ListingRow[]>(
+        initialListingRows,
+    );
+    const [bookingRows, setBookingRows] = useState<BookingRow[]>(
+        initialBookingRows,
+    );
     const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
     const [shownAnnouncementId, setShownAnnouncementId] = useState<
         number | null
@@ -4320,6 +4365,169 @@ export default function AdminDashboardPage() {
 
         return () => window.clearTimeout(timeout);
     }, [toast]);
+
+    useEffect(() => {
+        const client = supabase;
+
+        if (!client) {
+            setIsNotificationsLoading(false);
+            return;
+        }
+
+        let active = true;
+        let requestId = 0;
+        let authTimer: number | null = null;
+
+        async function loadSupabaseData() {
+            const currentRequest = ++requestId;
+
+            if (active) setIsNotificationsLoading(true);
+
+            try {
+                const {
+                    data: { user },
+                    error: authError,
+                } = await client.auth.getUser();
+
+                if (!active || currentRequest !== requestId) return;
+
+                if (authError || !user) {
+                    setSupabaseUserId(null);
+                    setAdminName("Admin User");
+                    setAdminAvatarUrl("");
+                    setNotifications([]);
+                    setIsNotificationsLoading(false);
+
+                    if (authError) {
+                        setToast({
+                            type: "error",
+                            message: authError.message,
+                        });
+                    }
+                    return;
+                }
+
+                setSupabaseUserId(user.id);
+
+                const [profileResult, notificationsResult] = await Promise.all([
+                    client
+                        .from("profiles")
+                        .select("full_name, avatar_url")
+                        .eq("id", user.id)
+                        .maybeSingle(),
+                    client
+                        .from("notifications")
+                        .select("id, title, message, is_read, created_at")
+                        .eq("user_id", user.id)
+                        .order("created_at", { ascending: false }),
+                ]);
+
+                if (!active || currentRequest !== requestId) return;
+
+                const metadata = user.user_metadata as {
+                    full_name?: string;
+                    avatar_url?: string;
+                };
+
+                const fallbackName =
+                    metadata.full_name || user.email || "Admin User";
+                const fallbackAvatar = resolveAvatarUrl(
+                    metadata.avatar_url || null,
+                );
+
+                if (profileResult.error) {
+                    setAdminName(fallbackName);
+                    setAdminAvatarUrl(fallbackAvatar);
+                    setToast({
+                        type: "error",
+                        message: profileResult.error.message,
+                    });
+                } else {
+                    const profile = profileResult.data as SupabaseProfileRow | null;
+
+                    setAdminName(profile?.full_name || fallbackName);
+                    setAdminAvatarUrl(
+                        resolveAvatarUrl(
+                            profile?.avatar_url || metadata.avatar_url || null,
+                        ),
+                    );
+                }
+
+                if (notificationsResult.error) {
+                    setToast({
+                        type: "error",
+                        message: notificationsResult.error.message,
+                    });
+                } else {
+                    const rows = (notificationsResult.data ?? []) as SupabaseNotificationRow[];
+
+                    setNotifications(
+                        rows.map((row) => ({
+                            id: row.id,
+                            title: row.title,
+                            message: row.message ?? undefined,
+                            time: row.created_at
+                                ? new Date(row.created_at).toLocaleString()
+                                : undefined,
+                            isRead: row.is_read,
+                        })),
+                    );
+                }
+
+                setIsNotificationsLoading(false);
+            } catch (error) {
+                if (!active || currentRequest !== requestId) return;
+
+                setIsNotificationsLoading(false);
+                setToast({
+                    type: "error",
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to load Supabase data.",
+                });
+            }
+        }
+
+        void loadSupabaseData();
+
+        const {
+            data: { subscription },
+        } = client.auth.onAuthStateChange(() => {
+            if (authTimer) window.clearTimeout(authTimer);
+
+            authTimer = window.setTimeout(() => {
+                if (active) void loadSupabaseData();
+            }, 0);
+        });
+
+        const handleFocus = () => {
+            void loadSupabaseData();
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                void loadSupabaseData();
+            }
+        };
+
+        window.addEventListener("focus", handleFocus);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        return () => {
+            active = false;
+            requestId += 1;
+
+            if (authTimer) window.clearTimeout(authTimer);
+
+            subscription.unsubscribe();
+            window.removeEventListener("focus", handleFocus);
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange,
+            );
+        };
+    }, []);
 
     const totalPages = Math.max(
         1,
@@ -4762,15 +4970,92 @@ export default function AdminDashboardPage() {
         setIsNotificationsOpen((current) => !current);
     }
 
-    function selectNotification(notificationId: NotificationItem["id"]) {
+    async function selectNotification(notificationId: NotificationItem["id"]) {
+        const notification = notifications.find(
+            (item) => item.id === notificationId,
+        );
+
+        setIsNotificationsOpen(false);
+
+        if (!notification || notification.isRead) return;
+
+        const client = supabase;
+
+        if (!client) {
+            setNotifications((current) =>
+                current.map((item) =>
+                    item.id === notificationId
+                        ? { ...item, isRead: true }
+                        : item,
+                ),
+            );
+            return;
+        }
+
+        if (!supabaseUserId || typeof notificationId !== "string") {
+            setToast({
+                type: "error",
+                message: "Sign in to update your Supabase notifications.",
+            });
+            return;
+        }
+
+        const { error } = await client
+            .from("notifications")
+            .update({ is_read: true })
+            .eq("id", notificationId)
+            .eq("user_id", supabaseUserId);
+
+        if (error) {
+            setToast({ type: "error", message: error.message });
+            return;
+        }
+
         setNotifications((current) =>
-            current.map((notification) =>
-                notification.id === notificationId
-                    ? { ...notification, isRead: true }
-                    : notification,
+            current.map((item) =>
+                item.id === notificationId
+                    ? { ...item, isRead: true }
+                    : item,
             ),
         );
-        setIsNotificationsOpen(false);
+    }
+
+    async function confirmRemoveNotification(
+        notificationId: NotificationItem["id"],
+    ) {
+        const client = supabase;
+
+        if (client) {
+            if (!supabaseUserId || typeof notificationId !== "string") {
+                setToast({
+                    type: "error",
+                    message: "Sign in to remove your Supabase notifications.",
+                });
+                return;
+            }
+
+            const { error } = await client
+                .from("notifications")
+                .delete()
+                .eq("id", notificationId)
+                .eq("user_id", supabaseUserId);
+
+            if (error) {
+                setToast({ type: "error", message: error.message });
+                return;
+            }
+        }
+
+        setNotifications((current) =>
+            current.filter(
+                (notification) => notification.id !== notificationId,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: "Notification removed successfully.",
+        });
     }
 
     function removeNotification(notificationId: NotificationItem["id"]) {
@@ -4778,16 +5063,7 @@ export default function AdminDashboardPage() {
             title: "Remove notification?",
             message: "Are you sure you want to remove this notification?",
             onConfirm: () => {
-                setNotifications((current) =>
-                    current.filter(
-                        (notification) => notification.id !== notificationId,
-                    ),
-                );
-
-                setToast({
-                    type: "success",
-                    message: "Notification removed successfully.",
-                });
+                void confirmRemoveNotification(notificationId);
             },
         });
     }
@@ -4853,6 +5129,8 @@ export default function AdminDashboardPage() {
                 isNotificationsOpen={isNotificationsOpen}
                 unreadCount={unreadCount}
                 onToggleNotifications={toggleNotifications}
+                userName={adminName}
+                avatarUrl={adminAvatarUrl}
             />
 
             <div className="flex w-full">
@@ -4934,7 +5212,7 @@ export default function AdminDashboardPage() {
 
                             <section
                                 id="users"
-                                className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+                                className="mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900"
                             >
                                 <div className="p-6 pb-4">
                                     <h2 className="text-xl font-bold text-slate-800 dark:text-white">
@@ -5259,6 +5537,7 @@ export default function AdminDashboardPage() {
             {isNotificationsOpen && (
                 <NotificationsPanel
                     notifications={notifications}
+                    loading={isNotificationsLoading}
                     onClose={() => setIsNotificationsOpen(false)}
                     onSelect={selectNotification}
                     onRemove={removeNotification}
