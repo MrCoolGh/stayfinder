@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    useCallback,
     useEffect,
     useMemo,
     useRef,
@@ -11,7 +12,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { supabase as stayFinderSupabase } from "../../lib/supabase/client";
+import { supabase } from "../../lib/supabase/client";
 import {
     ArrowLeftRight,
     Bell,
@@ -52,12 +53,6 @@ import {
 import Toast, { type ToastType } from "../../components/toast";
 import logo from "../../image/stayfinder_icon.svg";
 
-const supabase =
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-        ? stayFinderSupabase
-        : null;
-
 type NavItem = {
     label: string;
     icon: typeof Mail;
@@ -74,16 +69,21 @@ type Stat = {
 
 type UserStatus = "Active" | "Inactive";
 type VerificationStatus = "none" | "pending" | "verified" | "rejected";
-type AccountSwitchStatus = "pending" | "approved" | "rejected";
+type AccountSwitchStatus =
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "cancelled";
 type BookingStatus =
     | "Confirmed"
     | "Pending"
     | "Completed"
     | "Cancelled"
-    | "Rejected";
+    | "Rejected"
+    | "Changes";
 
 type UserRow = {
-    id: number;
+    id: string;
     name: string;
     email: string;
     phone: string;
@@ -91,21 +91,24 @@ type UserRow = {
     address?: string;
     initials: string;
     avatar: string;
+    avatarPath?: string;
     role: string;
     roleIcon: typeof UserRound;
     roleClass: string;
     status: UserStatus;
     verified: boolean;
     verificationStatus?: VerificationStatus;
+    verificationId?: string | null;
     idType?: string;
     idImage?: string;
     submittedAt?: string;
     rejectionReason?: string;
+    password?: string;
 };
 
 type AccountSwitchRequest = {
-    id: number;
-    userId: number;
+    id: string;
+    userId: string;
     currentAccount: string;
     requestedAccount: string;
     requestedAt: string;
@@ -113,21 +116,21 @@ type AccountSwitchRequest = {
 };
 
 type ReportRow = {
-    id: number;
+    id: string;
     reportedBy: string;
     reportedByAvatar: string;
-    reporterId?: number;
+    reporterId?: string;
     target: string;
     targetAvatar: string;
-    reportedUserId?: number;
+    reportedUserId?: string;
     listingId?: number;
-    ownerId?: number;
+    ownerId?: string;
     reason: string;
     date: string;
 };
 
 type NotificationItem = {
-    id: number | string;
+    id: string;
     title: string;
     message?: string;
     time?: string;
@@ -147,16 +150,26 @@ type SupabaseNotificationRow = {
     created_at: string;
 };
 
+type SupabaseAnnouncementRow = {
+    id: number;
+    message: string;
+    created_at: string;
+    is_visible: boolean;
+    created_by: string | null;
+};
+
 type AnnouncementItem = {
     id: number;
     message: string;
     createdAt: string;
+    isVisible: boolean;
+    createdBy?: string;
 };
 
 type DeleteConfirmation = {
     title: string;
     message: string;
-    onConfirm: () => void;
+    onConfirm: () => void | Promise<void>;
 };
 
 type ListingRow = {
@@ -169,12 +182,15 @@ type ListingRow = {
     availability: "Available now" | "Fully booked";
     owner: string;
     ownerAvatar: string;
+    ownerId?: string;
     image: string;
     isVisible: boolean;
 };
 
 type BookingRow = {
-    id: number;
+    id: string;
+    userId?: string;
+    propertyId?: number;
     user: string;
     userAvatar: string;
     listing: string;
@@ -194,6 +210,73 @@ type ActivePage =
     | "userReport"
     | "listingReport";
 
+type AdminUserDto = {
+    id: string;
+    name?: string;
+    fullName?: string;
+    email: string;
+    phone?: string | null;
+    birthday?: string | null;
+    address?: string | null;
+    avatar?: string | null;
+    role?: string | null;
+    status?: UserStatus | null;
+    verified?: boolean | null;
+    verificationStatus?: VerificationStatus | null;
+    verificationId?: string | null;
+    idType?: string | null;
+    idImage?: string | null;
+    submittedAt?: string | null;
+    rejectionReason?: string | null;
+};
+
+type AdminUsersResponse = {
+    users?: AdminUserDto[];
+    ok?: boolean;
+    id?: string;
+};
+
+type PropertyRow = {
+    id: number;
+    title: string;
+    category: string;
+    location: string | null;
+    price: string;
+    price_period: string;
+    availability: "Available now" | "Fully booked";
+    image: string;
+    owner_id: string | null;
+    host_name: string | null;
+    host_image: string | null;
+    is_visible: boolean;
+};
+
+type TourBookingRow = {
+    id: string;
+    property_id: number;
+    user_id: string;
+    tour_date: string;
+    name: string;
+    status: "pending" | "accepted" | "rejected" | "changes";
+};
+
+type ReportDatabaseRow = {
+    id: string;
+    reporter_id: string | null;
+    property_id: number | null;
+    reported_user_id: string | null;
+    reason: string;
+    created_at: string;
+};
+
+type SwitchRequestDatabaseRow = {
+    id: string;
+    user_id: string;
+    target_account_type: "seeker" | "advertiser";
+    requested_at: string;
+    status: AccountSwitchStatus;
+};
+
 const primaryNav: NavItem[] = [
     { label: "User", icon: UserRound },
     { label: "Listings", icon: Building2 },
@@ -203,361 +286,6 @@ const primaryNav: NavItem[] = [
     { label: "Listing Report", icon: FileText },
     { label: "Reviews", icon: Star },
     { label: "Announcement", icon: Megaphone },
-];
-
-const stats: Stat[] = [
-    {
-        label: "Total Users",
-        value: "21,459",
-        change: "+29%",
-        icon: UserRound,
-        iconClass:
-            "bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300",
-    },
-    {
-        label: "Advertisers",
-        value: "4,567",
-        change: "+18%",
-        icon: UserPlus,
-        iconClass:
-            "bg-violet-100 text-violet-600 dark:bg-violet-900 dark:text-violet-300",
-    },
-    {
-        label: "Seekers",
-        value: "19,860",
-        change: "-14%",
-        icon: UserCheck,
-        iconClass:
-            "bg-cyan-100 text-cyan-600 dark:bg-cyan-900 dark:text-cyan-300",
-    },
-    {
-        label: "Suspended Users",
-        value: "237",
-        change: "+42%",
-        icon: UserCog,
-        iconClass:
-            "bg-rose-100 text-rose-600 dark:bg-rose-900 dark:text-rose-300",
-    },
-];
-
-const initialUsers: UserRow[] = [
-    {
-        id: 1,
-        name: "Galen Slixby",
-        email: "gslistby0@abc.net.au",
-        phone: "+233 50 000 0001",
-        initials: "GS",
-        avatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        role: "Admin",
-        roleIcon: ShieldCheck,
-        roleClass: "text-indigo-600 dark:text-indigo-400",
-        status: "Inactive",
-        verified: true,
-        verificationStatus: "verified",
-        idType: "Passport",
-        idImage:
-            "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=800&q=80",
-        submittedAt: "Jan 10, 2024",
-    },
-    {
-        id: 2,
-        name: "Halsey Redmore",
-        email: "hredmore1@imgur.com",
-        phone: "+233 20 000 0002",
-        initials: "HR",
-        avatar: "https://randomuser.me/api/portraits/women/44.jpg",
-        role: "Seeker",
-        roleIcon: UserRound,
-        roleClass: "text-amber-600 dark:text-amber-400",
-        status: "Inactive",
-        verified: false,
-        verificationStatus: "pending",
-        idType: "Ghana Card",
-        idImage:
-            "https://images.unsplash.com/photo-1554224154-26032ffc0d07?auto=format&fit=crop&w=800&q=80",
-        submittedAt: "Today, 10:30",
-    },
-    {
-        id: 3,
-        name: "Marjory Sicly",
-        email: "msicely2@who.int",
-        phone: "+233 24 000 0003",
-        initials: "MS",
-        avatar: "https://randomuser.me/api/portraits/women/68.jpg",
-        role: "Advertiser",
-        roleIcon: BriefcaseBusiness,
-        roleClass: "text-emerald-600 dark:text-emerald-400",
-        status: "Active",
-        verified: true,
-        verificationStatus: "verified",
-        idType: "Passport",
-        idImage:
-            "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=800&q=80",
-        submittedAt: "Yesterday",
-    },
-    {
-        id: 4,
-        name: "Kwame Mensah",
-        email: "kmensah4@example.com",
-        phone: "+233 55 000 0004",
-        initials: "KM",
-        avatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        role: "Seeker",
-        roleIcon: UserRound,
-        roleClass: "text-amber-600 dark:text-amber-400",
-        status: "Active",
-        verified: false,
-        verificationStatus: "rejected",
-        idType: "Driver’s license",
-        idImage:
-            "https://images.unsplash.com/photo-1554224154-22dec7ec8818?auto=format&fit=crop&w=800&q=80",
-        submittedAt: "Mar 18, 2024",
-        rejectionReason:
-            "The ID picture is blurred. Please upload a clearer picture.",
-    },
-];
-
-const initialAccountSwitchRequests: AccountSwitchRequest[] = [
-    {
-        id: 1,
-        userId: 1,
-        currentAccount: "Admin",
-        requestedAccount: "Seeker",
-        requestedAt: "Jan 21, 2024, 10:30 AM",
-        status: "pending",
-    },
-    {
-        id: 2,
-        userId: 2,
-        currentAccount: "Seeker",
-        requestedAccount: "Advertiser",
-        requestedAt: "Jan 22, 2024, 2:15 PM",
-        status: "pending",
-    },
-    {
-        id: 3,
-        userId: 3,
-        currentAccount: "Advertiser",
-        requestedAccount: "Seeker",
-        requestedAt: "Jan 23, 2024, 9:45 AM",
-        status: "pending",
-    },
-    {
-        id: 4,
-        userId: 4,
-        currentAccount: "Seeker",
-        requestedAccount: "Advertiser",
-        requestedAt: "Jan 24, 2024, 4:20 PM",
-        status: "pending",
-    },
-];
-
-const initialUserReports: ReportRow[] = [
-    {
-        id: 1,
-        reportedBy: "Halsey Redmore",
-        reportedByAvatar:
-            "https://randomuser.me/api/portraits/women/44.jpg",
-        reporterId: 2,
-        target: "Galen Slixby",
-        targetAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        reportedUserId: 1,
-        reason: "Suspicious account activity",
-        date: "Jan 12, 2024",
-    },
-    {
-        id: 2,
-        reportedBy: "Kwame Mensah",
-        reportedByAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        reporterId: 4,
-        target: "Marjory Sicly",
-        targetAvatar: "https://randomuser.me/api/portraits/women/68.jpg",
-        reportedUserId: 3,
-        reason: "Inappropriate profile content",
-        date: "Jan 15, 2024",
-    },
-    {
-        id: 3,
-        reportedBy: "Marjory Sicly",
-        reportedByAvatar:
-            "https://randomuser.me/api/portraits/women/68.jpg",
-        reporterId: 3,
-        target: "Galen Slixby",
-        targetAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        reportedUserId: 1,
-        reason: "Fake profile information",
-        date: "Jan 18, 2024",
-    },
-    {
-        id: 4,
-        reportedBy: "Galen Slixby",
-        reportedByAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        reporterId: 1,
-        target: "Kwame Mensah",
-        targetAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        reportedUserId: 4,
-        reason: "Repeated spam messages",
-        date: "Jan 20, 2024",
-    },
-];
-
-const initialListingReports: ReportRow[] = [
-    {
-        id: 1,
-        reportedBy: "Kwame Mensah",
-        reportedByAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        reporterId: 4,
-        target: "East Legon Hostel",
-        targetAvatar:
-            "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=200&q=80",
-        listingId: 101,
-        ownerId: 3,
-        reason: "Incorrect price information",
-        date: "Jan 11, 2024",
-    },
-    {
-        id: 2,
-        reportedBy: "Halsey Redmore",
-        reportedByAvatar:
-            "https://randomuser.me/api/portraits/women/44.jpg",
-        reporterId: 2,
-        target: "Accra Apartments",
-        targetAvatar:
-            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=200&q=80",
-        listingId: 102,
-        ownerId: 1,
-        reason: "Listing violates community rules",
-        date: "Jan 13, 2024",
-    },
-    {
-        id: 3,
-        reportedBy: "Marjory Sicly",
-        reportedByAvatar:
-            "https://randomuser.me/api/portraits/women/68.jpg",
-        reporterId: 3,
-        target: "Osu Guest House",
-        targetAvatar:
-            "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=200&q=80",
-        listingId: 103,
-        ownerId: 4,
-        reason: "Misleading photos",
-        date: "Jan 16, 2024",
-    },
-    {
-        id: 4,
-        reportedBy: "Galen Slixby",
-        reportedByAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        reporterId: 1,
-        target: "Kumasi Rooms",
-        targetAvatar:
-            "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=200&q=80",
-        listingId: 104,
-        ownerId: 2,
-        reason: "Duplicate listing",
-        date: "Jan 19, 2024",
-    },
-];
-
-const initialListingRows: ListingRow[] = [
-    {
-        id: 2,
-        title: "Modern Hostel in Osu",
-        category: "Hostels",
-        location: "Osu, Accra",
-        price: "$120",
-        period: "per week",
-        availability: "Available now",
-        owner: "Marjory Sicly",
-        ownerAvatar: "https://randomuser.me/api/portraits/women/68.jpg",
-        image:
-            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80",
-        isVisible: true,
-    },
-    {
-        id: 3,
-        title: "Cozy Apartment in Kumasi",
-        category: "Houses",
-        location: "Kumasi",
-        price: "$600",
-        period: "per month",
-        availability: "Fully booked",
-        owner: "Kwame Mensah",
-        ownerAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        image:
-            "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=300&q=80",
-        isVisible: true,
-    },
-    {
-        id: 4,
-        title: "Student Hostels in Legon",
-        category: "Hostels",
-        location: "Legon, Accra",
-        price: "$90",
-        period: "per week",
-        availability: "Available now",
-        owner: "Halsey Redmore",
-        ownerAvatar: "https://randomuser.me/api/portraits/women/44.jpg",
-        image:
-            "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=300&q=80",
-        isVisible: true,
-    },
-];
-
-const initialBookingRows: BookingRow[] = [
-    {
-        id: 1002,
-        user: "Kwame Mensah",
-        userAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
-        listing: "Modern Hostel in Osu",
-        listingImage:
-            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80",
-        date: "Jan 23, 2024",
-        amount: "$120",
-        status: "Pending",
-    },
-    {
-        id: 1003,
-        user: "Marjory Sicly",
-        userAvatar: "https://randomuser.me/api/portraits/women/68.jpg",
-        listing: "Cozy Apartment in Kumasi",
-        listingImage:
-            "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=300&q=80",
-        date: "Jan 24, 2024",
-        amount: "$600",
-        status: "Completed",
-    },
-    {
-        id: 1004,
-        user: "Galen Slixby",
-        userAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
-        listing: "Student Hostels in Legon",
-        listingImage:
-            "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=300&q=80",
-        date: "Jan 25, 2024",
-        amount: "$90",
-        status: "Cancelled",
-    },
-];
-
-const initialNotifications: NotificationItem[] = [
-    {
-        id: 3,
-        title: "New message",
-        message: "You have a new message from a host.",
-        isRead: false,
-    },
-    {
-        id: 1,
-        title: "Booking confirmed",
-        message: "Your East Legon house booking is confirmed.",
-        isRead: true,
-    },
-    {
-        id: 2,
-        title: "Welcome to StayFinder",
-        message: "Your account is ready to use.",
-        isRead: true,
-    },
 ];
 
 const statusStyles: Record<UserStatus, string> = {
@@ -574,6 +302,8 @@ const switchStatusStyles: Record<AccountSwitchStatus, string> = {
         "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
     rejected:
         "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+    cancelled:
+        "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
 };
 
 const bookingStatusStyles: Record<BookingStatus, string> = {
@@ -587,6 +317,8 @@ const bookingStatusStyles: Record<BookingStatus, string> = {
         "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
     Rejected:
         "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+    Changes:
+        "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
 };
 
 const verificationBadges: Record<
@@ -647,14 +379,24 @@ function getInitials(name: string) {
         .toUpperCase();
 }
 
-function resolveAvatarUrl(path: string | null) {
+function resolveAvatarUrl(
+    path: string | null | undefined,
+    refresh = false,
+) {
     if (!path) return "";
 
-    if (/^(https?:|data:|blob:)/.test(path) || !supabase) {
-        return path;
+    let url = path;
+
+    if (!/^(https?:|data:|blob:)/.test(path)) {
+        url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }
 
-    return supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    if (refresh && url.startsWith("http")) {
+        const separator = url.includes("?") ? "&" : "?";
+        url = `${url}${separator}v=${Date.now()}`;
+    }
+
+    return url;
 }
 
 function getRoleIcon(role: string) {
@@ -692,6 +434,257 @@ function getNavPage(label: string): ActivePage | null {
         default:
             return null;
     }
+}
+
+function formatDate(value?: string | null) {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function displayRole(value: string) {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function normalizeEmail(value: string) {
+    return value.trim().toLowerCase();
+}
+
+function friendlyAdminUsersError(message: string) {
+    const normalized = message.toLowerCase();
+
+    if (
+        normalized.includes("already registered") ||
+        normalized.includes("already exists") ||
+        normalized.includes("duplicate") ||
+        normalized.includes("unique constraint")
+    ) {
+        return "A user with this email already exists. Please use a different email.";
+    }
+
+    if (normalized.includes("failed to send a request to the edge function")) {
+        return "We could not reach the user service. Check your connection and try again.";
+    }
+
+    if (normalized.includes("invalid") && normalized.includes("email")) {
+        return "Please enter a valid email address.";
+    }
+
+    if (normalized.includes("password")) {
+        return "The password must be at least 6 characters.";
+    }
+
+    if (normalized.includes("admin access")) {
+        return "You do not have permission to perform this admin action.";
+    }
+
+    if (normalized.includes("sign in") || normalized.includes("session")) {
+        return "Your session has expired. Please sign in again.";
+    }
+
+    return message;
+}
+
+function assertEmailAvailable(
+    users: UserRow[],
+    email: string,
+    excludeId?: string,
+) {
+    const normalized = normalizeEmail(email);
+    const exists = users.some(
+        (user) =>
+            user.id !== excludeId &&
+            normalizeEmail(user.email) === normalized,
+    );
+
+    if (exists) {
+        throw new Error(
+            "A user with this email already exists. Please use a different email.",
+        );
+    }
+}
+
+function mapAdminUser(dto: AdminUserDto): UserRow {
+    const name = dto.name || dto.fullName || dto.email;
+    const role =
+        dto.role && ["Admin", "Seeker", "Advertiser"].includes(dto.role)
+            ? dto.role
+            : "Seeker";
+    const avatarPath = dto.avatar ?? "";
+    const verificationStatus =
+        dto.verificationStatus ??
+        (dto.verified ? "verified" : "none");
+
+    return {
+        id: dto.id,
+        name,
+        email: dto.email,
+        phone: dto.phone ?? "",
+        birthday: dto.birthday ?? undefined,
+        address: dto.address ?? undefined,
+        initials: getInitials(name),
+        avatar: resolveAvatarUrl(avatarPath, true),
+        avatarPath,
+        role,
+        roleIcon: getRoleIcon(role),
+        roleClass: getRoleClass(role),
+        status: dto.status === "Inactive" ? "Inactive" : "Active",
+        verified: verificationStatus === "verified",
+        verificationStatus,
+        verificationId: dto.verificationId ?? null,
+        idType: dto.idType ?? undefined,
+        idImage: dto.idImage ?? undefined,
+        submittedAt: formatDate(dto.submittedAt),
+        rejectionReason: dto.rejectionReason ?? undefined,
+    };
+}
+
+async function invokeAdminUsers(
+    action: "list" | "create" | "update" | "delete" | "setStatus",
+    payload: Record<string, unknown> = {},
+): Promise<AdminUsersResponse> {
+    const { data, error } = await supabase.functions.invoke("admin-users", {
+        body: { action, ...payload },
+    });
+
+    if (error) {
+        let message =
+            error instanceof Error ? error.message : "Unknown error";
+        const context = (error as { context?: unknown }).context;
+
+        if (context instanceof Response) {
+            try {
+                const body = (await context.clone().json()) as {
+                    error?: string;
+                    message?: string;
+                };
+                if (body.error) message = body.error;
+                else if (body.message) message = body.message;
+            } catch {
+                message = error.message;
+            }
+        } else if (
+            context instanceof Error &&
+            context.message &&
+            message.includes("Failed to send a request")
+        ) {
+            message = context.message;
+        }
+
+        throw new Error(friendlyAdminUsersError(message));
+    }
+
+    if (
+        data &&
+        typeof data === "object" &&
+        "error" in data &&
+        typeof data.error === "string"
+    ) {
+        throw new Error(friendlyAdminUsersError(data.error));
+    }
+
+    return (data ?? {}) as AdminUsersResponse;
+}
+
+function mapPropertyToListing(
+    row: PropertyRow,
+    users: UserRow[],
+): ListingRow {
+    const owner = users.find((user) => user.id === row.owner_id);
+
+    return {
+        id: row.id,
+        title: row.title,
+        category: row.category,
+        location: row.location ?? "Not provided",
+        price: row.price,
+        period: row.price_period,
+        availability: row.availability,
+        owner: owner?.name ?? row.host_name ?? "Unknown owner",
+        ownerAvatar: resolveAvatarUrl(owner?.avatar ?? row.host_image),
+        ownerId: row.owner_id ?? undefined,
+        image: row.image,
+        isVisible: row.is_visible,
+    };
+}
+
+function mapBookingToRow(
+    row: TourBookingRow,
+    users: UserRow[],
+    properties: PropertyRow[],
+): BookingRow {
+    const user = users.find((item) => item.id === row.user_id);
+    const property = properties.find((item) => item.id === row.property_id);
+    const statusMap: Record<TourBookingRow["status"], BookingStatus> = {
+        pending: "Pending",
+        accepted: "Confirmed",
+        rejected: "Rejected",
+        changes: "Changes",
+    };
+
+    return {
+        id: row.id,
+        userId: row.user_id,
+        propertyId: row.property_id,
+        user: user?.name ?? row.name,
+        userAvatar: user?.avatar ?? "",
+        listing: property?.title ?? "Unknown listing",
+        listingImage: property?.image ?? "",
+        date: formatDate(row.tour_date),
+        amount: property?.price ?? "",
+        status: statusMap[row.status],
+    };
+}
+
+function mapReportToRow(
+    row: ReportDatabaseRow,
+    users: UserRow[],
+    properties: PropertyRow[],
+): ReportRow {
+    const reporter = users.find((user) => user.id === row.reporter_id);
+    const reportedUser = users.find(
+        (user) => user.id === row.reported_user_id,
+    );
+    const property = properties.find(
+        (item) => item.id === row.property_id,
+    );
+    const isListing = row.property_id !== null;
+
+    return {
+        id: row.id,
+        reportedBy: reporter?.name ?? "Unknown user",
+        reportedByAvatar: reporter?.avatar ?? "",
+        reporterId: row.reporter_id ?? undefined,
+        target: isListing
+            ? property?.title ?? "Unknown listing"
+            : reportedUser?.name ?? "Unknown user",
+        targetAvatar: isListing
+            ? property?.image ?? ""
+            : reportedUser?.avatar ?? "",
+        reportedUserId: isListing
+            ? undefined
+            : row.reported_user_id ?? undefined,
+        listingId: row.property_id ?? undefined,
+        ownerId: property?.owner_id ?? undefined,
+        reason: row.reason,
+        date: formatDate(row.created_at),
+    };
+}
+
+function mapSwitchToRequest(
+    row: SwitchRequestDatabaseRow,
+    users: UserRow[],
+): AccountSwitchRequest {
+    const user = users.find((item) => item.id === row.user_id);
+
+    return {
+        id: row.id,
+        userId: row.user_id,
+        currentAccount: user?.role ?? "Unknown",
+        requestedAccount: displayRole(row.target_account_type),
+        requestedAt: formatDate(row.requested_at),
+        status: row.status,
+    };
 }
 
 function StayFinderLogo() {
@@ -818,7 +811,7 @@ function NotificationsPanel({
     return (
         <div className="fixed inset-0 z-[70]" onClick={onClose}>
             <div
-                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900 md:w-96"
+                className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-600 dark:bg-gray-900"
                 onClick={(event) => event.stopPropagation()}
             >
                 {loading ? (
@@ -827,60 +820,56 @@ function NotificationsPanel({
                         <span>Loading notifications...</span>
                     </div>
                 ) : notifications.length > 0 ? (
-                    <div
-                        className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1"
-                    >
-                        {notifications.map((notification) => (
-                            <div
-                                key={notification.id}
-                                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
-                                    notification.isRead
-                                        ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
-                                        : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
-                                }`}
+                    notifications.map((notification) => (
+                        <div
+                            key={notification.id}
+                            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                notification.isRead
+                                    ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                    : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                            }`}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => onSelect(notification.id)}
+                                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                             >
-                                <button
-                                    type="button"
-                                    onClick={() => onSelect(notification.id)}
-                                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                                >
-                                    <Bell
-                                        size={21}
-                                        className="shrink-0 text-gray-700 dark:text-gray-200"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                        <span
-                                            className={`block ${
-                                                notification.isRead
-                                                    ? "font-normal text-gray-900 dark:text-gray-100"
-                                                    : "font-semibold text-gray-950 dark:text-gray-100"
-                                            }`}
-                                        >
-                                            {notification.title}
-                                        </span>
-                                        {notification.message && (
-                                            <span className="block text-sm text-gray-600 dark:text-gray-300">
-                                                {notification.message}
-                                            </span>
-                                        )}
-                                        {notification.time && (
-                                            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                                                {notification.time}
-                                            </span>
-                                        )}
+                                <Bell
+                                    size={21}
+                                    className="shrink-0 text-gray-700 dark:text-gray-200"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span
+                                        className={`block ${
+                                            notification.isRead
+                                                ? "font-normal text-gray-900 dark:text-gray-100"
+                                                : "font-semibold text-gray-950 dark:text-gray-100"
+                                        }`}
+                                    >
+                                        {notification.title}
                                     </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onRemove(notification.id)}
-                                    aria-label={`Remove ${notification.title} notification`}
-                                    className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                >
-                                    <X size={16} />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
+                                    {notification.message && (
+                                        <span className="block text-sm text-gray-600 dark:text-gray-300">
+                                            {notification.message}
+                                        </span>
+                                    )}
+                                    {notification.time && (
+                                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                                            {notification.time}
+                                        </span>
+                                    )}
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onRemove(notification.id)}
+                                aria-label={`Remove ${notification.title} notification`}
+                                className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                    ))
                 ) : (
                     <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
                         <Bell size={21} />
@@ -903,7 +892,7 @@ function UserActionsMenu({
     onView: (user: UserRow) => void;
     onEdit: (user: UserRow) => void;
     onDelete: (user: UserRow) => void;
-    onToggleSuspend: (id: number) => void;
+    onToggleSuspend: (id: string) => void;
 }) {
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -1136,7 +1125,9 @@ function Sidebar({
                                     activePage === page ? "page" : undefined
                                 }
                                 title={minimized ? item.label : undefined}
-                                className={navButtonClass(activePage === page)}
+                                className={navButtonClass(
+                                    activePage === page,
+                                )}
                             >
                                 <Icon size={22} className="shrink-0" />
                                 <span className={minimized ? "lg:hidden" : ""}>
@@ -1179,7 +1170,9 @@ function Sidebar({
                         activePage === "verification" ? "page" : undefined
                     }
                     title={minimized ? "Verification" : undefined}
-                    className={navButtonClass(activePage === "verification")}
+                    className={navButtonClass(
+                        activePage === "verification",
+                    )}
                 >
                     <ShieldCheck size={22} className="shrink-0" />
                     <span className={minimized ? "lg:hidden" : ""}>
@@ -1298,7 +1291,11 @@ function Topbar({
                         unreadCount={unreadCount}
                         onClick={onToggleNotifications}
                     />
-                    <div className="relative" title={userName}>
+                    <Link
+                        href="http://localhost:3000/profile"
+                        aria-label="Open your profile"
+                        className="relative block"
+                    >
                         <Avatar
                             src={avatarUrl || undefined}
                             name={userName}
@@ -1307,7 +1304,7 @@ function Topbar({
                             isAdmin
                         />
                         <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    </div>
+                    </Link>
                 </div>
             </div>
 
@@ -1333,15 +1330,17 @@ function StatCard({ stat }: { stat: Stat }) {
                         <span className="text-3xl font-bold tracking-tight text-slate-800 dark:text-white">
                             {stat.value}
                         </span>
-                        <span
-                            className={`pb-1 text-xs font-semibold ${
-                                isNegative
-                                    ? "text-rose-500 dark:text-rose-400"
-                                    : "text-emerald-500 dark:text-emerald-400"
-                            }`}
-                        >
-                            {stat.change}
-                        </span>
+                        {stat.change && (
+                            <span
+                                className={`pb-1 text-xs font-semibold ${
+                                    isNegative
+                                        ? "text-rose-500 dark:text-rose-400"
+                                        : "text-emerald-500 dark:text-emerald-400"
+                                }`}
+                            >
+                                {stat.change}
+                            </span>
+                        )}
                     </div>
                 </div>
                 <span
@@ -1398,7 +1397,7 @@ function UserFormModal({
                        }: {
     initialUser?: UserRow;
     onClose: () => void;
-    onSave: (user: UserRow) => void;
+    onSave: (user: UserRow) => void | Promise<void>;
     inline?: boolean;
 }) {
     const isEditing = Boolean(initialUser);
@@ -1406,7 +1405,9 @@ function UserFormModal({
     const [avatarPreview, setAvatarPreview] = useState(
         initialUser?.avatar ?? "",
     );
+    const [avatarChanged, setAvatarChanged] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
@@ -1425,14 +1426,17 @@ function UserFormModal({
         reader.onload = () => {
             if (typeof reader.result === "string") {
                 setAvatarPreview(reader.result);
+                setAvatarChanged(true);
             }
         };
 
         reader.readAsDataURL(file);
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        if (saving) return;
 
         const formData = new FormData(event.currentTarget);
         const name = String(formData.get("name") ?? "").trim();
@@ -1442,7 +1446,7 @@ function UserFormModal({
         const address = String(formData.get("address") ?? "").trim();
         const password = String(formData.get("password") ?? "");
 
-        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             setToast({
                 type: "error",
                 message: "Please enter a valid email address.",
@@ -1450,7 +1454,7 @@ function UserFormModal({
             return;
         }
 
-        if (password && password.length < 6) {
+        if ((!isEditing || password) && password.length < 6) {
             setToast({
                 type: "error",
                 message: "Your password must be at least 6 characters.",
@@ -1460,29 +1464,48 @@ function UserFormModal({
 
         const displayName = name || "Unnamed User";
         const initials = getInitials(displayName);
+        const avatarValue = avatarChanged
+            ? avatarPreview
+            : initialUser?.avatarPath ?? initialUser?.avatar ?? "";
 
-        onSave({
-            id: initialUser?.id ?? Date.now(),
-            name: displayName,
-            email,
-            phone,
-            birthday,
-            address,
-            initials,
-            avatar: avatarPreview,
-            role,
-            roleIcon: getRoleIcon(role),
-            roleClass: getRoleClass(role),
-            status: initialUser?.status ?? "Active",
-            verified: initialUser?.verified ?? false,
-            verificationStatus: initialUser?.verificationStatus,
-            idType: initialUser?.idType,
-            idImage: initialUser?.idImage,
-            submittedAt: initialUser?.submittedAt,
-            rejectionReason: initialUser?.rejectionReason,
-        });
+        setSaving(true);
 
-        onClose();
+        try {
+            await onSave({
+                id: initialUser?.id ?? crypto.randomUUID(),
+                name: displayName,
+                email,
+                phone,
+                birthday,
+                address,
+                initials,
+                avatar: avatarValue,
+                avatarPath: avatarValue,
+                role,
+                roleIcon: getRoleIcon(role),
+                roleClass: getRoleClass(role),
+                status: initialUser?.status ?? "Active",
+                verified: initialUser?.verified ?? false,
+                verificationStatus: initialUser?.verificationStatus,
+                verificationId: initialUser?.verificationId,
+                idType: initialUser?.idType,
+                idImage: initialUser?.idImage,
+                submittedAt: initialUser?.submittedAt,
+                rejectionReason: initialUser?.rejectionReason,
+                password,
+            });
+            onClose();
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to save user.",
+            });
+        } finally {
+            setSaving(false);
+        }
     }
 
     return (
@@ -1573,7 +1596,10 @@ function UserFormModal({
                         {avatarPreview && (
                             <button
                                 type="button"
-                                onClick={() => setAvatarPreview("")}
+                                onClick={() => {
+                                    setAvatarPreview("");
+                                    setAvatarChanged(true);
+                                }}
                                 className="mt-2 cursor-pointer text-xs font-semibold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                             >
                                 Remove image
@@ -1751,8 +1777,7 @@ function UserFormModal({
                                                     ? {
                                                         backgroundColor:
                                                             "#4f46e5",
-                                                        borderColor:
-                                                            "#4f46e5",
+                                                        borderColor: "#4f46e5",
                                                         color: "#ffffff",
                                                     }
                                                     : undefined
@@ -1785,7 +1810,11 @@ function UserFormModal({
                                 Cancel
                             </button>
                         )}
-                        <button type="submit" className={addButtonClass}>
+                        <button
+                            type="submit"
+                            disabled={saving}
+                            className={addButtonClass}
+                        >
                             {isEditing ? "Save Changes" : "Add User"}
                         </button>
                     </div>
@@ -1804,7 +1833,7 @@ function ViewUserModal({
     user: UserRow;
     onClose: () => void;
     onEdit: (user: UserRow) => void;
-    onToggleSuspend: (id: number) => void;
+    onToggleSuspend: (id: string) => void;
 }) {
     const isActive = user.status === "Active";
     const RoleIcon = user.roleIcon;
@@ -1873,7 +1902,13 @@ function ViewUserModal({
                             <UserCheck size={20} />
                         </span>
                         <div className="min-w-0">
-                            <p className="break-words text-xs font-bold leading-5 text-slate-800 dark:text-white">
+                            <p
+                                className={`break-words text-xs font-bold leading-5 ${
+                                    user.status === "Inactive"
+                                        ? "text-black dark:text-black"
+                                        : "text-slate-800 dark:text-white"
+                                }`}
+                            >
                                 {user.status}
                             </p>
                             <p className="text-xs text-slate-500 dark:text-gray-400">
@@ -1920,6 +1955,11 @@ function ViewUserModal({
                                                 size={14}
                                                 className={user.roleClass}
                                             />
+                                            {detail.value}
+                                        </span>
+                                    ) : detail.label === "Status" &&
+                                    user.status === "Inactive" ? (
+                                        <span className="text-black dark:text-black">
                                             {detail.value}
                                         </span>
                                     ) : (
@@ -2034,7 +2074,7 @@ function ConfirmDeleteModal({
     title: string;
     message: string;
     onClose: () => void;
-    onConfirm: () => void;
+    onConfirm: () => void | Promise<void>;
 }) {
     if (typeof document === "undefined") return null;
 
@@ -2083,7 +2123,9 @@ function ConfirmDeleteModal({
                     </button>
                     <button
                         type="button"
-                        onClick={onConfirm}
+                        onClick={() => {
+                            void onConfirm();
+                        }}
                         className="h-11 cursor-pointer rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700"
                     >
                         Delete
@@ -2604,9 +2646,9 @@ function SwitchAccountPage({
                                 const RequestedRoleIcon = getRoleIcon(
                                     request.requestedAccount,
                                 );
-                                const statusLabel =
-                                    request.status.charAt(0).toUpperCase() +
-                                    request.status.slice(1);
+                                const statusLabel = displayRole(
+                                    request.status,
+                                );
 
                                 return (
                                     <tr
@@ -2651,7 +2693,9 @@ function SwitchAccountPage({
                                                     )}
                                                 />
                                                 <span className="font-medium text-slate-600 dark:text-gray-300">
-                                                        {request.currentAccount}
+                                                        {
+                                                            request.currentAccount
+                                                        }
                                                     </span>
                                             </div>
                                         </td>
@@ -2664,7 +2708,9 @@ function SwitchAccountPage({
                                                     )}
                                                 />
                                                 <span className="font-medium text-slate-600 dark:text-gray-300">
-                                                        {request.requestedAccount}
+                                                        {
+                                                            request.requestedAccount
+                                                        }
                                                     </span>
                                             </div>
                                         </td>
@@ -3356,7 +3402,9 @@ function ReportsPage({
                 </p>
             </div>
 
-            <section className="mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
+            <section
+                className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1100px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -3710,7 +3758,9 @@ function ListingsPage({
                 </p>
             </div>
 
-            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
+            <section
+                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1200px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -3887,7 +3937,9 @@ function BookingsPage({
                 </p>
             </div>
 
-            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900">
+            <section
+                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1200px] text-left text-sm">
                         <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
@@ -4032,13 +4084,48 @@ function VerificationDetailsModal({
     onUnverify: (user: UserRow) => void;
 }) {
     const [imageFailed, setImageFailed] = useState(false);
+    const [resolvedIdImage, setResolvedIdImage] = useState(
+        user.idImage ?? "",
+    );
     const status = user.verificationStatus ?? "none";
+
+    useEffect(() => {
+        let active = true;
+        setImageFailed(false);
+
+        async function resolveImage() {
+            if (!user.idImage) {
+                setResolvedIdImage("");
+                return;
+            }
+
+            if (/^(https?:|data:|blob:)/.test(user.idImage)) {
+                setResolvedIdImage(user.idImage);
+                return;
+            }
+
+            const { data, error } = await supabase.storage
+                .from("identity-documents")
+                .createSignedUrl(user.idImage, 3600);
+
+            if (active && !error && data?.signedUrl) {
+                setResolvedIdImage(data.signedUrl);
+            }
+        }
+
+        void resolveImage();
+
+        return () => {
+            active = false;
+        };
+    }, [user.idImage]);
 
     if (typeof document === "undefined") return null;
 
     return createPortal(
         <div
             className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
+            style={{ zIndex: 9999 }}
             onClick={(event) => {
                 if (event.target === event.currentTarget) {
                     onClose();
@@ -4086,9 +4173,9 @@ function VerificationDetailsModal({
                 </div>
 
                 <div className="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
-                    {user.idImage && !imageFailed ? (
+                    {resolvedIdImage && !imageFailed ? (
                         <img
-                            src={user.idImage}
+                            src={resolvedIdImage}
                             alt={`${user.name}'s ${user.idType ?? "ID"}`}
                             className="h-36 w-full object-contain"
                             onError={() => setImageFailed(true)}
@@ -4270,15 +4357,15 @@ function RejectVerificationModal({
 }
 
 export default function AdminDashboardPage() {
-    const [users, setUsers] = useState<UserRow[]>(initialUsers);
+    const [users, setUsers] = useState<UserRow[]>([]);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [activePage, setActivePage] = useState<ActivePage>("users");
     const [roleFilter, setRoleFilter] = useState("");
     const [verificationFilter, setVerificationFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [search, setSearch] = useState("");
-    const [selectedIds, setSelectedIds] = useState<number[]>([]);
-    const [hoveredUserId, setHoveredUserId] = useState<number | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [hoveredUserId, setHoveredUserId] = useState<string | null>(null);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [isAddUserOpen, setIsAddUserOpen] = useState(false);
     const [viewingUser, setViewingUser] = useState<UserRow | null>(null);
@@ -4292,29 +4379,18 @@ export default function AdminDashboardPage() {
         type: ToastType;
         message: string;
     } | null>(null);
-    const [notifications, setNotifications] = useState<NotificationItem[]>(
-        initialNotifications,
-    );
-    const [isNotificationsLoading, setIsNotificationsLoading] = useState(
-        Boolean(supabase),
-    );
+    const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+    const [isNotificationsLoading, setIsNotificationsLoading] = useState(true);
     const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
     const [adminName, setAdminName] = useState("Admin User");
     const [adminAvatarUrl, setAdminAvatarUrl] = useState("");
-    const [switchRequests, setSwitchRequests] = useState<AccountSwitchRequest[]>(
-        initialAccountSwitchRequests,
-    );
-    const [userReports, setUserReports] =
-        useState<ReportRow[]>(initialUserReports);
-    const [listingReports, setListingReports] = useState<ReportRow[]>(
-        initialListingReports,
-    );
-    const [listingRows, setListingRows] = useState<ListingRow[]>(
-        initialListingRows,
-    );
-    const [bookingRows, setBookingRows] = useState<BookingRow[]>(
-        initialBookingRows,
-    );
+    const [switchRequests, setSwitchRequests] = useState<
+        AccountSwitchRequest[]
+    >([]);
+    const [userReports, setUserReports] = useState<ReportRow[]>([]);
+    const [listingReports, setListingReports] = useState<ReportRow[]>([]);
+    const [listingRows, setListingRows] = useState<ListingRow[]>([]);
+    const [bookingRows, setBookingRows] = useState<BookingRow[]>([]);
     const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
     const [shownAnnouncementId, setShownAnnouncementId] = useState<
         number | null
@@ -4326,10 +4402,56 @@ export default function AdminDashboardPage() {
         (notification) => !notification.isRead,
     ).length;
 
+    const visibleUsers = useMemo(
+        () => users.filter((user) => user.id !== supabaseUserId),
+        [users, supabaseUserId],
+    );
+
+    const stats: Stat[] = [
+        {
+            label: "Total Users",
+            value: users.length.toLocaleString(),
+            change: "",
+            icon: UserRound,
+            iconClass:
+                "bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300",
+        },
+        {
+            label: "Advertisers",
+            value: users
+                .filter((user) => user.role === "Advertiser")
+                .length.toLocaleString(),
+            change: "",
+            icon: UserPlus,
+            iconClass:
+                "bg-violet-100 text-violet-600 dark:bg-violet-900 dark:text-violet-300",
+        },
+        {
+            label: "Seekers",
+            value: users
+                .filter((user) => user.role === "Seeker")
+                .length.toLocaleString(),
+            change: "",
+            icon: UserCheck,
+            iconClass:
+                "bg-cyan-100 text-cyan-600 dark:bg-cyan-900 dark:text-cyan-300",
+        },
+        {
+            label: "Suspended Users",
+            value: users
+                .filter((user) => user.status === "Inactive")
+                .length.toLocaleString(),
+            change: "",
+            icon: UserCog,
+            iconClass:
+                "bg-rose-100 text-rose-600 dark:bg-rose-900 dark:text-rose-300",
+        },
+    ];
+
     const filteredUsers = useMemo(() => {
         const query = search.trim().toLowerCase();
 
-        return users.filter((user) => {
+        return visibleUsers.filter((user) => {
             const matchesRole = !roleFilter || user.role === roleFilter;
             const matchesVerification =
                 !verificationFilter ||
@@ -4350,7 +4472,139 @@ export default function AdminDashboardPage() {
                 matchesSearch
             );
         });
-    }, [users, roleFilter, verificationFilter, statusFilter, search]);
+    }, [
+        visibleUsers,
+        roleFilter,
+        verificationFilter,
+        statusFilter,
+        search,
+    ]);
+
+    const refreshUsers = useCallback(async () => {
+        const result = await invokeAdminUsers("list");
+        const nextUsers = (result.users ?? []).map(mapAdminUser);
+        setUsers(nextUsers);
+        return nextUsers;
+    }, []);
+
+    const refreshTables = useCallback(
+        async (currentUsers: UserRow[]) => {
+            const [
+                propertiesResult,
+                bookingsResult,
+                reportsResult,
+                switchesResult,
+            ] = await Promise.all([
+                supabase.from("properties").select(
+                    "id,title,category,location,price,price_period,availability,image,owner_id,host_name,host_image,is_visible",
+                ),
+                supabase.from("tour_bookings").select(
+                    "id,property_id,user_id,tour_date,name,status",
+                ),
+                supabase.from("reports").select(
+                    "id,reporter_id,property_id,reported_user_id,reason,created_at",
+                ),
+                supabase.from("account_type_requests").select(
+                    "id,user_id,target_account_type,requested_at,status",
+                ),
+            ]);
+
+            const failure = [
+                propertiesResult,
+                bookingsResult,
+                reportsResult,
+                switchesResult,
+            ].find((result) => result.error);
+
+            if (failure?.error) throw new Error(failure.error.message);
+
+            const properties = (propertiesResult.data ??
+                []) as unknown as PropertyRow[];
+            const bookings = (bookingsResult.data ??
+                []) as unknown as TourBookingRow[];
+            const reports = (reportsResult.data ??
+                []) as unknown as ReportDatabaseRow[];
+            const switches = (switchesResult.data ??
+                []) as unknown as SwitchRequestDatabaseRow[];
+
+            setListingRows(
+                properties.map((row) =>
+                    mapPropertyToListing(row, currentUsers),
+                ),
+            );
+            setBookingRows(
+                bookings.map((row) =>
+                    mapBookingToRow(row, currentUsers, properties),
+                ),
+            );
+            setUserReports(
+                reports
+                    .filter((row) => row.property_id === null)
+                    .map((row) =>
+                        mapReportToRow(row, currentUsers, properties),
+                    ),
+            );
+            setListingReports(
+                reports
+                    .filter((row) => row.property_id !== null)
+                    .map((row) =>
+                        mapReportToRow(row, currentUsers, properties),
+                    ),
+            );
+            setSwitchRequests(
+                switches.map((row) =>
+                    mapSwitchToRequest(row, currentUsers),
+                ),
+            );
+        },
+        [],
+    );
+
+    const refreshAnnouncements = useCallback(async () => {
+        const { data, error } = await supabase
+            .from("announcements")
+            .select("id,message,created_at,is_visible,created_by")
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        const rows = (data ?? []) as SupabaseAnnouncementRow[];
+        const nextAnnouncements = rows.map((row) => ({
+            id: row.id,
+            message: row.message,
+            createdAt: formatDate(row.created_at),
+            isVisible: row.is_visible,
+            createdBy: row.created_by ?? undefined,
+        }));
+
+        setAnnouncements(nextAnnouncements);
+        setShownAnnouncementId(
+            nextAnnouncements.find((item) => item.isVisible)?.id ?? null,
+        );
+    }, []);
+
+    const refreshAll = useCallback(async () => {
+        const nextUsers = await refreshUsers();
+
+        if (nextUsers) {
+            await Promise.all([
+                refreshTables(nextUsers),
+                refreshAnnouncements(),
+            ]);
+        }
+
+        return nextUsers;
+    }, [refreshUsers, refreshTables, refreshAnnouncements]);
+
+    function showError(error: unknown) {
+        setToast({
+            type: "error",
+            message:
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong.",
+        });
+    }
 
     useEffect(() => {
         setCurrentPage(1);
@@ -4367,55 +4621,53 @@ export default function AdminDashboardPage() {
     }, [toast]);
 
     useEffect(() => {
-        const client = supabase;
-
-        if (!client) {
-            setIsNotificationsLoading(false);
-            return;
-        }
-
         let active = true;
         let requestId = 0;
         let authTimer: number | null = null;
 
         async function loadSupabaseData() {
             const currentRequest = ++requestId;
-
             if (active) setIsNotificationsLoading(true);
 
             try {
                 const {
                     data: { user },
                     error: authError,
-                } = await client.auth.getUser();
+                } = await supabase.auth.getUser();
 
                 if (!active || currentRequest !== requestId) return;
 
                 if (authError || !user) {
                     setSupabaseUserId(null);
+                    setUsers([]);
+                    setListingRows([]);
+                    setBookingRows([]);
+                    setUserReports([]);
+                    setListingReports([]);
+                    setSwitchRequests([]);
+                    setNotifications([]);
+                    setAnnouncements([]);
+                    setShownAnnouncementId(null);
                     setAdminName("Admin User");
                     setAdminAvatarUrl("");
-                    setNotifications([]);
-                    setIsNotificationsLoading(false);
-
-                    if (authError) {
-                        setToast({
-                            type: "error",
-                            message: authError.message,
-                        });
-                    }
+                    setToast({
+                        type: "error",
+                        message:
+                            authError?.message ??
+                            "Sign in to load your Supabase data.",
+                    });
                     return;
                 }
 
                 setSupabaseUserId(user.id);
 
                 const [profileResult, notificationsResult] = await Promise.all([
-                    client
+                    supabase
                         .from("profiles")
                         .select("full_name, avatar_url")
                         .eq("id", user.id)
                         .maybeSingle(),
-                    client
+                    supabase
                         .from("notifications")
                         .select("id, title, message, is_read, created_at")
                         .eq("user_id", user.id)
@@ -4428,27 +4680,27 @@ export default function AdminDashboardPage() {
                     full_name?: string;
                     avatar_url?: string;
                 };
-
                 const fallbackName =
                     metadata.full_name || user.email || "Admin User";
-                const fallbackAvatar = resolveAvatarUrl(
-                    metadata.avatar_url || null,
-                );
 
                 if (profileResult.error) {
-                    setAdminName(fallbackName);
-                    setAdminAvatarUrl(fallbackAvatar);
                     setToast({
                         type: "error",
                         message: profileResult.error.message,
                     });
+                    setAdminName(fallbackName);
+                    setAdminAvatarUrl(
+                        resolveAvatarUrl(metadata.avatar_url, true),
+                    );
                 } else {
-                    const profile = profileResult.data as SupabaseProfileRow | null;
-
+                    const profile = profileResult.data as
+                        | SupabaseProfileRow
+                        | null;
                     setAdminName(profile?.full_name || fallbackName);
                     setAdminAvatarUrl(
                         resolveAvatarUrl(
-                            profile?.avatar_url || metadata.avatar_url || null,
+                            profile?.avatar_url || metadata.avatar_url,
+                            true,
                         ),
                     );
                 }
@@ -4459,33 +4711,28 @@ export default function AdminDashboardPage() {
                         message: notificationsResult.error.message,
                     });
                 } else {
-                    const rows = (notificationsResult.data ?? []) as SupabaseNotificationRow[];
-
+                    const rows = (notificationsResult.data ??
+                        []) as SupabaseNotificationRow[];
                     setNotifications(
                         rows.map((row) => ({
                             id: row.id,
                             title: row.title,
                             message: row.message ?? undefined,
-                            time: row.created_at
-                                ? new Date(row.created_at).toLocaleString()
-                                : undefined,
+                            time: formatDate(row.created_at),
                             isRead: row.is_read,
                         })),
                     );
                 }
 
-                setIsNotificationsLoading(false);
+                await refreshAll();
             } catch (error) {
-                if (!active || currentRequest !== requestId) return;
-
-                setIsNotificationsLoading(false);
-                setToast({
-                    type: "error",
-                    message:
-                        error instanceof Error
-                            ? error.message
-                            : "Unable to load Supabase data.",
-                });
+                if (active && currentRequest === requestId) {
+                    showError(error);
+                }
+            } finally {
+                if (active && currentRequest === requestId) {
+                    setIsNotificationsLoading(false);
+                }
             }
         }
 
@@ -4493,41 +4740,80 @@ export default function AdminDashboardPage() {
 
         const {
             data: { subscription },
-        } = client.auth.onAuthStateChange(() => {
+        } = supabase.auth.onAuthStateChange(() => {
             if (authTimer) window.clearTimeout(authTimer);
-
             authTimer = window.setTimeout(() => {
                 if (active) void loadSupabaseData();
             }, 0);
         });
 
-        const handleFocus = () => {
-            void loadSupabaseData();
-        };
-
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === "visible") {
-                void loadSupabaseData();
-            }
-        };
+        const handleFocus = () => void loadSupabaseData();
 
         window.addEventListener("focus", handleFocus);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
 
         return () => {
             active = false;
             requestId += 1;
-
             if (authTimer) window.clearTimeout(authTimer);
-
             subscription.unsubscribe();
             window.removeEventListener("focus", handleFocus);
-            document.removeEventListener(
-                "visibilitychange",
-                handleVisibilityChange,
-            );
         };
-    }, []);
+    }, [refreshAll]);
+
+    useEffect(() => {
+        if (!supabaseUserId) return;
+
+        let active = true;
+
+        async function refreshAvatar() {
+            try {
+                const {
+                    data: { user },
+                } = await supabase.auth.getUser();
+
+                if (!active || !user || user.id !== supabaseUserId) return;
+
+                const { data: profile, error } = await supabase
+                    .from("profiles")
+                    .select("full_name, avatar_url")
+                    .eq("id", user.id)
+                    .maybeSingle();
+
+                if (!active || error || !profile) return;
+
+                const metadata = user.user_metadata as {
+                    full_name?: string;
+                    avatar_url?: string;
+                };
+
+                setAdminName(
+                    profile.full_name ||
+                    metadata.full_name ||
+                    user.email ||
+                    "Admin User",
+                );
+                setAdminAvatarUrl(
+                    resolveAvatarUrl(
+                        profile.avatar_url || metadata.avatar_url,
+                        true,
+                    ),
+                );
+            } catch {
+                return;
+            }
+        }
+
+        void refreshAvatar();
+        const interval = window.setInterval(
+            () => void refreshAvatar(),
+            5000,
+        );
+
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+        };
+    }, [supabaseUserId]);
 
     const totalPages = Math.max(
         1,
@@ -4546,7 +4832,7 @@ export default function AdminDashboardPage() {
         filteredUsers.length > 0 &&
         filteredUsers.every((user) => selectedIds.includes(user.id));
 
-    function toggleSelected(id: number) {
+    function toggleSelected(id: string) {
         setSelectedIds((current) =>
             current.includes(id)
                 ? current.filter((selectedId) => selectedId !== id)
@@ -4562,7 +4848,7 @@ export default function AdminDashboardPage() {
         }
     }
 
-    function toggleUserSuspension(id: number) {
+    async function toggleUserSuspension(id: string) {
         const userToUpdate = users.find((user) => user.id === id);
 
         if (!userToUpdate) return;
@@ -4570,202 +4856,251 @@ export default function AdminDashboardPage() {
         const nextStatus: UserStatus =
             userToUpdate.status === "Active" ? "Inactive" : "Active";
 
-        setUsers((currentUsers) =>
-            currentUsers.map((user) =>
-                user.id === id ? { ...user, status: nextStatus } : user,
-            ),
-        );
+        try {
+            await invokeAdminUsers("setStatus", {
+                id,
+                suspend: nextStatus === "Inactive",
+            });
+            await refreshAll();
 
-        setViewingUser((currentUser) =>
-            currentUser?.id === id
-                ? { ...currentUser, status: nextStatus }
-                : currentUser,
-        );
+            setViewingUser((currentUser) =>
+                currentUser?.id === id
+                    ? { ...currentUser, status: nextStatus }
+                    : currentUser,
+            );
 
-        setToast({
-            type: "success",
-            message:
-                nextStatus === "Inactive"
-                    ? `${userToUpdate.name} was suspended successfully.`
-                    : `${userToUpdate.name} was unsuspended successfully.`,
-        });
+            setToast({
+                type: "success",
+                message:
+                    nextStatus === "Inactive"
+                        ? `${userToUpdate.name} was suspended successfully.`
+                        : `${userToUpdate.name} was unsuspended successfully.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
-    function handleAddUser(user: UserRow) {
-        const nextUsers = [...users, user];
-        setUsers(nextUsers);
-        setCurrentPage(Math.ceil(nextUsers.length / rowsPerPage));
+    async function handleAddUser(user: UserRow) {
+        const latestUsers = await refreshUsers();
+        assertEmailAvailable(latestUsers, user.email);
+
+        await invokeAdminUsers("create", {
+            email: user.email,
+            password: user.password ?? "",
+            fullName: user.name,
+            phone: user.phone,
+            role: user.role.toLowerCase(),
+            birthday: user.birthday ?? null,
+            address: user.address ?? "",
+            avatar: user.avatarPath ?? user.avatar,
+        });
+
+        await refreshAll();
+        setCurrentPage(Math.ceil((users.length + 1) / rowsPerPage));
+
         setToast({
             type: "success",
             message: `${user.name} was added successfully.`,
         });
     }
 
-    function handleUpdateUser(updatedUser: UserRow) {
-        setUsers((currentUsers) =>
-            currentUsers.map((user) =>
-                user.id === updatedUser.id ? updatedUser : user,
-            ),
+    async function handleUpdateUser(updatedUser: UserRow) {
+        const latestUsers = await refreshUsers();
+        assertEmailAvailable(
+            latestUsers,
+            updatedUser.email,
+            updatedUser.id,
         );
+
+        await invokeAdminUsers("update", {
+            id: updatedUser.id,
+            email: updatedUser.email,
+            password: updatedUser.password ?? "",
+            fullName: updatedUser.name,
+            phone: updatedUser.phone,
+            role: updatedUser.role.toLowerCase(),
+            birthday: updatedUser.birthday ?? null,
+            address: updatedUser.address ?? "",
+            avatar: updatedUser.avatarPath ?? updatedUser.avatar,
+        });
+
+        const nextUsers = await refreshAll();
+        const currentAdmin = nextUsers?.find(
+            (user) => user.id === supabaseUserId,
+        );
+
+        if (currentAdmin) {
+            setAdminName(currentAdmin.name);
+            setAdminAvatarUrl(currentAdmin.avatar);
+        }
+
         setEditingUser(null);
         setViewingUser((currentUser) =>
             currentUser?.id === updatedUser.id ? updatedUser : currentUser,
         );
+
         setToast({
             type: "success",
             message: `${updatedUser.name} was updated successfully.`,
         });
     }
 
-    function handleDeleteUser(user: UserRow) {
-        setUsers((currentUsers) =>
-            currentUsers.filter((item) => item.id !== user.id),
-        );
-        setSelectedIds((currentIds) =>
-            currentIds.filter((id) => id !== user.id),
-        );
-        setDeletingUser(null);
-        setViewingUser((currentUser) =>
-            currentUser?.id === user.id ? null : currentUser,
-        );
-        setEditingUser((currentUser) =>
-            currentUser?.id === user.id ? null : currentUser,
-        );
-        setVerificationUser((currentUser) =>
-            currentUser?.id === user.id ? null : currentUser,
-        );
-        setRejectingUser((currentUser) =>
-            currentUser?.id === user.id ? null : currentUser,
-        );
-        setToast({
-            type: "success",
-            message: `${user.name} was deleted successfully.`,
-        });
+    async function handleDeleteUser(user: UserRow) {
+        try {
+            await invokeAdminUsers("delete", { id: user.id });
+            await refreshAll();
+
+            setSelectedIds((currentIds) =>
+                currentIds.filter((id) => id !== user.id),
+            );
+            setDeletingUser(null);
+            setViewingUser((currentUser) =>
+                currentUser?.id === user.id ? null : currentUser,
+            );
+            setEditingUser((currentUser) =>
+                currentUser?.id === user.id ? null : currentUser,
+            );
+            setVerificationUser((currentUser) =>
+                currentUser?.id === user.id ? null : currentUser,
+            );
+            setRejectingUser((currentUser) =>
+                currentUser?.id === user.id ? null : currentUser,
+            );
+
+            setToast({
+                type: "success",
+                message: `${user.name} was deleted successfully.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
-    function handleApproveVerification(user: UserRow) {
-        setUsers((currentUsers) =>
-            currentUsers.map((item) =>
-                item.id === user.id
-                    ? {
-                        ...item,
-                        verified: true,
-                        verificationStatus: "verified",
-                        rejectionReason: undefined,
-                    }
-                    : item,
-            ),
-        );
-        setVerificationUser(null);
-        setToast({
-            type: "success",
-            message: `${user.name}'s identity was verified successfully.`,
-        });
+    async function updateVerification(
+        user: UserRow,
+        status: "verified" | "rejected",
+        reason?: string,
+    ) {
+        if (!supabaseUserId) {
+            throw new Error("Sign in to review verification requests.");
+        }
+
+        if (!user.verificationId) {
+            throw new Error("Verification record not found.");
+        }
+
+        const { error } = await supabase
+            .from("identity_verifications")
+            .update({
+                status,
+                rejection_reason:
+                    status === "rejected" ? reason ?? "" : null,
+                reviewed_at: new Date().toISOString(),
+                reviewed_by: supabaseUserId,
+            })
+            .eq("id", user.verificationId);
+
+        if (error) throw error;
+
+        await refreshAll();
     }
 
-    function handleRejectVerification(reason: string) {
+    async function handleApproveVerification(user: UserRow) {
+        try {
+            await updateVerification(user, "verified");
+            setVerificationUser(null);
+
+            setToast({
+                type: "success",
+                message: `${user.name}'s identity was verified successfully.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    async function handleRejectVerification(reason: string) {
         if (!rejectingUser) return;
 
-        setUsers((currentUsers) =>
-            currentUsers.map((item) =>
-                item.id === rejectingUser.id
-                    ? {
-                        ...item,
-                        verified: false,
-                        verificationStatus: "rejected",
-                        rejectionReason: reason,
-                    }
-                    : item,
-            ),
-        );
-        setRejectingUser(null);
-        setVerificationUser(null);
-        setToast({
-            type: "success",
-            message: `${rejectingUser.name}'s verification request was rejected.`,
-        });
+        try {
+            await updateVerification(rejectingUser, "rejected", reason);
+            setRejectingUser(null);
+            setVerificationUser(null);
+
+            setToast({
+                type: "success",
+                message: `${rejectingUser.name}'s verification request was rejected.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
-    function handleUnverifyUser(user: UserRow) {
-        setUsers((currentUsers) =>
-            currentUsers.map((item) =>
-                item.id === user.id
-                    ? {
-                        ...item,
-                        verified: false,
-                        verificationStatus: "none",
-                        rejectionReason: undefined,
-                    }
-                    : item,
-            ),
-        );
-        setVerificationUser(null);
-        setToast({
-            type: "success",
-            message: `${user.name} is now not verified.`,
-        });
+    async function handleUnverifyUser(user: UserRow) {
+        try {
+            const { error } = await supabase
+                .from("identity_verifications")
+                .delete()
+                .eq("user_id", user.id);
+
+            if (error) throw error;
+
+            await refreshAll();
+            setVerificationUser(null);
+
+            setToast({
+                type: "success",
+                message: `${user.name} is now not verified.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    async function reviewSwitch(
+        request: AccountSwitchRequest,
+        decision: "approved" | "rejected",
+    ) {
+        const user = users.find((item) => item.id === request.userId);
+
+        try {
+            if (!supabaseUserId) {
+                throw new Error("Sign in to review account switch requests.");
+            }
+
+            if (request.status !== "pending") {
+                throw new Error("This request has already been reviewed.");
+            }
+
+            const { error } = await supabase.rpc(
+                "review_account_type_request",
+                {
+                    p_request_id: request.id,
+                    p_decision: decision,
+                    p_reason: null,
+                },
+            );
+
+            if (error) throw error;
+
+            await refreshAll();
+
+            setToast({
+                type: "success",
+                message: `${user?.name ?? "User"}'s account switch was ${decision}.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
     function handleApproveSwitch(request: AccountSwitchRequest) {
-        const user = users.find((item) => item.id === request.userId);
-
-        setSwitchRequests((current) =>
-            current.map((item) =>
-                item.id === request.id
-                    ? { ...item, status: "approved" }
-                    : item,
-            ),
-        );
-
-        setUsers((currentUsers) =>
-            currentUsers.map((item) =>
-                item.id === request.userId
-                    ? {
-                        ...item,
-                        role: request.requestedAccount,
-                        roleIcon: getRoleIcon(request.requestedAccount),
-                        roleClass: getRoleClass(request.requestedAccount),
-                    }
-                    : item,
-            ),
-        );
-
-        setToast({
-            type: "success",
-            message: `${user?.name ?? "User"}'s account switch was approved.`,
-        });
+        void reviewSwitch(request, "approved");
     }
 
     function handleRejectSwitch(request: AccountSwitchRequest) {
-        const user = users.find((item) => item.id === request.userId);
-
-        setSwitchRequests((current) =>
-            current.map((item) =>
-                item.id === request.id
-                    ? { ...item, status: "rejected" }
-                    : item,
-            ),
-        );
-
-        if (request.status === "approved") {
-            setUsers((currentUsers) =>
-                currentUsers.map((item) =>
-                    item.id === request.userId
-                        ? {
-                            ...item,
-                            role: request.currentAccount,
-                            roleIcon: getRoleIcon(request.currentAccount),
-                            roleClass: getRoleClass(request.currentAccount),
-                        }
-                        : item,
-                ),
-            );
-        }
-
-        setToast({
-            type: "success",
-            message: `${user?.name ?? "User"}'s account switch was rejected.`,
-        });
+        void reviewSwitch(request, "rejected");
     }
 
     function handleDeleteSwitch(request: AccountSwitchRequest) {
@@ -4774,10 +5109,15 @@ export default function AdminDashboardPage() {
         setDeleteConfirmation({
             title: "Delete account switch request?",
             message: `Are you sure you want to delete ${user?.name ?? "this user"}'s account switch request?`,
-            onConfirm: () => {
-                setSwitchRequests((current) =>
-                    current.filter((item) => item.id !== request.id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("account_type_requests")
+                    .delete()
+                    .eq("id", request.id);
+
+                if (error) throw error;
+
+                await refreshAll();
 
                 setToast({
                     type: "success",
@@ -4791,10 +5131,15 @@ export default function AdminDashboardPage() {
         setDeleteConfirmation({
             title: "Delete user report?",
             message: "Are you sure you want to delete this user report?",
-            onConfirm: () => {
-                setUserReports((current) =>
-                    current.filter((item) => item.id !== report.id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("reports")
+                    .delete()
+                    .eq("id", report.id);
+
+                if (error) throw error;
+
+                await refreshAll();
 
                 setToast({
                     type: "success",
@@ -4808,10 +5153,15 @@ export default function AdminDashboardPage() {
         setDeleteConfirmation({
             title: "Delete listing report?",
             message: "Are you sure you want to delete this listing report?",
-            onConfirm: () => {
-                setListingReports((current) =>
-                    current.filter((item) => item.id !== report.id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("reports")
+                    .delete()
+                    .eq("id", report.id);
+
+                if (error) throw error;
+
+                await refreshAll();
 
                 setToast({
                     type: "success",
@@ -4825,10 +5175,15 @@ export default function AdminDashboardPage() {
         setDeleteConfirmation({
             title: "Delete listing?",
             message: `Are you sure you want to delete "${listing.title}"?`,
-            onConfirm: () => {
-                setListingRows((current) =>
-                    current.filter((item) => item.id !== listing.id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("properties")
+                    .delete()
+                    .eq("id", listing.id);
+
+                if (error) throw error;
+
+                await refreshAll();
 
                 setToast({
                     type: "success",
@@ -4838,61 +5193,75 @@ export default function AdminDashboardPage() {
         });
     }
 
-    function handleToggleListingVisibility(listing: ListingRow) {
-        setListingRows((current) =>
-            current.map((item) =>
-                item.id === listing.id
-                    ? { ...item, isVisible: !item.isVisible }
-                    : item,
-            ),
-        );
+    async function handleToggleListingVisibility(listing: ListingRow) {
+        try {
+            const { error } = await supabase
+                .from("properties")
+                .update({ is_visible: !listing.isVisible })
+                .eq("id", listing.id);
 
-        setToast({
-            type: "success",
-            message: listing.isVisible
-                ? "Listing is now hidden from the page."
-                : "Listing is now visible on the page.",
-        });
+            if (error) throw error;
+
+            await refreshAll();
+
+            setToast({
+                type: "success",
+                message: listing.isVisible
+                    ? "Listing is now hidden from the page."
+                    : "Listing is now visible on the page.",
+            });
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    async function updateBooking(
+        booking: BookingRow,
+        status: "accepted" | "rejected",
+    ) {
+        try {
+            const { error } = await supabase
+                .from("tour_bookings")
+                .update({
+                    status,
+                    note_from: "admin",
+                })
+                .eq("id", booking.id);
+
+            if (error) throw error;
+
+            await refreshAll();
+
+            setToast({
+                type: "success",
+                message: `Booking #${booking.id} was ${status === "accepted" ? "approved" : "rejected"}.`,
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
     function handleApproveBooking(booking: BookingRow) {
-        setBookingRows((current) =>
-            current.map((item) =>
-                item.id === booking.id
-                    ? { ...item, status: "Confirmed" }
-                    : item,
-            ),
-        );
-
-        setToast({
-            type: "success",
-            message: `Booking #${booking.id} was approved.`,
-        });
+        void updateBooking(booking, "accepted");
     }
 
     function handleRejectBooking(booking: BookingRow) {
-        setBookingRows((current) =>
-            current.map((item) =>
-                item.id === booking.id
-                    ? { ...item, status: "Rejected" }
-                    : item,
-            ),
-        );
-
-        setToast({
-            type: "success",
-            message: `Booking #${booking.id} was rejected.`,
-        });
+        void updateBooking(booking, "rejected");
     }
 
     function handleDeleteBooking(booking: BookingRow) {
         setDeleteConfirmation({
             title: "Delete booking?",
             message: `Are you sure you want to delete booking #${booking.id}?`,
-            onConfirm: () => {
-                setBookingRows((current) =>
-                    current.filter((item) => item.id !== booking.id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .delete()
+                    .eq("id", booking.id);
+
+                if (error) throw error;
+
+                await refreshAll();
 
                 setToast({
                     type: "success",
@@ -4902,47 +5271,67 @@ export default function AdminDashboardPage() {
         });
     }
 
-    function handleAddAnnouncement(message: string) {
-        setAnnouncements((current) => [
-            {
-                id: Date.now(),
-                message,
-                createdAt: new Date().toLocaleString(),
-            },
-            ...current,
-        ]);
+    async function handleAddAnnouncement(message: string) {
+        try {
+            if (!supabaseUserId) {
+                throw new Error("Sign in to add an announcement.");
+            }
 
-        setToast({
-            type: "success",
-            message: "Announcement added successfully.",
-        });
+            const { error } = await supabase.from("announcements").insert({
+                message,
+                is_visible: false,
+                created_by: supabaseUserId,
+            });
+
+            if (error) throw error;
+
+            await refreshAnnouncements();
+
+            setToast({
+                type: "success",
+                message: "Announcement added successfully.",
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
-    function handleUpdateAnnouncement(id: number, message: string) {
-        setAnnouncements((current) =>
-            current.map((item) =>
-                item.id === id ? { ...item, message } : item,
-            ),
-        );
+    async function handleUpdateAnnouncement(id: number, message: string) {
+        try {
+            const { error } = await supabase
+                .from("announcements")
+                .update({
+                    message,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("id", id);
 
-        setToast({
-            type: "success",
-            message: "Announcement updated successfully.",
-        });
+            if (error) throw error;
+
+            await refreshAnnouncements();
+
+            setToast({
+                type: "success",
+                message: "Announcement updated successfully.",
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
     function handleDeleteAnnouncement(id: number) {
         setDeleteConfirmation({
             title: "Delete announcement?",
             message: "Are you sure you want to delete this announcement?",
-            onConfirm: () => {
-                setAnnouncements((current) =>
-                    current.filter((item) => item.id !== id),
-                );
+            onConfirm: async () => {
+                const { error } = await supabase
+                    .from("announcements")
+                    .delete()
+                    .eq("id", id);
 
-                if (shownAnnouncementId === id) {
-                    setShownAnnouncementId(null);
-                }
+                if (error) throw error;
+
+                await refreshAnnouncements();
 
                 setToast({
                     type: "success",
@@ -4952,17 +5341,48 @@ export default function AdminDashboardPage() {
         });
     }
 
-    function handleShowAnnouncement(id: number) {
-        const isCurrentlyShown = shownAnnouncementId === id;
+    async function handleShowAnnouncement(id: number) {
+        try {
+            const target = announcements.find((item) => item.id === id);
+            const currentVisible = announcements.find(
+                (item) => item.isVisible,
+            );
 
-        setShownAnnouncementId((current) => (current === id ? null : id));
+            if (!target) throw new Error("Announcement not found.");
 
-        setToast({
-            type: "success",
-            message: isCurrentlyShown
-                ? "Announcement removed from the main page selection."
-                : "Announcement selected for the main page.",
-        });
+            if (currentVisible && currentVisible.id !== id) {
+                const { error } = await supabase
+                    .from("announcements")
+                    .update({
+                        is_visible: false,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", currentVisible.id);
+
+                if (error) throw error;
+            }
+
+            const { error } = await supabase
+                .from("announcements")
+                .update({
+                    is_visible: !target.isVisible,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("id", id);
+
+            if (error) throw error;
+
+            await refreshAnnouncements();
+
+            setToast({
+                type: "success",
+                message: target.isVisible
+                    ? "Announcement removed from the main page selection."
+                    : "Announcement selected for the main page.",
+            });
+        } catch (error) {
+            showError(error);
+        }
     }
 
     function toggleNotifications() {
@@ -4970,7 +5390,7 @@ export default function AdminDashboardPage() {
         setIsNotificationsOpen((current) => !current);
     }
 
-    async function selectNotification(notificationId: NotificationItem["id"]) {
+    async function selectNotification(notificationId: string) {
         const notification = notifications.find(
             (item) => item.id === notificationId,
         );
@@ -4979,9 +5399,7 @@ export default function AdminDashboardPage() {
 
         if (!notification || notification.isRead) return;
 
-        const client = supabase;
-
-        if (!client) {
+        if (!supabaseUserId) {
             setNotifications((current) =>
                 current.map((item) =>
                     item.id === notificationId
@@ -4992,15 +5410,7 @@ export default function AdminDashboardPage() {
             return;
         }
 
-        if (!supabaseUserId || typeof notificationId !== "string") {
-            setToast({
-                type: "error",
-                message: "Sign in to update your Supabase notifications.",
-            });
-            return;
-        }
-
-        const { error } = await client
+        const { error } = await supabase
             .from("notifications")
             .update({ is_read: true })
             .eq("id", notificationId)
@@ -5020,30 +5430,15 @@ export default function AdminDashboardPage() {
         );
     }
 
-    async function confirmRemoveNotification(
-        notificationId: NotificationItem["id"],
-    ) {
-        const client = supabase;
-
-        if (client) {
-            if (!supabaseUserId || typeof notificationId !== "string") {
-                setToast({
-                    type: "error",
-                    message: "Sign in to remove your Supabase notifications.",
-                });
-                return;
-            }
-
-            const { error } = await client
+    async function confirmRemoveNotification(notificationId: string) {
+        if (supabaseUserId) {
+            const { error } = await supabase
                 .from("notifications")
                 .delete()
                 .eq("id", notificationId)
                 .eq("user_id", supabaseUserId);
 
-            if (error) {
-                setToast({ type: "error", message: error.message });
-                return;
-            }
+            if (error) throw error;
         }
 
         setNotifications((current) =>
@@ -5058,13 +5453,11 @@ export default function AdminDashboardPage() {
         });
     }
 
-    function removeNotification(notificationId: NotificationItem["id"]) {
+    function removeNotification(notificationId: string) {
         setDeleteConfirmation({
             title: "Remove notification?",
             message: "Are you sure you want to remove this notification?",
-            onConfirm: () => {
-                void confirmRemoveNotification(notificationId);
-            },
+            onConfirm: () => confirmRemoveNotification(notificationId),
         });
     }
 
@@ -5082,7 +5475,11 @@ export default function AdminDashboardPage() {
         ];
 
         const csv = rows
-            .map((row) => row.map((value) => `"${value}"`).join(","))
+            .map((row) =>
+                row
+                    .map((value) => `"${value.replace(/"/g, '""')}"`)
+                    .join(","),
+            )
             .join("\n");
 
         const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -5159,15 +5556,22 @@ export default function AdminDashboardPage() {
                         <VerificationPage
                             users={users}
                             onView={setVerificationUser}
-                            onApprove={handleApproveVerification}
+                            onApprove={(user) =>
+                                void handleApproveVerification(user)
+                            }
                             onReject={setRejectingUser}
-                            onUnverify={handleUnverifyUser}
+                            onUnverify={(user) =>
+                                void handleUnverifyUser(user)
+                            }
                             onDelete={setDeletingUser}
                         />
                     ) : activePage === "switchAccount" ? (
                         <SwitchAccountPage
-                            requests={switchRequests}
-                            users={users}
+                            requests={switchRequests.filter(
+                                (request) =>
+                                    request.userId !== supabaseUserId,
+                            )}
+                            users={visibleUsers}
                             onApprove={handleApproveSwitch}
                             onReject={handleRejectSwitch}
                             onDelete={handleDeleteSwitch}
@@ -5212,7 +5616,7 @@ export default function AdminDashboardPage() {
 
                             <section
                                 id="users"
-                                className="mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900"
+                                className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
                             >
                                 <div className="p-6 pb-4">
                                     <h2 className="text-xl font-bold text-slate-800 dark:text-white">
@@ -5539,7 +5943,7 @@ export default function AdminDashboardPage() {
                     notifications={notifications}
                     loading={isNotificationsLoading}
                     onClose={() => setIsNotificationsOpen(false)}
-                    onSelect={selectNotification}
+                    onSelect={(id) => void selectNotification(id)}
                     onRemove={removeNotification}
                 />
             )}
@@ -5568,7 +5972,9 @@ export default function AdminDashboardPage() {
                         setViewingUser(null);
                         setEditingUser(user);
                     }}
-                    onToggleSuspend={toggleUserSuspension}
+                    onToggleSuspend={(id) =>
+                        void toggleUserSuspension(id)
+                    }
                 />
             )}
 
@@ -5576,7 +5982,7 @@ export default function AdminDashboardPage() {
                 <DeleteUserModal
                     user={deletingUser}
                     onClose={() => setDeletingUser(null)}
-                    onConfirm={handleDeleteUser}
+                    onConfirm={(user) => void handleDeleteUser(user)}
                 />
             )}
 
@@ -5584,12 +5990,14 @@ export default function AdminDashboardPage() {
                 <VerificationDetailsModal
                     user={verificationUser}
                     onClose={() => setVerificationUser(null)}
-                    onApprove={handleApproveVerification}
+                    onApprove={(user) =>
+                        void handleApproveVerification(user)
+                    }
                     onReject={(user) => {
                         setVerificationUser(null);
                         setRejectingUser(user);
                     }}
-                    onUnverify={handleUnverifyUser}
+                    onUnverify={(user) => void handleUnverifyUser(user)}
                 />
             )}
 
@@ -5597,7 +6005,9 @@ export default function AdminDashboardPage() {
                 <RejectVerificationModal
                     user={rejectingUser}
                     onClose={() => setRejectingUser(null)}
-                    onConfirm={handleRejectVerification}
+                    onConfirm={(reason) =>
+                        void handleRejectVerification(reason)
+                    }
                 />
             )}
 
@@ -5606,9 +6016,14 @@ export default function AdminDashboardPage() {
                     title={deleteConfirmation.title}
                     message={deleteConfirmation.message}
                     onClose={() => setDeleteConfirmation(null)}
-                    onConfirm={() => {
-                        deleteConfirmation.onConfirm();
-                        setDeleteConfirmation(null);
+                    onConfirm={async () => {
+                        try {
+                            await deleteConfirmation.onConfirm();
+                        } catch (error) {
+                            showError(error);
+                        } finally {
+                            setDeleteConfirmation(null);
+                        }
                     }}
                 />
             )}
