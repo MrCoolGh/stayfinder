@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import type { Session } from "@supabase/supabase-js";
 import {
     ArrowLeft,
     BriefcaseBusiness,
@@ -27,6 +28,7 @@ import {
     X,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
+import { supabase } from "../lib/supabase/client";
 
 type Role = "seeker" | "advertiser" | "admin";
 type ListingCategory = "Hostels" | "Houses";
@@ -36,6 +38,7 @@ type GenderPreference = "Male only" | "Female only" | "Male & Female";
 
 type Listing = {
     id: number;
+    ownerId: string | null;
     title: string;
     category: ListingCategory;
     location: string;
@@ -47,6 +50,30 @@ type Listing = {
     amenities: string[];
     image: string;
     images: string[];
+};
+
+type PropertyRow = {
+    id: number;
+    owner_id: string | null;
+    title: string;
+    subtitle: string | null;
+    details: string | null;
+    price: string;
+    price_period: string;
+    availability: ListingAvailability;
+    category: ListingCategory;
+    location: string | null;
+    description: string | null;
+    gender_line: GenderPreference | null;
+    amenities: string[] | null;
+    image: string | null;
+};
+
+type PropertyPhotoRow = {
+    id: number;
+    property_id: number;
+    url: string;
+    position: number;
 };
 
 type ListingFormState = {
@@ -75,7 +102,6 @@ type SelectOption = {
     label: string;
 };
 
-const LISTINGS_KEY = "stayfinder-my-listings";
 const CURRENCY_LABEL = "GH₵";
 
 const fallbackImage =
@@ -114,54 +140,6 @@ const emptyListingForm: ListingFormState = {
     image: "",
     images: [],
 };
-
-const initialListings: Listing[] = [
-    {
-        id: 3,
-        title: "Peaceful House in East Legon",
-        category: "Houses",
-        location: "East Legon, Accra",
-        details: "2 bedrooms · 2 beds · 2 baths",
-        price: `${CURRENCY_LABEL} 850`,
-        pricePeriod: "per week",
-        availability: "Available now",
-        gender: "Male & Female",
-        amenities: ["Allows pets", "Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-    },
-    {
-        id: 4,
-        title: "Student Hostel in Legon",
-        category: "Hostels",
-        location: "Legon, Accra",
-        details: "1 bedroom · 1 bed · Shared facilities",
-        price: `${CURRENCY_LABEL} 4,800`,
-        pricePeriod: "per academic year",
-        availability: "Fully booked",
-        gender: "Female only",
-        amenities: ["Wi-Fi"],
-        image:
-            "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-    },
-    {
-        id: 8,
-        title: "Modern Hostel in Madina",
-        category: "Hostels",
-        location: "Madina, Accra",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        price: `${CURRENCY_LABEL} 3,500`,
-        pricePeriod: "per academic year",
-        availability: "Available now",
-        gender: "Male only",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-    },
-];
 
 const statusFilters: {
     label: ListingStatusFilter;
@@ -242,28 +220,32 @@ function formatPrice(value: string) {
     return amount ? `${CURRENCY_LABEL} ${amount}` : "";
 }
 
-function normalizeListing(listing: Listing): Listing {
+function mapListing(
+    row: PropertyRow,
+    photos: PropertyPhotoRow[],
+): Listing {
     return {
-        ...listing,
-        amenities: Array.isArray(listing.amenities)
-            ? listing.amenities
-            : [],
-        images: Array.isArray(listing.images) ? listing.images : [],
-        gender: listing.gender ?? "Male & Female",
-        image: listing.image || fallbackImage,
-        price: formatPrice(listing.price || ""),
+        id: row.id,
+        ownerId: row.owner_id,
+        title: row.title,
+        category: row.category,
+        location: row.location ?? "",
+        details:
+            row.details ??
+            row.description ??
+            row.subtitle ??
+            "No additional details provided",
+        price: formatPrice(row.price || ""),
+        pricePeriod: row.price_period,
+        availability: row.availability,
+        gender: row.gender_line ?? "Male & Female",
+        amenities: Array.isArray(row.amenities) ? row.amenities : [],
+        image: row.image || fallbackImage,
+        images: photos
+            .filter((photo) => photo.property_id === row.id)
+            .sort((first, second) => first.position - second.position)
+            .map((photo) => photo.url),
     };
-}
-
-function restoreDemoListings(savedListings: Listing[]) {
-    const savedIds = new Set(
-        savedListings.map((listing) => listing.id),
-    );
-    const missingDemoListings = initialListings.filter(
-        (listing) => !savedIds.has(listing.id),
-    );
-
-    return [...missingDemoListings, ...savedListings];
 }
 
 function CoverImage({ src, alt }: { src: string; alt: string }) {
@@ -415,9 +397,16 @@ function SelectInput({
 }
 
 export default function MyListingsPage() {
-    const [role, setRole] = useState<Role>("advertiser");
-    const [listings, setListings] = useState<Listing[]>(initialListings);
-    const [listingsLoaded, setListingsLoaded] = useState(false);
+    const [role, setRole] = useState<Role>("seeker");
+    const [userId, setUserId] = useState<string | null>(null);
+    const [userEmail, setUserEmail] = useState("");
+    const [userMetadataName, setUserMetadataName] = useState("");
+    const [userName, setUserName] = useState("");
+    const [userAvatar, setUserAvatar] = useState<string | null>(null);
+    const [isAuthLoading, setIsAuthLoading] = useState(true);
+    const [listings, setListings] = useState<Listing[]>([]);
+    const [isListingsLoading, setIsListingsLoading] = useState(true);
+    const [reloadKey, setReloadKey] = useState(0);
     const [modalType, setModalType] = useState<ModalType>(null);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [form, setForm] = useState<ListingFormState>(emptyListingForm);
@@ -425,69 +414,167 @@ export default function MyListingsPage() {
     const [statusFilter, setStatusFilter] =
         useState<ListingStatusFilter>("All");
     const [toast, setToast] = useState<ToastState>(null);
+    const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        function updateRole() {
-            try {
-                const value = window.localStorage.getItem("stayfinder-role");
+        function applySession(session: Session | null) {
+            setUserId(session?.user.id ?? null);
+            setUserEmail(session?.user.email ?? "");
+            setUserMetadataName(
+                String(
+                    session?.user.user_metadata.full_name ?? "",
+                ),
+            );
 
-                if (
-                    value === "seeker" ||
-                    value === "advertiser" ||
-                    value === "admin"
-                ) {
-                    setRole(value);
-                }
-            } catch {}
+            if (!session) {
+                setRole("seeker");
+                setIsAuthLoading(false);
+            }
         }
 
-        updateRole();
-        window.addEventListener("storage", updateRole);
-        window.addEventListener("stayfinder-role-change", updateRole);
+        supabase.auth.getSession().then(({ data }) => {
+            applySession(data.session);
+        });
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+            applySession(session);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
+
+    useEffect(() => {
+        if (!userId) {
+            setRole("seeker");
+            setUserName("");
+            setUserAvatar(null);
+            setIsAuthLoading(false);
+            return;
+        }
+
+        const activeUserId = userId;
+        let isCancelled = false;
+
+        setIsAuthLoading(true);
+        setRole("seeker");
+
+        supabase
+            .from("profiles")
+            .select("full_name,avatar_url,account_type")
+            .eq("id", activeUserId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+                if (isCancelled) return;
+
+                if (error) {
+                    console.error(error.message);
+                }
+
+                const profile = data as {
+                    full_name: string | null;
+                    avatar_url: string | null;
+                    account_type: Role | null;
+                } | null;
+                const accountType = profile?.account_type;
+
+                setUserName(
+                    profile?.full_name ||
+                    userMetadataName ||
+                    userEmail ||
+                    "StayFinder user",
+                );
+                setUserAvatar(profile?.avatar_url ?? null);
+                setRole(
+                    accountType === "advertiser" ||
+                    accountType === "admin"
+                        ? accountType
+                        : "seeker",
+                );
+                setIsAuthLoading(false);
+            });
 
         return () => {
-            window.removeEventListener("storage", updateRole);
-            window.removeEventListener(
-                "stayfinder-role-change",
-                updateRole,
-            );
+            isCancelled = true;
         };
-    }, []);
+    }, [userId, userEmail, userMetadataName]);
 
     useEffect(() => {
-        try {
-            const savedListings = window.localStorage.getItem(LISTINGS_KEY);
+        if (!userId || isAuthLoading) return;
 
-            if (savedListings) {
-                const parsed: unknown = JSON.parse(savedListings);
+        if (role !== "advertiser" && role !== "admin") {
+            setListings([]);
+            setIsListingsLoading(false);
+            return;
+        }
 
-                if (Array.isArray(parsed)) {
-                    const normalizedListings = (
-                        parsed as Listing[]
-                    ).map(normalizeListing);
+        const activeUserId = userId;
+        let isCancelled = false;
 
-                    setListings(
-                        restoreDemoListings(normalizedListings),
-                    );
+        async function loadListings() {
+            setIsListingsLoading(true);
+
+            let query = supabase
+                .from("properties")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (role === "advertiser") {
+                query = query.eq("owner_id", activeUserId);
+            }
+
+            const { data, error } = await query;
+
+            if (isCancelled) return;
+
+            if (error) {
+                console.error(error.message);
+                setToast({ type: "error", message: error.message });
+                setListings([]);
+                setIsListingsLoading(false);
+                return;
+            }
+
+            const rows = (data ?? []) as PropertyRow[];
+            const propertyIds = rows.map((row) => row.id);
+            let photoRows: PropertyPhotoRow[] = [];
+
+            if (propertyIds.length > 0) {
+                const photosResult = await supabase
+                    .from("property_photos")
+                    .select("*")
+                    .in("property_id", propertyIds)
+                    .order("position", { ascending: true });
+
+                if (isCancelled) return;
+
+                if (photosResult.error) {
+                    console.error(photosResult.error.message);
+                } else {
+                    photoRows = (photosResult.data ??
+                        []) as PropertyPhotoRow[];
                 }
             }
-        } catch {}
 
-        setListingsLoaded(true);
-    }, []);
+            if (isCancelled) return;
 
-    useEffect(() => {
-        if (!listingsLoaded) return;
-
-        try {
-            window.localStorage.setItem(
-                LISTINGS_KEY,
-                JSON.stringify(listings),
+            setListings(
+                rows.map((row) => mapListing(row, photoRows)),
             );
-        } catch {}
-    }, [listings, listingsLoaded]);
+            setIsListingsLoading(false);
+        }
 
-    const canAccessListings = role === "advertiser" || role === "admin";
+        void loadListings();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [userId, role, isAuthLoading, reloadKey]);
+
+    const canAccessListings =
+        Boolean(userId) &&
+        (role === "advertiser" || role === "admin");
     const availableCount = listings.filter(
         (listing) => listing.availability === "Available now",
     ).length;
@@ -638,13 +725,47 @@ export default function MyListingsPage() {
         }
     }
 
-    function saveListing(event: FormEvent<HTMLFormElement>) {
+    async function syncListingPhotos(
+        propertyId: number,
+        images: string[],
+    ) {
+        const { error: deleteError } = await supabase
+            .from("property_photos")
+            .delete()
+            .eq("property_id", propertyId);
+
+        if (deleteError) {
+            throw new Error(deleteError.message);
+        }
+
+        if (images.length === 0) return;
+
+        const { error: insertError } = await supabase
+            .from("property_photos")
+            .insert(
+                images.map((url, position) => ({
+                    property_id: propertyId,
+                    url,
+                    position,
+                })),
+            );
+
+        if (insertError) {
+            throw new Error(insertError.message);
+        }
+    }
+
+    async function saveListing(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        if (isSaving) return;
 
         const title = form.title.trim();
         const location = form.location.trim();
         const priceAmount = getPriceAmount(form.price);
         const image = form.image.trim();
+        const details =
+            form.details.trim() || "No additional details provided";
 
         if (!title || !location || !priceAmount) {
             showError("Please complete the title, location and price.");
@@ -656,78 +777,152 @@ export default function MyListingsPage() {
             return;
         }
 
-        const nextId =
-            Math.max(
-                0,
-                ...initialListings.map((listing) => listing.id),
-                ...listings.map((listing) => listing.id),
-            ) + 1;
-
-        const listingData: Listing = {
-            id:
-                modalType === "edit" && editingId !== null
-                    ? editingId
-                    : nextId,
-            title,
-            category: form.category,
-            location,
-            details:
-                form.details.trim() || "No additional details provided",
-            price: formatPrice(priceAmount),
-            pricePeriod: form.pricePeriod,
-            availability: form.availability,
-            gender: form.gender,
-            amenities: [...form.amenities],
-            image,
-            images: [...form.images],
-        };
-
-        if (modalType === "edit" && editingId !== null) {
-            setListings((current) =>
-                current.map((listing) =>
-                    listing.id === editingId ? listingData : listing,
-                ),
-            );
-            showSuccess("Your listing was updated successfully.");
+        if (!userId) {
+            showError("Please log in again.");
             return;
         }
 
-        setListings((current) => [listingData, ...current]);
-        showSuccess("Your listing was added successfully.");
+        setIsSaving(true);
+
+        try {
+            const values = {
+                title,
+                subtitle: location,
+                details,
+                price: formatPrice(priceAmount),
+                price_period: form.pricePeriod,
+                availability: form.availability,
+                category: form.category,
+                location,
+                description: details,
+                gender_line: form.gender,
+                amenities: [...form.amenities],
+                image,
+            };
+
+            if (modalType === "edit" && editingId !== null) {
+                const { error } = await supabase
+                    .from("properties")
+                    .update(values)
+                    .eq("id", editingId);
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                await syncListingPhotos(editingId, form.images);
+            } else {
+                const { data, error } = await supabase
+                    .from("properties")
+                    .insert({
+                        ...values,
+                        owner_id: userId,
+                        rating: "0",
+                        reviews: 0,
+                        bookings: 0,
+                        is_popular_demo: false,
+                        host_name: userName,
+                        host_image: userAvatar,
+                    })
+                    .select("id")
+                    .single();
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                const propertyId = (data as { id: number }).id;
+                await syncListingPhotos(propertyId, form.images);
+            }
+
+            setReloadKey((current) => current + 1);
+            showSuccess(
+                modalType === "edit"
+                    ? "Your listing was updated successfully."
+                    : "Your listing was added successfully.",
+            );
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "The listing could not be saved.",
+            );
+        } finally {
+            setIsSaving(false);
+        }
     }
 
-    function deleteListing() {
-        if (editingId === null) return;
+    async function deleteListing() {
+        if (editingId === null || isSaving) return;
 
-        setListings((current) =>
-            current.filter((listing) => listing.id !== editingId),
-        );
-        showSuccess("Your listing was deleted.");
+        setIsSaving(true);
+
+        try {
+            const { error } = await supabase
+                .from("properties")
+                .delete()
+                .eq("id", editingId);
+
+            if (error) {
+                throw new Error(error.message);
+            }
+
+            setReloadKey((current) => current + 1);
+            showSuccess("Your listing was deleted.");
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "The listing could not be deleted.",
+            );
+        } finally {
+            setIsSaving(false);
+        }
     }
 
-    function toggleAvailability(listing: Listing) {
+    async function toggleAvailability(listing: Listing) {
         const nextAvailability: ListingAvailability =
             listing.availability === "Available now"
                 ? "Fully booked"
                 : "Available now";
 
-        setListings((current) =>
-            current.map((item) =>
-                item.id === listing.id
-                    ? { ...item, availability: nextAvailability }
-                    : item,
-            ),
-        );
+        try {
+            const { error } = await supabase
+                .from("properties")
+                .update({ availability: nextAvailability })
+                .eq("id", listing.id);
 
-        setToast({
-            type: "success",
-            message: `${listing.title} is now ${nextAvailability.toLowerCase()}.`,
-        });
+            if (error) {
+                throw new Error(error.message);
+            }
+
+            setReloadKey((current) => current + 1);
+            setToast({
+                type: "success",
+                message: `${listing.title} is now ${nextAvailability.toLowerCase()}.`,
+            });
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Availability could not be updated.",
+            );
+        }
     }
 
     function clearFilters() {
         setSearchQuery("");
         setStatusFilter("All");
+    }
+
+    if (isAuthLoading) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-white dark:bg-gray-950">
+                <p className="text-sm text-gray-500">
+                    Loading your listings...
+                </p>
+            </main>
+        );
     }
 
     return (
@@ -770,9 +965,8 @@ export default function MyListingsPage() {
                         {modalType === "delete" ? (
                             <div className="mt-4">
                                 <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                                    This will permanently remove your listing
-                                    from this demo. This action cannot be
-                                    undone.
+                                    This will permanently remove this listing.
+                                    This action cannot be undone.
                                 </p>
                                 <div className="mt-5 flex justify-end gap-2">
                                     <button
@@ -785,9 +979,10 @@ export default function MyListingsPage() {
                                     <button
                                         type="button"
                                         onClick={deleteListing}
-                                        className="cursor-pointer rounded-xl border border-red-600 bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700"
+                                        disabled={isSaving}
+                                        className="cursor-pointer rounded-xl border border-red-600 bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-60"
                                     >
-                                        Delete listing
+                                        {isSaving ? "Deleting..." : "Delete listing"}
                                     </button>
                                 </div>
                             </div>
@@ -1080,11 +1275,14 @@ export default function MyListingsPage() {
                                     </button>
                                     <button
                                         type="submit"
-                                        className="cursor-pointer rounded-xl border border-gray-900 bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-gray-700 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                        disabled={isSaving}
+                                        className="cursor-pointer rounded-xl border border-gray-900 bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-gray-700 disabled:opacity-60 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
                                     >
-                                        {modalType === "add"
-                                            ? "Publish listing"
-                                            : "Save changes"}
+                                        {isSaving
+                                            ? "Saving..."
+                                            : modalType === "add"
+                                                ? "Publish listing"
+                                                : "Save changes"}
                                     </button>
                                 </div>
                             </form>
@@ -1266,7 +1464,11 @@ export default function MyListingsPage() {
                                 </div>
                             </div>
 
-                            {filteredListings.length > 0 ? (
+                            {isListingsLoading ? (
+                                <div className="my-6 rounded-2xl border border-gray-200 p-8 text-center text-sm text-gray-500 dark:border-gray-700">
+                                    Loading listings...
+                                </div>
+                            ) : filteredListings.length > 0 ? (
                                 <div className="mt-6 grid grid-cols-1 items-stretch gap-4 md:auto-rows-fr md:grid-cols-2">
                                     {filteredListings.map((listing) => (
                                         <ListingCard

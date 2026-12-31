@@ -17,6 +17,7 @@ import {
 import Toast, { type ToastType } from "../components/toast";
 import collage from "../image/stayfinder_signup_collage.svg";
 import logo from "../image/stayfinder_icon.svg";
+import { supabase } from "../lib/supabase/client";
 
 function GoogleIcon() {
     return (
@@ -67,7 +68,7 @@ export default function SignupPage() {
         message: string;
     } | null>(null);
 
-    function handleSignup(event: FormEvent<HTMLFormElement>) {
+    async function handleSignup(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setToast(null);
 
@@ -115,19 +116,105 @@ export default function SignupPage() {
         }
 
         setIsSubmitting(true);
-        setToast({
-            type: "success",
-            message: `Signup details ready for your ${accountType} account.`,
-        });
 
-        window.setTimeout(() => setIsSubmitting(false), 1200);
+        try {
+            const { data, error } = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        full_name: name,
+                        phone,
+                        account_type: accountType,
+                    },
+                },
+            });
+
+            if (error) {
+                setToast({
+                    type: "error",
+                    message: error.message,
+                });
+                return;
+            }
+
+            if (data.user && data.session) {
+                const { error: profileError } = await supabase
+                    .from("profiles")
+                    .upsert(
+                        {
+                            id: data.user.id,
+                            full_name: name,
+                            phone,
+                            account_type: accountType,
+                        },
+                        {
+                            onConflict: "id",
+                            ignoreDuplicates: true,
+                        },
+                    );
+
+                if (profileError) {
+                    setToast({
+                        type: "error",
+                        message: `Account created, but the profile could not be saved: ${profileError.message}`,
+                    });
+                    return;
+                }
+            }
+
+            setToast({
+                type: "success",
+                message: data.session
+                    ? "Your account was created successfully."
+                    : "Account created. Check your email to confirm your account.",
+            });
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong. Please try again.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
-    function handleSocialSignup(provider: "Google" | "Apple") {
+    async function handleSocialSignup(provider: "Google" | "Apple") {
+        setToast(null);
+
+        if (isSubmitting) return;
+
+        setIsSubmitting(true);
         setToast({
-            type: "error",
-            message: `${provider} signup is not connected yet.`,
+            type: "success",
+            message: `Redirecting to ${provider}...`,
         });
+
+        try {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: provider === "Google" ? "google" : "apple",
+                options: {
+                    redirectTo: `${window.location.origin}/properties`,
+                },
+            });
+
+            if (error) {
+                setToast({ type: "error", message: error.message });
+            }
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong. Please try again.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -464,8 +551,9 @@ export default function SignupPage() {
                     <div className="grid grid-cols-2 gap-3 lg:gap-2">
                         <button
                             type="button"
-                            onClick={() => handleSocialSignup("Google")}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
+                            disabled={isSubmitting}
+                            onClick={() => void handleSocialSignup("Google")}
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
                         >
                             <GoogleIcon />
                             <span>Google</span>
@@ -473,8 +561,9 @@ export default function SignupPage() {
 
                         <button
                             type="button"
-                            onClick={() => handleSocialSignup("Apple")}
-                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
+                            disabled={isSubmitting}
+                            onClick={() => void handleSocialSignup("Apple")}
+                            className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 transition hover:border-amber-400 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-300 dark:bg-white dark:text-gray-900 dark:hover:bg-amber-50 lg:h-9 lg:rounded-xl lg:text-xs"
                         >
                             <AppleIcon />
                             <span>Apple</span>

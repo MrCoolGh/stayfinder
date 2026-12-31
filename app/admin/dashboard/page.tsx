@@ -6,24 +6,22 @@ import {
     useRef,
     useState,
     type ChangeEvent,
-    type CSSProperties,
     type FormEvent,
-    type MouseEvent as ReactMouseEvent,
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
-    BadgeCheck,
+    ArrowLeftRight,
     Bell,
     BriefcaseBusiness,
-    CalendarDays,
+    Building2,
+    CalendarCheck,
     Check,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
-    Clock,
     Eye,
     EyeOff,
     FileText,
@@ -32,16 +30,12 @@ import {
     LayoutGrid,
     LockKeyhole,
     Mail,
-    MapPin,
     Megaphone,
     Menu,
     MessageCircle,
-    MoreHorizontal,
     MoreVertical,
     Pencil,
     Plus,
-    RefreshCcw,
-    Reply,
     Search,
     ShieldCheck,
     Star,
@@ -52,9 +46,7 @@ import {
     UserCog,
     UserPlus,
     UserRound,
-    Video,
     X,
-    XCircle,
 } from "lucide-react";
 import Toast, { type ToastType } from "../../components/toast";
 import logo from "../../image/stayfinder_icon.svg";
@@ -75,6 +67,13 @@ type Stat = {
 
 type UserStatus = "Active" | "Inactive";
 type VerificationStatus = "none" | "pending" | "verified" | "rejected";
+type AccountSwitchStatus = "pending" | "approved" | "rejected";
+type BookingStatus =
+    | "Confirmed"
+    | "Pending"
+    | "Completed"
+    | "Cancelled"
+    | "Rejected";
 
 type UserRow = {
     id: number;
@@ -97,6 +96,15 @@ type UserRow = {
     rejectionReason?: string;
 };
 
+type AccountSwitchRequest = {
+    id: number;
+    userId: number;
+    currentAccount: string;
+    requestedAccount: string;
+    requestedAt: string;
+    status: AccountSwitchStatus;
+};
+
 type ReportRow = {
     id: number;
     reportedBy: string;
@@ -111,42 +119,6 @@ type ReportRow = {
     date: string;
 };
 
-type ListingCategory = "Hostels" | "Houses";
-type ListingAvailability = "Available now" | "Fully booked";
-type GenderPreference = "Male only" | "Female only" | "Male & Female";
-
-type DashboardListing = {
-    id: number;
-    title: string;
-    category: ListingCategory;
-    location: string;
-    details: string;
-    price: string;
-    pricePeriod: string;
-    availability: ListingAvailability;
-    gender: GenderPreference;
-    amenities: string[];
-    image: string;
-    images: string[];
-    ownerName: string;
-};
-
-type ListingFormState = {
-    title: string;
-    category: ListingCategory;
-    location: string;
-    details: string;
-    price: string;
-    pricePeriod: string;
-    availability: ListingAvailability;
-    gender: GenderPreference;
-    amenities: string[];
-    image: string;
-    images: string[];
-};
-
-type ListingModalType = "add" | "edit" | "delete" | null;
-
 type NotificationItem = {
     id: number | string;
     title: string;
@@ -155,56 +127,60 @@ type NotificationItem = {
     isRead: boolean;
 };
 
+type AnnouncementItem = {
+    id: number;
+    message: string;
+    createdAt: string;
+};
+
+type DeleteConfirmation = {
+    title: string;
+    message: string;
+    onConfirm: () => void;
+};
+
+type ListingRow = {
+    id: number;
+    title: string;
+    category: string;
+    location: string;
+    price: string;
+    period: string;
+    availability: "Available now" | "Fully booked";
+    owner: string;
+    ownerAvatar: string;
+    image: string;
+    isVisible: boolean;
+};
+
+type BookingRow = {
+    id: number;
+    user: string;
+    userAvatar: string;
+    listing: string;
+    listingImage: string;
+    date: string;
+    amount: string;
+    status: BookingStatus;
+};
+
 type ActivePage =
     | "users"
     | "listings"
     | "bookings"
+    | "switchAccount"
+    | "announcement"
     | "verification"
     | "userReport"
     | "listingReport";
 
-type BookingMember = "seeker" | "advertiser";
-type BookingRole = BookingMember | "admin";
-type BookingStatus = "pending" | "accepted" | "rejected" | "changes";
-type TourType = "In-person" | "Online";
-
-type Booking = {
-    id: number;
-    property: string;
-    location: string;
-    image: string;
-    price: string;
-    pricePeriod: string;
-    rating: string;
-    reviews: number;
-    seeker: string;
-    advertiser: string;
-    date: string;
-    time: string;
-    type: TourType;
-    status: BookingStatus;
-    seekerImage: string;
-    seekerVerified: boolean;
-    advertiserImage: string;
-    advertiserVerified: boolean;
-    note: string;
-    noteFrom?: BookingRole | null;
-    chat: { from: BookingMember; text: string; time: string }[];
-};
-
-type BookingDialog = {
-    kind: "edit" | "delete" | "reject" | "changes" | "chat" | "note";
-    id: number;
-    noteMode?: "add" | "edit" | "reply";
-} | null;
-
 const primaryNav: NavItem[] = [
-    { label: "Bookings", icon: CalendarDays },
     { label: "User", icon: UserRound },
-    { label: "Listings", icon: LayoutGrid },
+    { label: "Listings", icon: Building2 },
+    { label: "Bookings", icon: CalendarCheck },
+    { label: "Switch Account", icon: ArrowLeftRight },
     { label: "User Report", icon: Flag },
     { label: "Listing Report", icon: FileText },
-    { label: "Chat", icon: MessageCircle },
     { label: "Reviews", icon: Star },
     { label: "Announcement", icon: Megaphone },
 ];
@@ -321,6 +297,41 @@ const initialUsers: UserRow[] = [
     },
 ];
 
+const initialAccountSwitchRequests: AccountSwitchRequest[] = [
+    {
+        id: 1,
+        userId: 1,
+        currentAccount: "Admin",
+        requestedAccount: "Seeker",
+        requestedAt: "Jan 21, 2024, 10:30 AM",
+        status: "pending",
+    },
+    {
+        id: 2,
+        userId: 2,
+        currentAccount: "Seeker",
+        requestedAccount: "Advertiser",
+        requestedAt: "Jan 22, 2024, 2:15 PM",
+        status: "pending",
+    },
+    {
+        id: 3,
+        userId: 3,
+        currentAccount: "Advertiser",
+        requestedAccount: "Seeker",
+        requestedAt: "Jan 23, 2024, 9:45 AM",
+        status: "pending",
+    },
+    {
+        id: 4,
+        userId: 4,
+        currentAccount: "Seeker",
+        requestedAccount: "Advertiser",
+        requestedAt: "Jan 24, 2024, 4:20 PM",
+        status: "pending",
+    },
+];
+
 const initialUserReports: ReportRow[] = [
     {
         id: 1,
@@ -427,54 +438,84 @@ const initialListingReports: ReportRow[] = [
     },
 ];
 
-const dashboardListings: DashboardListing[] = [
+const initialListingRows: ListingRow[] = [
+    {
+        id: 2,
+        title: "Modern Hostel in Osu",
+        category: "Hostels",
+        location: "Osu, Accra",
+        price: "$120",
+        period: "per week",
+        availability: "Available now",
+        owner: "Marjory Sicly",
+        ownerAvatar: "https://randomuser.me/api/portraits/women/68.jpg",
+        image:
+            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80",
+        isVisible: true,
+    },
     {
         id: 3,
-        title: "Peaceful House in East Legon",
+        title: "Cozy Apartment in Kumasi",
         category: "Houses",
-        location: "East Legon, Accra",
-        details: "2 bedrooms · 2 beds · 2 baths",
-        price: "GH₵ 850",
-        pricePeriod: "per week",
-        availability: "Available now",
-        gender: "Male & Female",
-        amenities: ["Allows pets", "Wi-Fi"],
+        location: "Kumasi",
+        price: "$600",
+        period: "per month",
+        availability: "Fully booked",
+        owner: "Kwame Mensah",
+        ownerAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
         image:
-            "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-        ownerName: "Marjory Sicly",
+            "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=300&q=80",
+        isVisible: true,
     },
     {
         id: 4,
-        title: "Student Hostel in Legon",
+        title: "Student Hostels in Legon",
         category: "Hostels",
         location: "Legon, Accra",
-        details: "1 bedroom · 1 bed · Shared facilities",
-        price: "GH₵ 4,800",
-        pricePeriod: "per academic year",
-        availability: "Fully booked",
-        gender: "Female only",
-        amenities: ["Wi-Fi"],
+        price: "$90",
+        period: "per week",
+        availability: "Available now",
+        owner: "Halsey Redmore",
+        ownerAvatar: "https://randomuser.me/api/portraits/women/44.jpg",
         image:
-            "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-        ownerName: "Galen Slixby",
+            "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=300&q=80",
+        isVisible: true,
+    },
+];
+
+const initialBookingRows: BookingRow[] = [
+    {
+        id: 1002,
+        user: "Kwame Mensah",
+        userAvatar: "https://randomuser.me/api/portraits/men/75.jpg",
+        listing: "Modern Hostel in Osu",
+        listingImage:
+            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=300&q=80",
+        date: "Jan 23, 2024",
+        amount: "$120",
+        status: "Pending",
     },
     {
-        id: 8,
-        title: "Modern Hostel in Madina",
-        category: "Hostels",
-        location: "Madina, Accra",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        price: "GH₵ 3,500",
-        pricePeriod: "per academic year",
-        availability: "Available now",
-        gender: "Male only",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image:
-            "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
-        images: [],
-        ownerName: "Kwame Mensah",
+        id: 1003,
+        user: "Marjory Sicly",
+        userAvatar: "https://randomuser.me/api/portraits/women/68.jpg",
+        listing: "Cozy Apartment in Kumasi",
+        listingImage:
+            "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=300&q=80",
+        date: "Jan 24, 2024",
+        amount: "$600",
+        status: "Completed",
+    },
+    {
+        id: 1004,
+        user: "Galen Slixby",
+        userAvatar: "https://randomuser.me/api/portraits/men/32.jpg",
+        listing: "Student Hostels in Legon",
+        listingImage:
+            "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=300&q=80",
+        date: "Jan 25, 2024",
+        amount: "$90",
+        status: "Cancelled",
     },
 ];
 
@@ -504,6 +545,28 @@ const statusStyles: Record<UserStatus, string> = {
         "border border-green-200 bg-green-100 text-green-800 dark:border-green-400 dark:bg-green-300 dark:text-black",
     Inactive:
         "border border-red-200 bg-red-100 text-black dark:border-red-400 dark:bg-red-300 dark:text-black",
+};
+
+const switchStatusStyles: Record<AccountSwitchStatus, string> = {
+    pending:
+        "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
+    approved:
+        "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+    rejected:
+        "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+};
+
+const bookingStatusStyles: Record<BookingStatus, string> = {
+    Confirmed:
+        "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+    Pending:
+        "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
+    Completed:
+        "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+    Cancelled:
+        "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+    Rejected:
+        "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
 };
 
 const verificationBadges: Record<
@@ -554,253 +617,6 @@ const rowsPerPage = 10;
 const formInputClass =
     "h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-gray-300 focus:border-yellow-500 focus:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-gray-500";
 
-const listingInputClass =
-    "w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white";
-
-const fallbackListingImage =
-    "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85";
-
-const amenityOptions = [
-    "Wi-Fi",
-    "Air conditioning",
-    "Allows pets",
-    "Kitchen",
-    "Parking",
-    "Free water",
-    "Free light",
-    "Study area",
-    "Bed",
-    "TV",
-    "Fridge",
-    "Study room",
-];
-
-const emptyListingForm: ListingFormState = {
-    title: "",
-    category: "Houses",
-    location: "",
-    details: "",
-    price: "",
-    pricePeriod: "per year",
-    availability: "Available now",
-    gender: "Male & Female",
-    amenities: [],
-    image: "",
-    images: [],
-};
-
-const BOOKINGS_STORAGE_KEY = "stayfinder-bookings";
-
-const fallbackRoomImage =
-    "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85";
-
-const seekerPhoto =
-    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=85";
-const advertiserPhoto =
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=85";
-
-const initialBookings: Booking[] = [
-    {
-        id: 1,
-        property: "Pabi Villa",
-        location: "Ashongman Estate, Accra",
-        image: fallbackRoomImage,
-        price: "GHC8,500",
-        pricePeriod: "per year",
-        rating: "4.8",
-        reviews: 12,
-        seeker: "Patrick Dwamena",
-        advertiser: "Patrick Otabil",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage: advertiserPhoto,
-        advertiserVerified: true,
-        date: "2027-01-09",
-        time: "10:00 AM",
-        type: "In-person",
-        status: "pending",
-        note: "",
-        chat: [
-            {
-                from: "seeker",
-                text: "Hello, I’m looking forward to the tour.",
-                time: "9:12 AM",
-            },
-        ],
-    },
-    {
-        id: 2,
-        property: "Family Home in North Legon",
-        location: "North Legon, Accra",
-        image:
-            "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=85",
-        price: "GHC14,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 18,
-        seeker: "Patrick Dwamena",
-        advertiser: "Patrick Otabil",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage: advertiserPhoto,
-        advertiserVerified: true,
-        date: "2027-01-12",
-        time: "2:30 PM",
-        type: "Online",
-        status: "accepted",
-        note: "",
-        chat: [],
-    },
-    {
-        id: 3,
-        property: "Peaceful House in East Legon",
-        location: "East Legon, Accra",
-        image:
-            "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=900&q=85",
-        price: "GHC850",
-        pricePeriod: "per week",
-        rating: "4.8",
-        reviews: 27,
-        seeker: "Patrick Dwamena",
-        advertiser: "Ama Mensah",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: true,
-        date: "2027-01-15",
-        time: "11:30 AM",
-        type: "In-person",
-        status: "changes",
-        note: "Could we move the tour to the afternoon?",
-        noteFrom: "advertiser",
-        chat: [],
-    },
-    {
-        id: 4,
-        property: "Student Hostel in Legon",
-        location: "Legon, Accra",
-        image:
-            "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=85",
-        price: "GHC4,800",
-        pricePeriod: "per academic year",
-        rating: "4.6",
-        reviews: 18,
-        seeker: "Patrick Dwamena",
-        advertiser: "Kwame Boateng",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: false,
-        date: "2027-01-18",
-        time: "3:00 PM",
-        type: "Online",
-        status: "pending",
-        note: "",
-        chat: [],
-    },
-    {
-        id: 5,
-        property: "Family House in Accra",
-        location: "Cantonments, Accra",
-        image:
-            "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=900&q=85",
-        price: "GHC12,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 31,
-        seeker: "Patrick Dwamena",
-        advertiser: "Akosua Owusu",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: true,
-        date: "2027-01-20",
-        time: "9:30 AM",
-        type: "In-person",
-        status: "rejected",
-        note: "The requested tour date is no longer available.",
-        noteFrom: "advertiser",
-        chat: [],
-    },
-    {
-        id: 6,
-        property: "Modern Hostel in Madina",
-        location: "Madina, Accra",
-        image:
-            "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=900&q=85",
-        price: "GHC3,500",
-        pricePeriod: "per academic year",
-        rating: "4.5",
-        reviews: 16,
-        seeker: "Patrick Dwamena",
-        advertiser: "Nana Asare",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage: seekerPhoto,
-        advertiserVerified: true,
-        date: "2027-01-22",
-        time: "1:00 PM",
-        type: "Online",
-        status: "accepted",
-        note: "",
-        chat: [],
-    },
-];
-
-const bookingStatusStyles: Record<
-    BookingStatus,
-    { label: string; className: string }
-> = {
-    pending: {
-        label: "Waiting for reply",
-        className: "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-white",
-    },
-    accepted: {
-        label: "Accepted",
-        className:
-            "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
-    },
-    rejected: {
-        label: "Rejected",
-        className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
-    },
-    changes: {
-        label: "Changes requested",
-        className:
-            "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-    },
-};
-
-const bookingStatusFilterValues: Record<string, BookingStatus> = {
-    "Waiting for reply": "pending",
-    Accepted: "accepted",
-    "Changes requested": "changes",
-    Rejected: "rejected",
-};
-
-const bookingStatusBadgeStyles: Record<BookingStatus, CSSProperties> = {
-    pending: { backgroundColor: "#374151", color: "#ffffff" },
-    accepted: { backgroundColor: "#15803d", color: "#ffffff" },
-    rejected: { backgroundColor: "#b91c1c", color: "#ffffff" },
-    changes: { backgroundColor: "#1d4ed8", color: "#ffffff" },
-};
-
-const bookingTourTimes = Array.from({ length: 17 }, (_, index) => {
-    const total = 9 * 60 + index * 30;
-    const hour = Math.floor(total / 60);
-    const minutes = String(total % 60).padStart(2, "0");
-
-    return `${hour % 12 || 12}:${minutes} ${hour >= 12 ? "PM" : "AM"}`;
-});
-
-const bookingPrimary =
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200";
-const bookingField =
-    "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:focus:border-white";
-
 function getInitials(name: string) {
     return name
         .split(" ")
@@ -811,144 +627,55 @@ function getInitials(name: string) {
         .toUpperCase();
 }
 
-function readImageFile(file: File) {
-    return new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => {
-            if (typeof reader.result === "string") {
-                resolve(reader.result);
-            } else {
-                reject(new Error("The image could not be read."));
-            }
-        };
-
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
+function getRoleIcon(role: string) {
+    return role === "Admin"
+        ? ShieldCheck
+        : role === "Advertiser"
+            ? BriefcaseBusiness
+            : UserRound;
 }
 
-function formatAmount(value: string) {
-    const cleaned = value.replace(/[^0-9.]/g, "");
-    const [whole, decimal] = cleaned.split(".");
-
-    const formattedWhole = whole.replace(
-        /\B(?=(\d{3})+(?!\d))/g,
-        ",",
-    );
-
-    return decimal !== undefined
-        ? `${formattedWhole}.${decimal}`
-        : formattedWhole;
+function getRoleClass(role: string) {
+    return role === "Admin"
+        ? "text-indigo-600 dark:text-indigo-400"
+        : role === "Advertiser"
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-amber-600 dark:text-amber-400";
 }
 
-function getPriceAmount(value: string) {
-    return value.replace(/^(?:GHC|GH₵)\s*/i, "").trim();
-}
-
-function formatPrice(value: string) {
-    const amount = formatAmount(getPriceAmount(value));
-    return amount ? `GH₵ ${amount}` : "";
-}
-
-function getListingForm(
-    listing?: DashboardListing,
-): ListingFormState {
-    if (!listing) {
-        return { ...emptyListingForm };
-    }
-
-    return {
-        title: listing.title,
-        category: listing.category,
-        location: listing.location,
-        details: listing.details,
-        price: getPriceAmount(listing.price),
-        pricePeriod: listing.pricePeriod,
-        availability: listing.availability,
-        gender: listing.gender,
-        amenities: [...listing.amenities],
-        image: listing.image,
-        images: [...listing.images],
-    };
-}
-
-function bookingFormatDate(value: string) {
-    return new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
-function bookingFirstName(fullName: string) {
-    return fullName.split(" ")[0];
-}
-
-function bookingNoteSenderOf(booking: Booking): BookingRole {
-    return (
-        booking.noteFrom ??
-        (booking.status === "changes" || booking.status === "rejected"
-            ? "advertiser"
-            : "seeker")
-    );
-}
-
-function bookingNoteSenderName(booking: Booking): string {
-    const sender = bookingNoteSenderOf(booking);
-    return sender === "seeker"
-        ? booking.seeker
-        : sender === "advertiser"
-            ? booking.advertiser
-            : "Admin";
-}
-
-function loadBookings(): Booking[] {
-    try {
-        const saved = localStorage.getItem(BOOKINGS_STORAGE_KEY);
-        if (!saved) return initialBookings;
-
-        const savedBookings = JSON.parse(saved) as Partial<Booking>[];
-
-        return initialBookings.map((demo) => {
-            const savedBooking = savedBookings.find(
-                (booking) => booking.id === demo.id,
-            );
-
-            return {
-                ...demo,
-                ...savedBooking,
-                image:
-                    savedBooking?.image || demo.image || fallbackRoomImage,
-                chat: savedBooking?.chat ?? demo.chat,
-            };
-        });
-    } catch {
-        return initialBookings;
+function getNavPage(label: string): ActivePage | null {
+    switch (label) {
+        case "User":
+            return "users";
+        case "Listings":
+            return "listings";
+        case "Bookings":
+            return "bookings";
+        case "Switch Account":
+            return "switchAccount";
+        case "User Report":
+            return "userReport";
+        case "Listing Report":
+            return "listingReport";
+        case "Announcement":
+            return "announcement";
+        default:
+            return null;
     }
 }
 
-function StayFinderLogo({ compact = false }: { compact?: boolean }) {
+function StayFinderLogo() {
     return (
         <div className="flex items-center gap-2">
             <Image
                 src={logo}
                 alt="StayFinder icon"
-                width={40}
-                height={40}
-                className={
-                    compact
-                        ? "h-10 w-10 object-contain lg:h-8 lg:w-8"
-                        : "h-10 w-10 object-contain"
-                }
+                width={36}
+                height={36}
+                className="h-9 w-9 object-contain"
                 priority
             />
-            <span
-                className={`text-xl font-bold tracking-tight text-slate-800 dark:text-white ${
-                    compact ? "lg:hidden" : ""
-                }`}
-            >
+            <span className="hidden text-xl font-bold tracking-tight text-slate-800 dark:text-white sm:inline">
                 StayFinder
             </span>
         </div>
@@ -1304,44 +1031,40 @@ function Sidebar({
 
     return (
         <aside
-            className={`sticky top-0 z-50 flex h-screen w-[250px] shrink-0 self-start flex-col bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] max-lg:fixed max-lg:inset-y-0 max-lg:left-0 ${
+            className={`sticky top-24 z-50 mt-8 ml-8 mr-4 mb-4 flex h-[calc(100vh-7rem)] w-[250px] shrink-0 self-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:top-0 max-lg:m-0 max-lg:h-screen max-lg:rounded-none max-lg:border-0 ${
                 minimized ? "lg:w-20" : ""
             } ${open ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"}`}
         >
             <div
-                className={`flex h-16 shrink-0 items-center justify-between gap-4 px-5 ${
-                    minimized ? "lg:justify-center lg:gap-3 lg:px-1" : ""
+                className={`flex h-14 shrink-0 items-center justify-end gap-2 px-5 ${
+                    minimized ? "lg:justify-center lg:px-1" : ""
                 }`}
             >
-                <StayFinderLogo compact={minimized} />
+                <button
+                    type="button"
+                    onClick={() => setMinimized((current) => !current)}
+                    aria-label={
+                        minimized ? "Expand sidebar" : "Minimize sidebar"
+                    }
+                    title={minimized ? "Expand sidebar" : "Minimize sidebar"}
+                    className="hidden cursor-pointer rounded p-1 text-slate-400 transition-colors hover:text-slate-700 dark:text-gray-500 dark:hover:text-gray-300 lg:block"
+                >
+                    <ChevronsLeft
+                        size={18}
+                        className={`transition-transform duration-300 ${
+                            minimized ? "rotate-180" : ""
+                        }`}
+                    />
+                </button>
 
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setMinimized((current) => !current)}
-                        aria-label={
-                            minimized ? "Expand sidebar" : "Minimize sidebar"
-                        }
-                        title={minimized ? "Expand sidebar" : "Minimize sidebar"}
-                        className="hidden cursor-pointer rounded p-1 text-slate-400 transition-colors hover:text-slate-700 dark:text-gray-500 dark:hover:text-gray-300 lg:block"
-                    >
-                        <ChevronsLeft
-                            size={18}
-                            className={`transition-transform duration-300 ${
-                                minimized ? "rotate-180" : ""
-                            }`}
-                        />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close sidebar"
-                        className="cursor-pointer text-slate-400 transition-colors hover:text-slate-700 dark:text-gray-300 dark:hover:text-white lg:hidden"
-                    >
-                        <X size={20} />
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close sidebar"
+                    className="cursor-pointer text-slate-400 transition-colors hover:text-slate-700 dark:text-gray-300 dark:hover:text-white lg:hidden"
+                >
+                    <X size={20} />
+                </button>
             </div>
 
             <nav
@@ -1351,100 +1074,19 @@ function Sidebar({
             >
                 {primaryNav.map((item) => {
                     const Icon = item.icon;
+                    const page = getNavPage(item.label);
 
-                    if (item.label === "Bookings") {
+                    if (page) {
                         return (
                             <button
                                 key={item.label}
                                 type="button"
-                                onClick={() => onNavigate("bookings")}
+                                onClick={() => onNavigate(page)}
                                 aria-current={
-                                    activePage === "bookings"
-                                        ? "page"
-                                        : undefined
+                                    activePage === page ? "page" : undefined
                                 }
                                 title={minimized ? item.label : undefined}
-                                className={navButtonClass(
-                                    activePage === "bookings",
-                                )}
-                            >
-                                <Icon size={22} className="shrink-0" />
-                                <span className={minimized ? "lg:hidden" : ""}>
-                                    {item.label}
-                                </span>
-                            </button>
-                        );
-                    }
-
-                    if (item.label === "User") {
-                        return (
-                            <button
-                                key={item.label}
-                                type="button"
-                                onClick={() => onNavigate("users")}
-                                aria-current={
-                                    activePage === "users" ? "page" : undefined
-                                }
-                                title={minimized ? item.label : undefined}
-                                className={navButtonClass(
-                                    activePage === "users",
-                                )}
-                            >
-                                <Icon size={22} className="shrink-0" />
-                                <span className={minimized ? "lg:hidden" : ""}>
-                                    {item.label}
-                                </span>
-                            </button>
-                        );
-                    }
-
-                    if (item.label === "Listings") {
-                        return (
-                            <button
-                                key={item.label}
-                                type="button"
-                                onClick={() => onNavigate("listings")}
-                                aria-current={
-                                    activePage === "listings"
-                                        ? "page"
-                                        : undefined
-                                }
-                                title={minimized ? item.label : undefined}
-                                className={navButtonClass(
-                                    activePage === "listings",
-                                )}
-                            >
-                                <Icon size={22} className="shrink-0" />
-                                <span className={minimized ? "lg:hidden" : ""}>
-                                    {item.label}
-                                </span>
-                            </button>
-                        );
-                    }
-
-                    if (
-                        item.label === "User Report" ||
-                        item.label === "Listing Report"
-                    ) {
-                        const reportPage: ActivePage =
-                            item.label === "User Report"
-                                ? "userReport"
-                                : "listingReport";
-
-                        return (
-                            <button
-                                key={item.label}
-                                type="button"
-                                onClick={() => onNavigate(reportPage)}
-                                aria-current={
-                                    activePage === reportPage
-                                        ? "page"
-                                        : undefined
-                                }
-                                title={minimized ? item.label : undefined}
-                                className={navButtonClass(
-                                    activePage === reportPage,
-                                )}
+                                className={navButtonClass(activePage === page)}
                             >
                                 <Icon size={22} className="shrink-0" />
                                 <span className={minimized ? "lg:hidden" : ""}>
@@ -1560,14 +1202,18 @@ function Topbar({
     return (
         <header className="sticky top-0 z-40 w-full bg-white text-slate-700 shadow-[0_6px_25px_rgba(15,23,42,0.1)] transition-shadow hover:shadow-[0_10px_35px_rgba(15,23,42,0.14)] dark:bg-gray-900 dark:text-gray-100 dark:shadow-[0_6px_25px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_10px_35px_rgba(0,0,0,0.6)]">
             <div className="relative flex h-16 items-center px-4 sm:px-6">
-                <button
-                    type="button"
-                    onClick={onMenuClick}
-                    aria-label="Open sidebar"
-                    className="cursor-pointer text-slate-500 transition-colors hover:text-slate-800 dark:text-gray-300 dark:hover:text-white lg:hidden"
-                >
-                    <Menu size={22} />
-                </button>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={onMenuClick}
+                        aria-label="Open sidebar"
+                        className="cursor-pointer text-slate-500 transition-colors hover:text-slate-800 dark:text-gray-300 dark:hover:text-white lg:hidden"
+                    >
+                        <Menu size={22} />
+                    </button>
+
+                    <StayFinderLogo />
+                </div>
 
                 <div className="absolute left-1/2 top-1/2 hidden w-full max-w-sm -translate-x-1/2 -translate-y-1/2 lg:block">
                     <SearchBar value={search} onChange={onSearchChange} />
@@ -1763,20 +1409,6 @@ function UserFormModal({
         const displayName = name || "Unnamed User";
         const initials = getInitials(displayName);
 
-        const roleIcon =
-            role === "Admin"
-                ? ShieldCheck
-                : role === "Advertiser"
-                    ? BriefcaseBusiness
-                    : UserRound;
-
-        const roleClass =
-            role === "Admin"
-                ? "text-indigo-600 dark:text-indigo-400"
-                : role === "Advertiser"
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-amber-600 dark:text-amber-400";
-
         onSave({
             id: initialUser?.id ?? Date.now(),
             name: displayName,
@@ -1787,8 +1419,8 @@ function UserFormModal({
             initials,
             avatar: avatarPreview,
             role,
-            roleIcon,
-            roleClass,
+            roleIcon: getRoleIcon(role),
+            roleClass: getRoleClass(role),
             status: initialUser?.status ?? "Active",
             verified: initialUser?.verified ?? false,
             verificationStatus: initialUser?.verificationStatus,
@@ -2324,8 +1956,8 @@ function DeleteUserModal({
                         className="mt-2 text-sm leading-6 text-slate-500 dark:text-gray-400"
                     >
                         Are you sure you want to delete{" "}
-                        <span className="font-semibold">{user.name}</span>?
-                        This action cannot be undone.
+                        <span className="font-semibold">{user.name}</span>? This
+                        action cannot be undone.
                     </p>
                 </div>
 
@@ -2340,6 +1972,76 @@ function DeleteUserModal({
                     <button
                         type="button"
                         onClick={() => onConfirm(user)}
+                        className="h-11 cursor-pointer rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body,
+    );
+}
+
+function ConfirmDeleteModal({
+                                title,
+                                message,
+                                onClose,
+                                onConfirm,
+                            }: {
+    title: string;
+    message: string;
+    onClose: () => void;
+    onConfirm: () => void;
+}) {
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
+        <div
+            className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
+            style={{ zIndex: 300000 }}
+            onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                    onClose();
+                }
+            }}
+        >
+            <div
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="confirm-delete-title"
+                aria-describedby="confirm-delete-description"
+                className="relative w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+            >
+                <div className="flex flex-col items-center text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
+                        <Trash2 size={22} />
+                    </span>
+                    <h2
+                        id="confirm-delete-title"
+                        className="mt-4 text-xl font-bold text-slate-800 dark:text-white"
+                    >
+                        {title}
+                    </h2>
+                    <p
+                        id="confirm-delete-description"
+                        className="mt-2 text-sm leading-6 text-slate-500 dark:text-gray-400"
+                    >
+                        {message}
+                    </p>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="h-11 cursor-pointer rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onConfirm}
                         className="h-11 cursor-pointer rounded-xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700"
                     >
                         Delete
@@ -2726,8 +2428,7 @@ function VerificationPage({
                                         {user.idType || "Not provided"}
                                     </td>
                                     <td className="px-4 py-4 text-slate-500 dark:text-gray-400">
-                                        {user.submittedAt ||
-                                            "Not provided"}
+                                        {user.submittedAt || "Not provided"}
                                     </td>
                                     <td className="px-4 py-4">
                                         <VerificationBadge status={status} />
@@ -2804,16 +2505,560 @@ function VerificationPage({
     );
 }
 
+function SwitchAccountPage({
+                               requests,
+                               users,
+                               onApprove,
+                               onReject,
+                               onDelete,
+                           }: {
+    requests: AccountSwitchRequest[];
+    users: UserRow[];
+    onApprove: (request: AccountSwitchRequest) => void;
+    onReject: (request: AccountSwitchRequest) => void;
+    onDelete: (request: AccountSwitchRequest) => void;
+}) {
+    return (
+        <main className="w-full min-w-0 p-4 sm:p-6">
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+                    Account switch requests
+                </h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
+                    Review when users requested to switch account type.
+                </p>
+            </div>
+
+            <section
+                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
+                {requests.length > 0 ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[1200px] text-left text-sm">
+                            <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
+                            <tr>
+                                <th className="px-6 py-4">User</th>
+                                <th className="px-4 py-4">
+                                    Current account
+                                </th>
+                                <th className="px-4 py-4">
+                                    Wants to switch to
+                                </th>
+                                <th className="px-4 py-4">Requested at</th>
+                                <th className="px-4 py-4">Status</th>
+                                <th className="px-6 py-4 text-right">
+                                    Action
+                                </th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {requests.map((request) => {
+                                const user = users.find(
+                                    (item) => item.id === request.userId,
+                                );
+                                const CurrentRoleIcon = getRoleIcon(
+                                    request.currentAccount,
+                                );
+                                const RequestedRoleIcon = getRoleIcon(
+                                    request.requestedAccount,
+                                );
+                                const statusLabel =
+                                    request.status.charAt(0).toUpperCase() +
+                                    request.status.slice(1);
+
+                                return (
+                                    <tr
+                                        key={request.id}
+                                        className="border-b border-gray-200 bg-white transition-all duration-200 hover:translate-x-1 hover:bg-gray-100 hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-900"
+                                    >
+                                        <td className="px-6 py-4">
+                                            {user ? (
+                                                <div className="flex items-center gap-3">
+                                                    <Avatar
+                                                        src={user.avatar}
+                                                        name={user.name}
+                                                        initials={
+                                                            user.initials
+                                                        }
+                                                        isAdmin={
+                                                            user.role ===
+                                                            "Admin"
+                                                        }
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <p className="font-semibold text-slate-800 dark:text-white">
+                                                            {user.name}
+                                                        </p>
+                                                        <p className="truncate text-xs text-slate-500 dark:text-gray-400">
+                                                            {user.email}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <span className="text-slate-500">
+                                                        Unknown user
+                                                    </span>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-4">
+                                            <div className="flex items-center gap-2">
+                                                <CurrentRoleIcon
+                                                    size={18}
+                                                    className={getRoleClass(
+                                                        request.currentAccount,
+                                                    )}
+                                                />
+                                                <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                        {request.currentAccount}
+                                                    </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-4">
+                                            <div className="flex items-center gap-2">
+                                                <RequestedRoleIcon
+                                                    size={18}
+                                                    className={getRoleClass(
+                                                        request.requestedAccount,
+                                                    )}
+                                                />
+                                                <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                        {request.requestedAccount}
+                                                    </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-4 text-slate-500 dark:text-gray-400">
+                                            {request.requestedAt}
+                                        </td>
+                                        <td className="px-4 py-4">
+                                                <span
+                                                    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${switchStatusStyles[request.status]}`}
+                                                >
+                                                    {statusLabel}
+                                                </span>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onApprove(request)
+                                                    }
+                                                    className="h-9 cursor-pointer rounded-lg border border-green-600 bg-green-100 px-3 text-xs font-semibold text-black transition hover:bg-green-200"
+                                                >
+                                                    Approve
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onReject(request)
+                                                    }
+                                                    className="h-9 cursor-pointer rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+                                                >
+                                                    Reject
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onDelete(request)
+                                                    }
+                                                    className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-red-300 bg-white px-3 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-950"
+                                                >
+                                                    <Trash2 size={14} />
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="px-6 py-12 text-center">
+                        <ArrowLeftRight
+                            size={32}
+                            className="mx-auto text-gray-400"
+                        />
+                        <p className="mt-4 text-sm font-medium text-slate-600 dark:text-gray-300">
+                            No account switch requests.
+                        </p>
+                    </div>
+                )}
+            </section>
+        </main>
+    );
+}
+
+function AnnouncementsPage({
+                               announcements,
+                               shownAnnouncementId,
+                               onAdd,
+                               onEdit,
+                               onDelete,
+                               onShow,
+                           }: {
+    announcements: AnnouncementItem[];
+    shownAnnouncementId: number | null;
+    onAdd: (message: string) => void;
+    onEdit: (id: number, message: string) => void;
+    onDelete: (id: number) => void;
+    onShow: (id: number) => void;
+}) {
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [viewingAnnouncement, setViewingAnnouncement] =
+        useState<AnnouncementItem | null>(null);
+    const [text, setText] = useState("");
+    const [error, setError] = useState("");
+
+    function handleOpenAdd() {
+        setEditingId(null);
+        setText("");
+        setError("");
+        setIsFormOpen(true);
+    }
+
+    function handleCloseForm() {
+        setIsFormOpen(false);
+        setEditingId(null);
+        setText("");
+        setError("");
+    }
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const message = text.trim();
+
+        if (!message) {
+            setError("Please write an announcement.");
+            return;
+        }
+
+        if (editingId === null) {
+            onAdd(message);
+        } else {
+            onEdit(editingId, message);
+        }
+
+        handleCloseForm();
+    }
+
+    function handleEdit(item: AnnouncementItem) {
+        setEditingId(item.id);
+        setText(item.message);
+        setError("");
+        setIsFormOpen(true);
+    }
+
+    function openAnnouncement(item: AnnouncementItem) {
+        setViewingAnnouncement(item);
+    }
+
+    return (
+        <main className="w-full min-w-0 p-4 sm:p-6">
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+                        Announcements
+                    </h1>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
+                        Add text announcements and choose one to show on the
+                        main page. Click a card to read the full announcement.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={handleOpenAdd}
+                    className={addButtonClass}
+                >
+                    <Plus size={18} />
+                    Add announcement
+                </button>
+            </div>
+
+            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-md dark:border-gray-600 dark:bg-gray-900">
+                <h2 className="text-lg font-bold text-slate-800 dark:text-white">
+                    Your announcements
+                </h2>
+
+                {announcements.length > 0 ? (
+                    <div
+                        className="mt-4 grid grid-cols-3 gap-4"
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns:
+                                "repeat(3, minmax(0, 1fr))",
+                            gridAutoRows: "16rem",
+                            gap: "1rem",
+                        }}
+                    >
+                        {announcements.map((item) => {
+                            const isShown = item.id === shownAnnouncementId;
+
+                            return (
+                                <article
+                                    key={item.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label="View full announcement"
+                                    onClick={() => openAnnouncement(item)}
+                                    onKeyDown={(event) => {
+                                        if (
+                                            event.target !==
+                                            event.currentTarget
+                                        ) {
+                                            return;
+                                        }
+
+                                        if (
+                                            event.key === "Enter" ||
+                                            event.key === " "
+                                        ) {
+                                            event.preventDefault();
+                                            openAnnouncement(item);
+                                        }
+                                    }}
+                                    style={{ height: "16rem" }}
+                                    className="flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-yellow-500 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-gray-600"
+                                >
+                                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                                        <div className="min-h-0 flex-1 overflow-hidden">
+                                            <p
+                                                className={`h-full min-w-0 overflow-hidden whitespace-pre-wrap break-words text-sm leading-5 ${
+                                                    isShown
+                                                        ? "text-green-700 dark:text-green-400"
+                                                        : "text-slate-700 dark:text-gray-200"
+                                                }`}
+                                            >
+                                                {item.message}
+                                            </p>
+                                        </div>
+
+                                        <p className="mt-2 shrink-0 text-xs text-slate-500 dark:text-gray-400">
+                                            {item.createdAt}
+                                        </p>
+                                    </div>
+
+                                    <div
+                                        className="mt-3 flex shrink-0 flex-wrap gap-2"
+                                        onClick={(event) =>
+                                            event.stopPropagation()
+                                        }
+                                        onKeyDown={(event) =>
+                                            event.stopPropagation()
+                                        }
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => handleEdit(item)}
+                                            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                        >
+                                            <Pencil size={14} />
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onDelete(item.id)}
+                                            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white transition hover:bg-red-700"
+                                        >
+                                            <Trash2 size={14} />
+                                            Delete
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onShow(item.id)}
+                                            className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                        >
+                                            <Eye size={14} />
+                                            {isShown
+                                                ? "Remove from main page"
+                                                : "Show on main page"}
+                                        </button>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="py-12 text-center">
+                        <Megaphone
+                            size={32}
+                            className="mx-auto text-gray-400"
+                        />
+                        <p className="mt-4 text-sm font-medium text-slate-600 dark:text-gray-300">
+                            No announcements yet.
+                        </p>
+                    </div>
+                )}
+            </section>
+
+            {isFormOpen && typeof document !== "undefined"
+                ? createPortal(
+                    <div
+                        className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/50 p-4"
+                        onClick={(event) => {
+                            if (event.target === event.currentTarget) {
+                                handleCloseForm();
+                            }
+                        }}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="announcement-form-title"
+                            className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        >
+                            <div className="flex items-center justify-between gap-4">
+                                <h2
+                                    id="announcement-form-title"
+                                    className="text-lg font-bold text-slate-800 dark:text-white"
+                                >
+                                    {editingId === null
+                                        ? "Add announcement"
+                                        : "Edit announcement"}
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={handleCloseForm}
+                                    aria-label="Close announcement form"
+                                    className="cursor-pointer rounded-full p-2 text-slate-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+
+                            <form
+                                onSubmit={handleSubmit}
+                                className="mt-4 space-y-3"
+                            >
+                                {error && (
+                                    <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+                                        {error}
+                                    </p>
+                                )}
+
+                                <textarea
+                                    value={text}
+                                    onChange={(event) =>
+                                        setText(event.target.value)
+                                    }
+                                    rows={5}
+                                    autoFocus
+                                    placeholder="Write your announcement..."
+                                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none focus:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                                />
+
+                                <div className="flex justify-end gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleCloseForm}
+                                        className="h-11 cursor-pointer rounded-xl border border-gray-300 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className={addButtonClass}
+                                    >
+                                        {editingId === null
+                                            ? "Add announcement"
+                                            : "Save changes"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>,
+                    document.body,
+                )
+                : null}
+
+            {viewingAnnouncement && typeof document !== "undefined"
+                ? createPortal(
+                    <div
+                        className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
+                        style={{ zIndex: 200000, overflow: "hidden" }}
+                        onClick={(event) => {
+                            if (event.target === event.currentTarget) {
+                                setViewingAnnouncement(null);
+                            }
+                        }}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="view-announcement-title"
+                            style={{ maxHeight: "60vh" }}
+                            className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        >
+                            <div className="flex shrink-0 items-start justify-between gap-4">
+                                <div>
+                                    <h2
+                                        id="view-announcement-title"
+                                        className="text-base font-bold text-slate-800 dark:text-white"
+                                    >
+                                        Announcement
+                                    </h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                                        {viewingAnnouncement.createdAt}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setViewingAnnouncement(null)
+                                    }
+                                    aria-label="Close full announcement"
+                                    className="cursor-pointer rounded-full p-1 text-slate-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                >
+                                    <X size={16} />
+                                </button>
+                            </div>
+
+                            <p
+                                className="mt-3 min-h-0 flex-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-gray-200"
+                                style={{
+                                    maxHeight: "35vh",
+                                    overflowY: "auto",
+                                    overscrollBehavior: "contain",
+                                }}
+                            >
+                                {viewingAnnouncement.message}
+                            </p>
+
+                            <div className="mt-4 flex shrink-0 justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setViewingAnnouncement(null)
+                                    }
+                                    className="h-10 cursor-pointer rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>,
+                    document.body,
+                )
+                : null}
+        </main>
+    );
+}
+
 function ReportActionsMenu({
                                report,
                                title,
                                users,
                                onViewUser,
+                               onDelete,
                            }: {
     report: ReportRow;
     title: "User Report" | "Listing Report";
     users: UserRow[];
     onViewUser: (user: UserRow) => void;
+    onDelete: (report: ReportRow) => void;
 }) {
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -2890,7 +3135,17 @@ function ReportActionsMenu({
 
     return (
         <>
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-2">
+                <button
+                    type="button"
+                    aria-label={`Delete report ${report.id}`}
+                    title="Delete report"
+                    onClick={() => onDelete(report)}
+                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 transition hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-400 dark:hover:bg-red-900"
+                >
+                    <Trash2 size={17} />
+                </button>
+
                 <button
                     ref={buttonRef}
                     type="button"
@@ -3026,11 +3281,13 @@ function ReportsPage({
                          reports,
                          users,
                          onViewUser,
+                         onDelete,
                      }: {
     title: "User Report" | "Listing Report";
     reports: ReportRow[];
     users: UserRow[];
     onViewUser: (user: UserRow) => void;
+    onDelete: (report: ReportRow) => void;
 }) {
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -3133,6 +3390,7 @@ function ReportsPage({
                                         title={title}
                                         users={users}
                                         onViewUser={onViewUser}
+                                        onDelete={onDelete}
                                     />
                                 </td>
                             </tr>
@@ -3192,1089 +3450,534 @@ function ReportsPage({
     );
 }
 
-function ListingFormModal({
-                              mode,
-                              listing,
-                              onClose,
-                              onSave,
+function PaginationFooter({
+                              page,
+                              totalPages,
+                              firstRow,
+                              lastRow,
+                              total,
+                              onPageChange,
                           }: {
-    mode: "add" | "edit";
-    listing?: DashboardListing;
-    onClose: () => void;
-    onSave: (listing: DashboardListing) => void;
+    page: number;
+    totalPages: number;
+    firstRow: number;
+    lastRow: number;
+    total: number;
+    onPageChange: (page: number) => void;
 }) {
-    const [form, setForm] = useState<ListingFormState>(() =>
-        getListingForm(listing),
-    );
-    const [error, setError] = useState("");
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    function updateFormField<K extends keyof ListingFormState>(
-        field: K,
-        value: ListingFormState[K],
-    ) {
-        setForm((current) => ({ ...current, [field]: value }));
-    }
-
-    function toggleAmenity(amenity: string) {
-        setForm((current) => ({
-            ...current,
-            amenities: current.amenities.includes(amenity)
-                ? current.amenities.filter((item) => item !== amenity)
-                : [...current.amenities, amenity],
-        }));
-    }
-
-    async function handleMainImageChange(
-        event: ChangeEvent<HTMLInputElement>,
-    ) {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-
-        if (!file) return;
-
-        if (file.type && !file.type.startsWith("image/")) {
-            setError("Please choose an image file for the main image.");
-            return;
-        }
-
-        try {
-            const image = await readImageFile(file);
-            updateFormField("image", image);
-            setError("");
-        } catch {
-            setError("The image could not be read. Please try another one.");
-        }
-    }
-
-    async function handleAdditionalImagesChange(
-        event: ChangeEvent<HTMLInputElement>,
-    ) {
-        const files = Array.from(event.target.files ?? []);
-        event.target.value = "";
-
-        if (files.length === 0) return;
-
-        if (
-            files.some(
-                (file) => file.type && !file.type.startsWith("image/"),
-            )
-        ) {
-            setError("Only image files are accepted for other images.");
-            return;
-        }
-
-        try {
-            const images = await Promise.all(
-                files.map((file) => readImageFile(file)),
-            );
-
-            setForm((current) => ({
-                ...current,
-                images: [...current.images, ...images],
-            }));
-            setError("");
-        } catch {
-            setError("One of the images could not be read.");
-        }
-    }
-
-    function removeAdditionalImage(indexToRemove: number) {
-        setForm((current) => ({
-            ...current,
-            images: current.images.filter(
-                (_, index) => index !== indexToRemove,
-            ),
-        }));
-    }
-
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-
-        const title = form.title.trim();
-        const location = form.location.trim();
-        const priceAmount = getPriceAmount(form.price);
-        const image = form.image.trim();
-
-        if (!title || !location || !priceAmount) {
-            setError("Please complete the title, location and price.");
-            return;
-        }
-
-        if (!image) {
-            setError("Please add a main image for your listing.");
-            return;
-        }
-
-        onSave({
-            id: listing?.id ?? Date.now(),
-            title,
-            category: form.category,
-            location,
-            details:
-                form.details.trim() || "No additional details provided",
-            price: formatPrice(priceAmount),
-            pricePeriod: form.pricePeriod,
-            availability: form.availability,
-            gender: form.gender,
-            amenities: [...form.amenities],
-            image,
-            images: [...form.images],
-            ownerName: listing?.ownerName ?? "Admin",
-        });
-    }
-
-    if (!mounted || typeof document === "undefined") return null;
-
-    return createPortal(
-        <div
-            className="fixed inset-0 z-[100000] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-            style={{ zIndex: 100000 }}
-            onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                    onClose();
-                }
-            }}
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="listing-form-title"
-                className="relative my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
-            >
-                <div className="flex items-center justify-between gap-4">
-                    <h2
-                        id="listing-form-title"
-                        className="text-lg font-bold text-slate-800 dark:text-white"
-                    >
-                        {mode === "add" ? "Add new listing" : "Edit listing"}
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close listing form"
-                        className="cursor-pointer rounded-full p-2 text-slate-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-                    {error && (
-                        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-                            {error}
-                        </p>
-                    )}
-
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                        Listing title
-                        <input
-                            value={form.title}
-                            onChange={(event) =>
-                                updateFormField(
-                                    "title",
-                                    event.target.value,
-                                )
-                            }
-                            placeholder="e.g. Peaceful House in East Legon"
-                            className={`mt-1.5 ${listingInputClass}`}
-                        />
-                    </label>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Category
-                            <select
-                                value={form.category}
-                                onChange={(event) =>
-                                    updateFormField(
-                                        "category",
-                                        event.target
-                                            .value as ListingCategory,
-                                    )
-                                }
-                                className={`mt-1.5 ${listingInputClass}`}
-                            >
-                                <option value="Houses">Houses</option>
-                                <option value="Hostels">Hostels</option>
-                            </select>
-                        </label>
-
-                        <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Gender preference
-                            <select
-                                value={form.gender}
-                                onChange={(event) =>
-                                    updateFormField(
-                                        "gender",
-                                        event.target
-                                            .value as GenderPreference,
-                                    )
-                                }
-                                className={`mt-1.5 ${listingInputClass}`}
-                            >
-                                <option value="Male only">Male only</option>
-                                <option value="Female only">
-                                    Female only
-                                </option>
-                                <option value="Male & Female">
-                                    Male & Female
-                                </option>
-                            </select>
-                        </label>
-                    </div>
-
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                        Location
-                        <input
-                            value={form.location}
-                            onChange={(event) =>
-                                updateFormField(
-                                    "location",
-                                    event.target.value,
-                                )
-                            }
-                            placeholder="e.g. East Legon, Accra"
-                            className={`mt-1.5 ${listingInputClass}`}
-                        />
-                    </label>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Price
-                            <input
-                                value={form.price}
-                                onChange={(event) =>
-                                    updateFormField(
-                                        "price",
-                                        formatAmount(event.target.value),
-                                    )
-                                }
-                                placeholder="850"
-                                inputMode="decimal"
-                                className={`mt-1.5 ${listingInputClass}`}
-                            />
-                        </label>
-
-                        <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Period
-                            <select
-                                value={form.pricePeriod}
-                                onChange={(event) =>
-                                    updateFormField(
-                                        "pricePeriod",
-                                        event.target.value,
-                                    )
-                                }
-                                className={`mt-1.5 ${listingInputClass}`}
-                            >
-                                <option value="per day">per day</option>
-                                <option value="per week">per week</option>
-                                <option value="per month">per month</option>
-                                <option value="per year">per year</option>
-                                <option value="per academic year">
-                                    per academic year
-                                </option>
-                            </select>
-                        </label>
-                    </div>
-
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                        Availability
-                        <select
-                            value={form.availability}
-                            onChange={(event) =>
-                                updateFormField(
-                                    "availability",
-                                    event.target
-                                        .value as ListingAvailability,
-                                )
-                            }
-                            className={`mt-1.5 ${listingInputClass}`}
-                        >
-                            <option value="Available now">
-                                Available now
-                            </option>
-                            <option value="Fully booked">
-                                Fully booked
-                            </option>
-                        </select>
-                    </label>
-
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-gray-200">
-                        Details
-                        <textarea
-                            value={form.details}
-                            onChange={(event) =>
-                                updateFormField(
-                                    "details",
-                                    event.target.value,
-                                )
-                            }
-                            placeholder="e.g. 2 bedrooms · 2 beds · 2 baths"
-                            rows={3}
-                            className={`mt-1.5 ${listingInputClass}`}
-                        />
-                    </label>
-
-                    <fieldset>
-                        <legend className="text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Amenities
-                        </legend>
-                        <div className="mt-2 grid grid-cols-2 gap-2">
-                            {amenityOptions.map((amenity) => {
-                                const isSelected =
-                                    form.amenities.includes(amenity);
-
-                                return (
-                                    <label
-                                        key={amenity}
-                                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                                            isSelected
-                                                ? "border-gray-900 bg-gray-100 dark:border-white dark:bg-gray-800"
-                                                : "border-gray-300 dark:border-gray-700"
-                                        }`}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={isSelected}
-                                            onChange={() =>
-                                                toggleAmenity(amenity)
-                                            }
-                                            className="h-4 w-4 shrink-0 accent-gray-900"
-                                        />
-                                        <span>{amenity}</span>
-                                    </label>
-                                );
-                            })}
-                        </div>
-                    </fieldset>
-
-                    <div>
-                        <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Main image
-                        </p>
-                        {form.image && (
-                            <img
-                                src={form.image}
-                                alt="Main listing preview"
-                                className="mt-2 block h-32 w-32 rounded-xl object-cover object-center"
-                            />
-                        )}
-                        <label
-                            htmlFor="dashboard-main-image-upload"
-                            className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 px-3 py-2.5 text-sm font-semibold transition hover:border-gray-900 dark:border-gray-700 dark:hover:border-gray-400"
-                        >
-                            <Upload size={17} />
-                            {form.image
-                                ? "Change main image"
-                                : "Upload main image"}
-                        </label>
-                        <input
-                            id="dashboard-main-image-upload"
-                            type="file"
-                            accept="image/*"
-                            onChange={handleMainImageChange}
-                            className="hidden"
-                        />
-                    </div>
-
-                    <div>
-                        <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">
-                            Other images
-                        </p>
-
-                        {form.images.length > 0 && (
-                            <div className="mt-2 grid grid-cols-3 gap-2">
-                                {form.images.map((image, index) => (
-                                    <div
-                                        key={`${index}-${image.length}`}
-                                        className="relative w-full overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-700"
-                                        style={{ aspectRatio: "1 / 1" }}
-                                    >
-                                        <img
-                                            src={image}
-                                            alt={`Additional listing ${index + 1}`}
-                                            className="absolute inset-0 block h-full w-full object-cover object-center"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                removeAdditionalImage(index)
-                                            }
-                                            aria-label={`Remove image ${index + 1}`}
-                                            className="absolute right-1 top-1 z-10 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white"
-                                        >
-                                            <X size={12} />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        <label
-                            htmlFor="dashboard-additional-images-upload"
-                            className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 px-3 py-2.5 text-sm font-semibold transition hover:border-gray-900 dark:border-gray-700 dark:hover:border-gray-400"
-                        >
-                            <Upload size={17} />
-                            Add other images
-                        </label>
-                        <input
-                            id="dashboard-additional-images-upload"
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={handleAdditionalImagesChange}
-                            className="hidden"
-                        />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-1">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
-                        >
-                            Cancel
-                        </button>
-                        <button type="submit" className={addButtonClass}>
-                            {mode === "add"
-                                ? "Publish listing"
-                                : "Save changes"}
-                        </button>
-                    </div>
-                </form>
+    return (
+        <div className="flex flex-col gap-3 px-6 py-4 text-sm text-slate-500 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-4">
+                <span>Rows per page: {rowsPerPage}</span>
+                <span>
+                    {firstRow}–{lastRow} of {total}
+                </span>
             </div>
-        </div>,
-        document.body,
-    );
-}
 
-function DeleteListingModal({
-                                listing,
-                                onClose,
-                                onConfirm,
-                            }: {
-    listing: DashboardListing;
-    onClose: () => void;
-    onConfirm: () => void;
-}) {
-    if (typeof document === "undefined") return null;
-
-    return createPortal(
-        <div
-            className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/50 p-4"
-            style={{ zIndex: 100000 }}
-            onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                    onClose();
-                }
-            }}
-        >
-            <div
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="delete-listing-title"
-                className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
-            >
-                <h2
-                    id="delete-listing-title"
-                    className="text-lg font-bold text-slate-800 dark:text-white"
+            <div className="flex items-center gap-2">
+                <button
+                    type="button"
+                    aria-label="Previous page"
+                    onClick={() => onPageChange(Math.max(1, page - 1))}
+                    disabled={page === 1}
+                    className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
                 >
-                    Delete listing
-                </h2>
-                <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                    This will permanently remove {listing.title}. This action
-                    cannot be undone.
-                </p>
-                <div className="mt-5 flex justify-end gap-2">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onConfirm}
-                        className="cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                    >
-                        Delete listing
-                    </button>
-                </div>
+                    <ChevronLeft size={18} />
+                </button>
+                <button
+                    type="button"
+                    aria-label="Next page"
+                    onClick={() =>
+                        onPageChange(Math.min(totalPages, page + 1))
+                    }
+                    disabled={page === totalPages}
+                    className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                    <ChevronRight size={18} />
+                </button>
             </div>
-        </div>,
-        document.body,
+        </div>
     );
 }
 
-function DashboardListingCard({
-                                  listing,
-                                  onEdit,
-                                  onMarkAvailable,
-                                  onDelete,
-                              }: {
-    listing: DashboardListing;
-    onEdit: (listing: DashboardListing) => void;
-    onMarkAvailable: (listing: DashboardListing) => void;
-    onDelete: (listing: DashboardListing) => void;
-}) {
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [menuPosition, setMenuPosition] = useState<{
-        top: number;
-        left: number;
-    } | null>(null);
-    const menuButtonRef = useRef<HTMLButtonElement>(null);
-    const menuRef = useRef<HTMLDivElement>(null);
-    const isAvailable = listing.availability === "Available now";
+type TableActionItem = {
+    label: string;
+    icon: typeof Eye;
+    onClick: () => void;
+    className?: string;
+};
 
-    function closeMenu() {
-        setIsMenuOpen(false);
-        setMenuPosition(null);
+function TableActionsMenu({
+                              label,
+                              items,
+                          }: {
+    label: string;
+    items: TableActionItem[];
+}) {
+    const [open, setOpen] = useState(false);
+    const [position, setPosition] = useState({ top: 0, left: 0 });
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    function toggleMenu() {
+        if (!open) {
+            const rect = buttonRef.current?.getBoundingClientRect();
+
+            if (rect) {
+                const menuWidth = 176;
+                const menuHeight = items.length * 40 + 16;
+                const left = Math.max(
+                    8,
+                    Math.min(
+                        rect.right - menuWidth,
+                        window.innerWidth - menuWidth - 8,
+                    ),
+                );
+                const top =
+                    rect.bottom + menuHeight > window.innerHeight
+                        ? Math.max(8, rect.top - menuHeight)
+                        : rect.bottom;
+
+                setPosition({ top, left });
+            }
+        }
+
+        setOpen((current) => !current);
     }
 
     useEffect(() => {
-        if (!isMenuOpen) return;
+        if (!open) return;
 
-        function handleOutsideClick(event: globalThis.MouseEvent) {
+        function handlePointerDown(event: globalThis.MouseEvent) {
             const target = event.target as Node;
 
-            if (
-                menuButtonRef.current?.contains(target) ||
-                menuRef.current?.contains(target)
-            ) {
-                return;
-            }
+            if (buttonRef.current?.contains(target)) return;
+            if (menuRef.current?.contains(target)) return;
 
-            closeMenu();
+            setOpen(false);
         }
 
-        function handleEscape(event: KeyboardEvent) {
-            if (event.key === "Escape") {
-                closeMenu();
-            }
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") setOpen(false);
         }
 
         function handleViewportChange() {
-            closeMenu();
+            setOpen(false);
         }
 
-        document.addEventListener("mousedown", handleOutsideClick);
-        document.addEventListener("keydown", handleEscape);
-        window.addEventListener("resize", handleViewportChange);
+        document.addEventListener("mousedown", handlePointerDown);
+        document.addEventListener("keydown", handleKeyDown);
         window.addEventListener("scroll", handleViewportChange, true);
+        window.addEventListener("resize", handleViewportChange);
 
         return () => {
-            document.removeEventListener(
-                "mousedown",
-                handleOutsideClick,
-            );
-            document.removeEventListener("keydown", handleEscape);
+            document.removeEventListener("mousedown", handlePointerDown);
+            document.removeEventListener("keydown", handleKeyDown);
+            window.removeEventListener("scroll", handleViewportChange, true);
             window.removeEventListener("resize", handleViewportChange);
-            window.removeEventListener(
-                "scroll",
-                handleViewportChange,
-                true,
-            );
         };
-    }, [isMenuOpen]);
-
-    function toggleMenu() {
-        if (isMenuOpen) {
-            closeMenu();
-            return;
-        }
-
-        const button = menuButtonRef.current;
-
-        if (!button) return;
-
-        const rect = button.getBoundingClientRect();
-        const menuWidth = 224;
-        const menuHeight = 176;
-        const viewportMargin = 8;
-
-        const left = Math.max(
-            viewportMargin,
-            Math.min(
-                rect.right - menuWidth,
-                window.innerWidth - menuWidth - viewportMargin,
-            ),
-        );
-
-        const belowTop = rect.bottom;
-        const aboveTop = rect.top - menuHeight;
-        const fitsBelow =
-            belowTop + menuHeight <=
-            window.innerHeight - viewportMargin;
-        const fitsAbove = aboveTop >= viewportMargin;
-        const maxTop = Math.max(
-            viewportMargin,
-            window.innerHeight - menuHeight - viewportMargin,
-        );
-
-        const top = fitsBelow
-            ? belowTop
-            : fitsAbove
-                ? aboveTop
-                : Math.min(
-                    Math.max(belowTop, viewportMargin),
-                    maxTop,
-                );
-
-        setMenuPosition({ top, left });
-        setIsMenuOpen(true);
-    }
-
-    const menuItemClass =
-        "flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-gray-100 dark:hover:bg-gray-800";
+    }, [open]);
 
     return (
-        <article className="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none dark:border-gray-700 dark:bg-gray-900">
-            <Link
-                href={`/properties/${listing.id}`}
-                aria-label={`View ${listing.title}`}
-                className="relative block w-full shrink-0 overflow-hidden rounded-t-2xl bg-gray-200 dark:bg-gray-700"
-                style={{ aspectRatio: "3 / 2" }}
-            >
-                <img
-                    src={listing.image || fallbackListingImage}
-                    alt={listing.title}
-                    className="absolute inset-0 h-full w-full object-cover object-center"
-                />
-                {listing.images.length > 0 && (
-                    <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-1 text-xs font-semibold text-white">
-                        +{listing.images.length} more
-                    </span>
-                )}
-            </Link>
-
-            <div className="flex min-w-0 flex-1 flex-col p-3">
-                <div className="flex min-w-0 items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            {listing.category}
-                        </p>
-                        <h3 className="mt-1 truncate text-lg font-bold">
-                            {listing.title}
-                        </h3>
-                    </div>
-
-                    <span
-                        className="inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
-                        style={{
-                            backgroundColor: isAvailable
-                                ? "#dcfce7"
-                                : "#fee2e2",
-                            color: isAvailable ? "#15803d" : "#b91c1c",
-                        }}
-                    >
-                        {listing.availability}
-                    </span>
-                </div>
-
-                <p className="mt-1 flex items-center gap-1 truncate text-sm text-gray-500 dark:text-gray-400">
-                    <MapPin size={13} className="shrink-0" />
-                    {listing.location}
-                </p>
-
-                <p className="mt-2 truncate text-sm text-gray-500 dark:text-gray-400">
-                    {listing.details}
-                </p>
-
-                <p className="mt-1 flex items-center gap-1 truncate text-sm text-gray-500 dark:text-gray-400">
-                    <UserRound size={13} className="shrink-0" />
-                    {listing.gender}
-                </p>
-
-                <p className="mt-1 flex items-center gap-1 truncate text-sm font-medium text-gray-600 dark:text-gray-300">
-                    <UserCheck size={13} className="shrink-0" />
-                    Posted by {listing.ownerName}
-                </p>
-
-                {listing.amenities.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                        {listing.amenities.slice(0, 2).map((amenity) => (
-                            <span
-                                key={amenity}
-                                className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
-                            >
-                                {amenity}
-                            </span>
-                        ))}
-                        {listing.amenities.length > 2 && (
-                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                                +{listing.amenities.length - 2}
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-3">
-                    <p className="min-w-0 text-base">
-                        <span className="font-bold">
-                            {formatPrice(listing.price)}
-                        </span>{" "}
-                        <span className="text-sm text-gray-500 dark:text-gray-400">
-                            {listing.pricePeriod}
-                        </span>
-                    </p>
-
-                    <div className="relative shrink-0">
-                        <button
-                            ref={menuButtonRef}
-                            type="button"
-                            onClick={toggleMenu}
-                            aria-label="Listing actions"
-                            aria-haspopup="menu"
-                            aria-expanded={isMenuOpen}
-                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-gray-300 text-gray-600 transition hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                        >
-                            <MoreHorizontal size={18} />
-                        </button>
-
-                        {isMenuOpen &&
-                        menuPosition &&
-                        typeof document !== "undefined"
-                            ? createPortal(
-                                <div
-                                    ref={menuRef}
-                                    role="menu"
-                                    className="fixed z-[9999] w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
-                                    style={{
-                                        top: menuPosition.top,
-                                        left: menuPosition.left,
-                                    }}
-                                >
-                                    <Link
-                                        href={`/properties/${listing.id}`}
-                                        role="menuitem"
-                                        onClick={closeMenu}
-                                        className={menuItemClass}
-                                    >
-                                        <LayoutGrid
-                                            size={15}
-                                            className="shrink-0"
-                                        />
-                                        View listing
-                                    </Link>
-
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            closeMenu();
-                                            onEdit(listing);
-                                        }}
-                                        className={menuItemClass}
-                                    >
-                                        <Pencil
-                                            size={15}
-                                            className="shrink-0"
-                                        />
-                                        Edit
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            closeMenu();
-                                            onMarkAvailable(listing);
-                                        }}
-                                        className={menuItemClass}
-                                    >
-                                        <Clock
-                                            size={15}
-                                            className="shrink-0"
-                                        />
-                                        Mark available
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                            closeMenu();
-                                            onDelete(listing);
-                                        }}
-                                        className={`${menuItemClass} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`}
-                                    >
-                                        <Trash2
-                                            size={15}
-                                            className="shrink-0"
-                                        />
-                                        Delete
-                                    </button>
-                                </div>,
-                                document.body,
-                            )
-                            : null}
-                    </div>
-                </div>
-            </div>
-        </article>
-    );
-}
-
-function DashboardListingsPage({
-                                   initialListings,
-                               }: {
-    initialListings: DashboardListing[];
-}) {
-    const [listings, setListings] = useState<DashboardListing[]>(
-        initialListings,
-    );
-    const [modalType, setModalType] = useState<ListingModalType>(null);
-    const [editingId, setEditingId] = useState<number | null>(null);
-    const [categoryFilter, setCategoryFilter] = useState("");
-    const [availabilityFilter, setAvailabilityFilter] = useState("");
-    const [toast, setToast] = useState<{
-        type: ToastType;
-        message: string;
-    } | null>(null);
-
-    const editingListing = listings.find(
-        (listing) => listing.id === editingId,
-    );
-
-    const filteredListings = listings.filter((listing) => {
-        const matchesCategory =
-            !categoryFilter || listing.category === categoryFilter;
-
-        const matchesAvailability =
-            !availabilityFilter ||
-            listing.availability === availabilityFilter;
-
-        return matchesCategory && matchesAvailability;
-    });
-
-    useEffect(() => {
-        if (!toast) return;
-
-        const timeout = window.setTimeout(() => {
-            setToast(null);
-        }, 3000);
-
-        return () => window.clearTimeout(timeout);
-    }, [toast]);
-
-    function closeModal() {
-        setModalType(null);
-        setEditingId(null);
-    }
-
-    function openAddModal() {
-        setEditingId(null);
-        setModalType("add");
-    }
-
-    function openEditModal(listing: DashboardListing) {
-        setEditingId(listing.id);
-        setModalType("edit");
-    }
-
-    function openDeleteModal(listing: DashboardListing) {
-        setEditingId(listing.id);
-        setModalType("delete");
-    }
-
-    function handleSaveListing(savedListing: DashboardListing) {
-        if (modalType === "edit") {
-            setListings((current) =>
-                current.map((listing) =>
-                    listing.id === savedListing.id
-                        ? savedListing
-                        : listing,
-                ),
-            );
-            setToast({
-                type: "success",
-                message: "Listing updated successfully.",
-            });
-        } else {
-            setListings((current) => [savedListing, ...current]);
-            setToast({
-                type: "success",
-                message: "Listing added successfully.",
-            });
-        }
-
-        closeModal();
-    }
-
-    function handleDeleteListing() {
-        if (editingId === null) return;
-
-        const listingToDelete = listings.find(
-            (listing) => listing.id === editingId,
-        );
-
-        setListings((current) =>
-            current.filter((listing) => listing.id !== editingId),
-        );
-        closeModal();
-        setToast({
-            type: "success",
-            message: `${
-                listingToDelete?.title ?? "Listing"
-            } was deleted.`,
-        });
-    }
-
-    function handleMarkAvailable(listing: DashboardListing) {
-        setListings((current) =>
-            current.map((item) =>
-                item.id === listing.id
-                    ? { ...item, availability: "Available now" }
-                    : item,
-            ),
-        );
-        setToast({
-            type: "success",
-            message: `${listing.title} is now available.`,
-        });
-    }
-
-    function clearListingFilters() {
-        setCategoryFilter("");
-        setAvailabilityFilter("");
-    }
-
-    return (
-        <main className="w-full min-w-0 p-4 sm:p-6">
-            {toast && (
-                <Toast
-                    type={toast.type}
-                    message={toast.message}
-                    onClose={() => setToast(null)}
-                />
-            )}
-
-            {modalType === "add" && (
-                <ListingFormModal
-                    mode="add"
-                    onClose={closeModal}
-                    onSave={handleSaveListing}
-                />
-            )}
-
-            {modalType === "edit" && editingListing && (
-                <ListingFormModal
-                    mode="edit"
-                    listing={editingListing}
-                    onClose={closeModal}
-                    onSave={handleSaveListing}
-                />
-            )}
-
-            {modalType === "delete" && editingListing && (
-                <DeleteListingModal
-                    listing={editingListing}
-                    onClose={closeModal}
-                    onConfirm={handleDeleteListing}
-                />
-            )}
-
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-                        Listings
-                    </h1>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
-                        Add, edit and manage listings.
-                    </p>
-                </div>
-
+        <>
+            <div className="flex justify-end">
                 <button
+                    ref={buttonRef}
                     type="button"
-                    onClick={openAddModal}
-                    className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-yellow-400 px-5 text-sm font-bold text-gray-900 shadow-md transition hover:bg-yellow-500 hover:shadow-lg"
+                    aria-label={label}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    onClick={toggleMenu}
+                    className={actionIconButtonClass}
                 >
-                    <Plus size={18} />
-                    Add New Listing
+                    <MoreVertical size={17} />
                 </button>
             </div>
 
-            <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-md dark:border-gray-600 dark:bg-gray-900">
-                <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                    Filters
-                </h2>
+            {open && typeof document !== "undefined"
+                ? createPortal(
+                    <div
+                        ref={menuRef}
+                        role="menu"
+                        aria-label={label}
+                        style={position}
+                        className="fixed z-[100] w-44 rounded-xl border border-gray-300 bg-white p-2 shadow-xl dark:border-gray-600 dark:bg-gray-900"
+                    >
+                        <div className="space-y-1">
+                            {items.map((item) => {
+                                const Icon = item.icon;
 
-                <div className="mt-4 flex flex-nowrap gap-5 overflow-x-auto">
-                    <div className="min-w-[260px] flex-1">
-                        <FilterSelect
-                            value={categoryFilter}
-                            onChange={setCategoryFilter}
-                            placeholder="Select Category"
-                            options={["Houses", "Hostels"]}
-                        />
-                    </div>
+                                return (
+                                    <button
+                                        key={item.label}
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                            setOpen(false);
+                                            item.onClick();
+                                        }}
+                                        className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                                            item.className ??
+                                            "text-slate-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                                        }`}
+                                    >
+                                        <Icon size={16} />
+                                        {item.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>,
+                    document.body,
+                )
+                : null}
+        </>
+    );
+}
 
-                    <div className="min-w-[260px] flex-1">
-                        <FilterSelect
-                            value={availabilityFilter}
-                            onChange={setAvailabilityFilter}
-                            placeholder="Select Availability"
-                            options={["Available now", "Fully booked"]}
-                        />
-                    </div>
+function ListingsPage({
+                          listings,
+                          onDelete,
+                          onToggleVisibility,
+                      }: {
+    listings: ListingRow[];
+    onDelete: (listing: ListingRow) => void;
+    onToggleVisibility: (listing: ListingRow) => void;
+}) {
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(listings.length / rowsPerPage),
+    );
+    const page = Math.min(currentPage, totalPages);
+    const paginatedListings = listings.slice(
+        (page - 1) * rowsPerPage,
+        page * rowsPerPage,
+    );
+    const firstRow =
+        listings.length === 0 ? 0 : (page - 1) * rowsPerPage + 1;
+    const lastRow = Math.min(page * rowsPerPage, listings.length);
+
+    return (
+        <main className="w-full min-w-0 p-4 sm:p-6">
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+                    Listings
+                </h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
+                    Review all houses and hostels listed on StayFinder.
+                </p>
+            </div>
+
+            <section
+                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[1200px] text-left text-sm">
+                        <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
+                        <tr>
+                            <th className="px-6 py-4">Listing</th>
+                            <th className="px-4 py-4">Owner</th>
+                            <th className="px-4 py-4">Category</th>
+                            <th className="px-4 py-4">Location</th>
+                            <th className="px-4 py-4">Price</th>
+                            <th className="px-4 py-4">Availability</th>
+                            <th className="px-6 py-4 text-right">
+                                Action
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {paginatedListings.map((listing) => (
+                            <tr
+                                key={listing.id}
+                                className="border-b border-gray-200 bg-white transition-all duration-200 hover:translate-x-1 hover:bg-gray-100 hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-900"
+                            >
+                                <td className="px-6 py-4">
+                                    <div className="flex items-center gap-3">
+                                        <img
+                                            src={listing.image}
+                                            alt={listing.title}
+                                            className="h-12 w-16 shrink-0 rounded-xl object-cover"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-slate-800 dark:text-white">
+                                                {listing.title}
+                                            </p>
+                                            <p className="text-xs text-slate-500 dark:text-gray-400">
+                                                Listing #{listing.id}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-4">
+                                    <div className="flex items-center gap-2">
+                                        <Avatar
+                                            src={listing.ownerAvatar}
+                                            name={listing.owner}
+                                            initials={getInitials(
+                                                listing.owner,
+                                            )}
+                                            size="sm"
+                                        />
+                                        <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                {listing.owner}
+                                            </span>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-4 text-slate-500 dark:text-gray-400">
+                                    {listing.category}
+                                </td>
+                                <td className="px-4 py-4 text-slate-500 dark:text-gray-400">
+                                    {listing.location}
+                                </td>
+                                <td className="px-4 py-4">
+                                        <span className="font-semibold text-slate-800 dark:text-white">
+                                            {listing.price}
+                                        </span>
+                                    <span className="ml-1 text-xs text-slate-500 dark:text-gray-400">
+                                            {listing.period}
+                                        </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                        <span
+                                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                                                listing.availability ===
+                                                "Available now"
+                                                    ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
+                                                    : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
+                                            }`}
+                                        >
+                                            {listing.availability}
+                                        </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <TableActionsMenu
+                                        label={`Actions for listing ${listing.id}`}
+                                        items={[
+                                            {
+                                                label: "Delete",
+                                                icon: Trash2,
+                                                onClick: () =>
+                                                    onDelete(listing),
+                                                className:
+                                                    "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950",
+                                            },
+                                            {
+                                                label: listing.isVisible
+                                                    ? "Hide from page"
+                                                    : "Show on page",
+                                                icon: listing.isVisible
+                                                    ? EyeOff
+                                                    : Eye,
+                                                onClick: () =>
+                                                    onToggleVisibility(
+                                                        listing,
+                                                    ),
+                                            },
+                                        ]}
+                                    />
+                                </td>
+                            </tr>
+                        ))}
+                        </tbody>
+                    </table>
                 </div>
+
+                {listings.length > 0 && (
+                    <PaginationFooter
+                        page={page}
+                        totalPages={totalPages}
+                        firstRow={firstRow}
+                        lastRow={lastRow}
+                        total={listings.length}
+                        onPageChange={setCurrentPage}
+                    />
+                )}
+
+                {listings.length === 0 && (
+                    <div className="px-6 py-12 text-center">
+                        <Building2
+                            size={32}
+                            className="mx-auto text-gray-400"
+                        />
+                        <p className="mt-4 text-sm font-medium text-slate-600 dark:text-gray-300">
+                            No listings found.
+                        </p>
+                    </div>
+                )}
             </section>
+        </main>
+    );
+}
 
-            {filteredListings.length > 0 ? (
-                <div
-                    className="grid w-full min-w-0 grid-cols-3 items-stretch gap-4"
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                            "repeat(3, minmax(0, 1fr))",
-                        width: "100%",
-                    }}
-                >
-                    {filteredListings.map((listing) => (
-                        <DashboardListingCard
-                            key={listing.id}
-                            listing={listing}
-                            onEdit={openEditModal}
-                            onMarkAvailable={handleMarkAvailable}
-                            onDelete={openDeleteModal}
+function BookingsPage({
+                          bookings,
+                          onApprove,
+                          onReject,
+                          onDelete,
+                      }: {
+    bookings: BookingRow[];
+    onApprove: (booking: BookingRow) => void;
+    onReject: (booking: BookingRow) => void;
+    onDelete: (booking: BookingRow) => void;
+}) {
+    const [currentPage, setCurrentPage] = useState(1);
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(bookings.length / rowsPerPage),
+    );
+    const page = Math.min(currentPage, totalPages);
+    const paginatedBookings = bookings.slice(
+        (page - 1) * rowsPerPage,
+        page * rowsPerPage,
+    );
+    const firstRow =
+        bookings.length === 0 ? 0 : (page - 1) * rowsPerPage + 1;
+    const lastRow = Math.min(page * rowsPerPage, bookings.length);
+
+    return (
+        <main className="w-full min-w-0 p-4 sm:p-6">
+            <div className="mb-6">
+                <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+                    Bookings
+                </h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
+                    Review bookings made by users for listings.
+                </p>
+            </div>
+
+            <section
+                className={`overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+            >
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[1200px] text-left text-sm">
+                        <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 dark:bg-gray-700 dark:text-white">
+                        <tr>
+                            <th className="px-6 py-4">Booking</th>
+                            <th className="px-4 py-4">Booked by</th>
+                            <th className="px-4 py-4">Listing</th>
+                            <th className="px-4 py-4">Date</th>
+                            <th className="px-4 py-4">Amount</th>
+                            <th className="px-4 py-4">Status</th>
+                            <th className="px-6 py-4 text-right">
+                                Action
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {paginatedBookings.map((booking) => (
+                            <tr
+                                key={booking.id}
+                                className="border-b border-gray-200 bg-white transition-all duration-200 hover:translate-x-1 hover:bg-gray-100 hover:shadow-md dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-900"
+                            >
+                                <td className="px-6 py-4">
+                                        <span className="font-semibold text-slate-800 dark:text-white">
+                                            #{booking.id}
+                                        </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                    <div className="flex items-center gap-2">
+                                        <Avatar
+                                            src={booking.userAvatar}
+                                            name={booking.user}
+                                            initials={getInitials(
+                                                booking.user,
+                                            )}
+                                            size="sm"
+                                        />
+                                        <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                {booking.user}
+                                            </span>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-4">
+                                    <div className="flex items-center gap-3">
+                                        <img
+                                            src={booking.listingImage}
+                                            alt={booking.listing}
+                                            className="h-10 w-14 shrink-0 rounded-lg object-cover"
+                                        />
+                                        <span className="font-medium text-slate-600 dark:text-gray-300">
+                                                {booking.listing}
+                                            </span>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-4 text-slate-500 dark:text-gray-400">
+                                    {booking.date}
+                                </td>
+                                <td className="px-4 py-4 font-semibold text-slate-800 dark:text-white">
+                                    {booking.amount}
+                                </td>
+                                <td className="px-4 py-4">
+                                        <span
+                                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${bookingStatusStyles[booking.status]}`}
+                                        >
+                                            {booking.status}
+                                        </span>
+                                </td>
+                                <td className="px-6 py-4">
+                                    <TableActionsMenu
+                                        label={`Actions for booking ${booking.id}`}
+                                        items={[
+                                            {
+                                                label: "Approve",
+                                                icon: Check,
+                                                onClick: () =>
+                                                    onApprove(booking),
+                                                className:
+                                                    "text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950",
+                                            },
+                                            {
+                                                label: "Reject",
+                                                icon: X,
+                                                onClick: () =>
+                                                    onReject(booking),
+                                                className:
+                                                    "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950",
+                                            },
+                                            {
+                                                label: "Delete",
+                                                icon: Trash2,
+                                                onClick: () =>
+                                                    onDelete(booking),
+                                                className:
+                                                    "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950",
+                                            },
+                                        ]}
+                                    />
+                                </td>
+                            </tr>
+                        ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                {bookings.length > 0 && (
+                    <PaginationFooter
+                        page={page}
+                        totalPages={totalPages}
+                        firstRow={firstRow}
+                        lastRow={lastRow}
+                        total={bookings.length}
+                        onPageChange={setCurrentPage}
+                    />
+                )}
+
+                {bookings.length === 0 && (
+                    <div className="px-6 py-12 text-center">
+                        <CalendarCheck
+                            size={32}
+                            className="mx-auto text-gray-400"
                         />
-                    ))}
-                </div>
-            ) : (
-                <div className="my-6 rounded-2xl border border-dashed border-gray-300 p-6 text-center dark:border-gray-700">
-                    <p className="text-sm font-medium text-slate-600 dark:text-gray-300">
-                        {listings.length === 0
-                            ? "No listings found."
-                            : "No listings match these filters."}
-                    </p>
-
-                    {listings.length === 0 ? (
-                        <button
-                            type="button"
-                            onClick={openAddModal}
-                            className={`${addButtonClass} mt-4`}
-                        >
-                            <Plus size={17} />
-                            Add your first listing
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={clearListingFilters}
-                            className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-gray-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-                        >
-                            Clear filters
-                        </button>
-                    )}
-                </div>
-            )}
+                        <p className="mt-4 text-sm font-medium text-slate-600 dark:text-gray-300">
+                            No bookings found.
+                        </p>
+                    </div>
+                )}
+            </section>
         </main>
     );
 }
@@ -4531,855 +4234,6 @@ function RejectVerificationModal({
     );
 }
 
-function BookingPersonInfo({
-                               label,
-                               name,
-                               image,
-                               verified,
-                           }: {
-    label: string;
-    name: string;
-    image: string;
-    verified: boolean;
-}) {
-    return (
-        <div className="flex min-w-0 items-center gap-2">
-            <img
-                src={image}
-                alt={name}
-                className="h-9 w-9 shrink-0 rounded-full object-cover"
-            />
-            <div className="min-w-0">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {label}
-                </p>
-                <p className="truncate text-xs font-semibold sm:text-sm">
-                    {name}
-                </p>
-                {verified ? (
-                    <p className="flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400">
-                        <BadgeCheck size={12} />
-                        Verified
-                    </p>
-                ) : (
-                    <p className="truncate text-xs font-medium text-red-600 dark:text-red-400">
-                        Not verified
-                    </p>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function AdminBookingsPage() {
-    const [bookings, setBookings] = useState<Booking[]>(initialBookings);
-    const [filter, setFilter] = useState<BookingStatus | "all">("all");
-    const [dialog, setDialog] = useState<BookingDialog>(null);
-    const [menuOpen, setMenuOpen] = useState<number | null>(null);
-    const [text, setText] = useState("");
-    const [toast, setToast] = useState<{
-        type: ToastType;
-        message: string;
-    } | null>(null);
-
-    useEffect(() => {
-        setBookings(loadBookings());
-    }, []);
-
-    useEffect(() => {
-        if (!toast) return;
-
-        const timeout = window.setTimeout(() => {
-            setToast(null);
-        }, 3000);
-
-        return () => window.clearTimeout(timeout);
-    }, [toast]);
-
-    useEffect(() => {
-        if (menuOpen === null) return;
-
-        function handleClick(event: Event) {
-            const target = event.target as HTMLElement | null;
-            if (target?.closest("[data-booking-actions-menu]")) return;
-            setMenuOpen(null);
-        }
-
-        window.addEventListener("click", handleClick);
-        return () => window.removeEventListener("click", handleClick);
-    }, [menuOpen]);
-
-    const active = bookings.find((booking) => booking.id === dialog?.id);
-    const visible = bookings.filter(
-        (booking) => filter === "all" || booking.status === filter,
-    );
-
-    function persistBookings(nextBookings: Booking[]) {
-        try {
-            localStorage.setItem(
-                BOOKINGS_STORAGE_KEY,
-                JSON.stringify(nextBookings),
-            );
-            return true;
-        } catch {
-            setToast({
-                type: "error",
-                message: "Could not save this demo chat in this browser.",
-            });
-            return false;
-        }
-    }
-
-    function continueToMessages(event: ReactMouseEvent<HTMLAnchorElement>) {
-        if (!persistBookings(bookings)) {
-            event.preventDefault();
-        }
-    }
-
-    function open(
-        kind: NonNullable<BookingDialog>["kind"],
-        id: number,
-        noteMode?: "add" | "edit" | "reply",
-    ) {
-        const booking = bookings.find((item) => item.id === id);
-        setText(
-            kind === "note" && noteMode === "edit"
-                ? (booking?.note ?? "")
-                : "",
-        );
-        setMenuOpen(null);
-        setDialog({ kind, id, noteMode });
-    }
-
-    function update(id: number, changes: Partial<Booking>) {
-        setBookings((current) =>
-            current.map((booking) =>
-                booking.id === id ? { ...booking, ...changes } : booking,
-            ),
-        );
-    }
-
-    function finish(message: string) {
-        setDialog(null);
-        setToast({ type: "success", message });
-    }
-
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (!dialog || !active) return;
-
-        if (dialog.kind === "edit") {
-            const data = new FormData(event.currentTarget);
-            update(active.id, {
-                date: String(data.get("date")),
-                time: String(data.get("time")),
-                type: String(data.get("type")) as TourType,
-                status: "pending",
-            });
-            finish("Booking updated and sent for review.");
-        } else if (dialog.kind === "delete") {
-            setBookings((current) =>
-                current.filter((booking) => booking.id !== active.id),
-            );
-            finish("Booking deleted.");
-        } else if (dialog.kind === "reject") {
-            const reason = text.trim();
-            update(active.id, {
-                status: "rejected",
-                note: reason ? reason : active.note,
-                noteFrom: reason ? "admin" : (active.noteFrom ?? null),
-            });
-            finish("Booking rejected.");
-        } else if (dialog.kind === "changes") {
-            if (!text.trim()) {
-                setToast({
-                    type: "error",
-                    message: "Please say what should change.",
-                });
-                return;
-            }
-            update(active.id, {
-                status: "changes",
-                note: text.trim(),
-                noteFrom: "admin",
-            });
-            finish("Your change request was sent.");
-        } else if (dialog.kind === "note") {
-            if (!text.trim()) {
-                setToast({
-                    type: "error",
-                    message: "Please write a note.",
-                });
-                return;
-            }
-            update(active.id, { note: text.trim(), noteFrom: "admin" });
-            finish(
-                dialog.noteMode === "reply"
-                    ? "Your reply was sent."
-                    : dialog.noteMode === "edit"
-                        ? "Your note was updated."
-                        : "Your note was added.",
-            );
-        }
-    }
-
-    return (
-        <main className="w-full min-w-0 p-4 sm:p-6">
-            {toast && (
-                <Toast
-                    type={toast.type}
-                    message={toast.message}
-                    onClose={() => setToast(null)}
-                />
-            )}
-
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-                    Bookings
-                </h1>
-                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
-                    Review and manage booking requests.
-                </p>
-            </div>
-
-            <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-md dark:border-gray-600 dark:bg-gray-900">
-                <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                    Filters
-                </h2>
-
-                <div className="mt-4 flex flex-nowrap gap-5 overflow-x-auto">
-                    <div className="min-w-[260px] flex-1">
-                        <FilterSelect
-                            value={
-                                filter === "all"
-                                    ? ""
-                                    : bookingStatusStyles[filter].label
-                            }
-                            onChange={(value) => {
-                                if (!value) {
-                                    setFilter("all");
-                                    return;
-                                }
-
-                                const nextFilter =
-                                    bookingStatusFilterValues[value];
-
-                                if (nextFilter) {
-                                    setFilter(nextFilter);
-                                }
-                            }}
-                            placeholder="Select Status"
-                            options={[
-                                "Waiting for reply",
-                                "Accepted",
-                                "Changes requested",
-                                "Rejected",
-                            ]}
-                        />
-                    </div>
-                </div>
-            </section>
-
-            {visible.length === 0 ? (
-                <p className="py-16 text-center text-gray-500 dark:text-gray-400">
-                    No bookings here.
-                </p>
-            ) : (
-                <div
-                    className="grid w-full min-w-0 grid-cols-3 items-stretch gap-4"
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                            "repeat(3, minmax(0, 1fr))",
-                        width: "100%",
-                    }}
-                >
-                    {visible.map((booking) => {
-                        const TypeIcon =
-                            booking.type === "Online" ? Video : MapPin;
-                        const hasNote = booking.note.trim().length > 0;
-                        const noteSender = bookingNoteSenderOf(booking);
-                        const noteName = bookingNoteSenderName(booking);
-                        const isNoteSender =
-                            hasNote && noteSender === "admin";
-                        const isNoteReceiver =
-                            hasNote && noteSender !== "admin";
-                        const statusMessage =
-                            booking.status === "accepted"
-                                ? "The advertiser accepted this booking."
-                                : booking.status === "rejected"
-                                    ? "The advertiser rejected this booking."
-                                    : null;
-
-                        return (
-                            <article
-                                key={booking.id}
-                                className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none dark:border-gray-700 dark:bg-gray-900 ${
-                                    menuOpen === booking.id ? "z-40" : ""
-                                }`}
-                            >
-                                <Link
-                                    href={`/properties/${booking.id}`}
-                                    aria-label={`View ${booking.property}`}
-                                    className="relative block w-full shrink-0 overflow-hidden rounded-t-2xl bg-gray-200 dark:bg-gray-700"
-                                    style={{ aspectRatio: "3 / 2" }}
-                                >
-                                    <img
-                                        src={booking.image || fallbackRoomImage}
-                                        alt={`Room at ${booking.property}`}
-                                        className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-105"
-                                        onError={(event) => {
-                                            const image = event.currentTarget;
-                                            image.onerror = null;
-                                            image.src = fallbackRoomImage;
-                                        }}
-                                    />
-                                    <span
-                                        className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold shadow-md"
-                                        style={
-                                            bookingStatusBadgeStyles[
-                                                booking.status
-                                                ]
-                                        }
-                                    >
-                                        {
-                                            bookingStatusStyles[
-                                                booking.status
-                                                ].label
-                                        }
-                                    </span>
-                                </Link>
-
-                                <div className="flex min-w-0 flex-1 flex-col p-4">
-                                    <div className="flex items-start justify-between gap-2">
-                                        <h2 className="min-w-0 truncate text-lg font-bold">
-                                            {booking.property}
-                                        </h2>
-
-                                        <div
-                                            data-booking-actions-menu
-                                            className="relative shrink-0"
-                                        >
-                                            <button
-                                                type="button"
-                                                aria-label="More actions"
-                                                aria-expanded={
-                                                    menuOpen === booking.id
-                                                }
-                                                onClick={() =>
-                                                    setMenuOpen(
-                                                        menuOpen === booking.id
-                                                            ? null
-                                                            : booking.id,
-                                                    )
-                                                }
-                                                className="inline-flex cursor-pointer items-center justify-center rounded-full border border-gray-300 p-2 transition hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-700"
-                                            >
-                                                <MoreVertical
-                                                    size={18}
-                                                    className={`transition-transform duration-200 ${
-                                                        menuOpen === booking.id
-                                                            ? "rotate-90"
-                                                            : ""
-                                                    }`}
-                                                />
-                                            </button>
-
-                                            <div
-                                                className={`absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-2xl border border-gray-200 bg-white p-2 shadow-xl transition-all duration-200 dark:border-gray-700 dark:bg-gray-900 ${
-                                                    menuOpen === booking.id
-                                                        ? "visible scale-100 opacity-100"
-                                                        : "invisible scale-95 opacity-0 pointer-events-none"
-                                                }`}
-                                            >
-                                                {!hasNote && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            open(
-                                                                "note",
-                                                                booking.id,
-                                                                "add",
-                                                            )
-                                                        }
-                                                        className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                    >
-                                                        <Plus size={16} />
-                                                        Add note
-                                                    </button>
-                                                )}
-
-                                                {isNoteSender && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            open(
-                                                                "note",
-                                                                booking.id,
-                                                                "edit",
-                                                            )
-                                                        }
-                                                        className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                    >
-                                                        <Pencil size={16} />
-                                                        Edit note
-                                                    </button>
-                                                )}
-
-                                                {isNoteReceiver && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            open(
-                                                                "note",
-                                                                booking.id,
-                                                                "reply",
-                                                            )
-                                                        }
-                                                        className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                    >
-                                                        <Reply size={16} />
-                                                        Reply to{" "}
-                                                        {bookingFirstName(noteName)}
-                                                    </button>
-                                                )}
-
-                                                <button
-                                                    type="button"
-                                                    disabled={
-                                                        booking.status ===
-                                                        "accepted"
-                                                    }
-                                                    onClick={() => {
-                                                        setMenuOpen(null);
-                                                        update(booking.id, {
-                                                            status: "accepted",
-                                                        });
-                                                        finish(
-                                                            "Booking accepted.",
-                                                        );
-                                                    }}
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-green-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-green-400 dark:hover:bg-gray-800"
-                                                >
-                                                    <Check size={16} />
-                                                    Accept
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        open(
-                                                            "changes",
-                                                            booking.id,
-                                                        )
-                                                    }
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                >
-                                                    <RefreshCcw size={16} />
-                                                    Ask for changes
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        open(
-                                                            "reject",
-                                                            booking.id,
-                                                        )
-                                                    }
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
-                                                >
-                                                    <XCircle size={16} />
-                                                    Reject
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        open(
-                                                            "edit",
-                                                            booking.id,
-                                                        )
-                                                    }
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                >
-                                                    <Pencil size={16} />
-                                                    Edit
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        open(
-                                                            "delete",
-                                                            booking.id,
-                                                        )
-                                                    }
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
-                                                >
-                                                    <Trash2 size={16} />
-                                                    Delete
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        open(
-                                                            "chat",
-                                                            booking.id,
-                                                        )
-                                                    }
-                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                >
-                                                    <MessageCircle size={16} />
-                                                    Chat ({booking.chat.length})
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-gray-500 dark:text-gray-400">
-                                        <MapPin
-                                            size={15}
-                                            className="shrink-0"
-                                        />
-                                        {booking.location}
-                                    </p>
-
-                                    <p className="mt-2 flex items-center justify-between gap-2 text-sm">
-                                        <span className="min-w-0 truncate">
-                                            <span className="font-bold">
-                                                {booking.price}
-                                            </span>{" "}
-                                            {booking.pricePeriod}
-                                        </span>
-                                        <span className="flex shrink-0 items-center gap-1 font-semibold">
-                                            <Star
-                                                size={14}
-                                                fill="currentColor"
-                                                className="text-yellow-400"
-                                            />
-                                            {booking.rating} (
-                                            {booking.reviews})
-                                        </span>
-                                    </p>
-
-                                    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4 text-xs dark:border-gray-700">
-                                        <p className="flex items-center gap-1.5">
-                                            <CalendarDays
-                                                size={15}
-                                                className="shrink-0 text-gray-500"
-                                            />
-                                            {bookingFormatDate(booking.date)}
-                                        </p>
-                                        <p className="flex items-center gap-1.5">
-                                            <Clock
-                                                size={15}
-                                                className="shrink-0 text-gray-500"
-                                            />
-                                            {booking.time}
-                                        </p>
-                                        <p className="flex items-center gap-1.5">
-                                            <TypeIcon
-                                                size={15}
-                                                className="shrink-0 text-gray-500"
-                                            />
-                                            {booking.type} tour
-                                        </p>
-                                    </div>
-
-                                    <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 dark:border-gray-700">
-                                        <BookingPersonInfo
-                                            label="Posted by"
-                                            name={booking.advertiser}
-                                            image={booking.advertiserImage}
-                                            verified={
-                                                booking.advertiserVerified
-                                            }
-                                        />
-                                        <BookingPersonInfo
-                                            label="Booked by"
-                                            name={booking.seeker}
-                                            image={booking.seekerImage}
-                                            verified={booking.seekerVerified}
-                                        />
-                                    </div>
-
-                                    <div className="mt-auto pt-4">
-                                        {hasNote ? (
-                                            <p
-                                                className={`rounded-xl p-3 text-sm ${
-                                                    noteSender === "admin"
-                                                        ? "bg-yellow-100 dark:bg-yellow-950"
-                                                        : "bg-gray-100 dark:bg-gray-800"
-                                                }`}
-                                            >
-                                                <span className="font-semibold">
-                                                    {bookingFirstName(noteName)}:
-                                                </span>{" "}
-                                                {booking.note}
-                                            </p>
-                                        ) : statusMessage ? (
-                                            <p
-                                                className={`rounded-xl p-3 text-sm font-medium ${
-                                                    booking.status === "accepted"
-                                                        ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                                                        : "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-                                                }`}
-                                            >
-                                                {statusMessage}
-                                            </p>
-                                        ) : (
-                                            <p className="rounded-xl bg-gray-100 p-3 text-sm italic text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                                                Pending for advertiser to respond
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                            </article>
-                        );
-                    })}
-                </div>
-            )}
-
-            {dialog &&
-                active &&
-                typeof document !== "undefined" &&
-                createPortal(
-                    <div
-                        className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/50 p-4"
-                        style={{ zIndex: 100000 }}
-                        onClick={() => setDialog(null)}
-                    >
-                        <form
-                            onSubmit={handleSubmit}
-                            onClick={(event) => event.stopPropagation()}
-                            className="flex max-h-[85vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-3xl bg-white p-6 text-gray-900 shadow-2xl dark:bg-gray-900 dark:text-gray-100"
-                        >
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="text-lg font-bold">
-                                    {
-                                        {
-                                            edit: "Edit booking",
-                                            delete: "Delete this booking?",
-                                            reject: "Reject this booking?",
-                                            changes: "Ask for changes",
-                                            note:
-                                                dialog.noteMode === "edit"
-                                                    ? "Edit your note"
-                                                    : dialog.noteMode === "reply"
-                                                        ? `Reply to ${bookingFirstName(bookingNoteSenderName(active))}`
-                                                        : "Add a note",
-                                            chat: "Booking chat",
-                                        }[dialog.kind]
-                                    }
-                                </h2>
-                                <button
-                                    type="button"
-                                    onClick={() => setDialog(null)}
-                                    aria-label="Close"
-                                    className="cursor-pointer"
-                                >
-                                    <X size={20} />
-                                </button>
-                            </div>
-
-                            <div className="flex items-center gap-3 rounded-2xl border border-gray-200 p-2 dark:border-gray-700">
-                                <img
-                                    src={active.image || fallbackRoomImage}
-                                    alt={`Room at ${active.property}`}
-                                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                                    onError={(event) => {
-                                        const image = event.currentTarget;
-                                        image.onerror = null;
-                                        image.src = fallbackRoomImage;
-                                    }}
-                                />
-                                <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold">
-                                        {active.property}
-                                    </p>
-                                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                                        {active.location}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {dialog.kind === "edit" && (
-                                <>
-                                    <input
-                                        type="date"
-                                        name="date"
-                                        required
-                                        min={new Date()
-                                            .toISOString()
-                                            .slice(0, 10)}
-                                        defaultValue={active.date}
-                                        aria-label="Tour date"
-                                        className={bookingField}
-                                    />
-                                    <select
-                                        name="time"
-                                        defaultValue={active.time}
-                                        aria-label="Tour time"
-                                        className={bookingField}
-                                    >
-                                        {bookingTourTimes.map((time) => (
-                                            <option key={time}>{time}</option>
-                                        ))}
-                                    </select>
-                                    <select
-                                        name="type"
-                                        defaultValue={active.type}
-                                        aria-label="Tour type"
-                                        className={bookingField}
-                                    >
-                                        <option>In-person</option>
-                                        <option>Online</option>
-                                    </select>
-
-                                    <button
-                                        type="submit"
-                                        className={bookingPrimary}
-                                    >
-                                        Save changes
-                                    </button>
-                                </>
-                            )}
-
-                            {dialog.kind === "delete" && (
-                                <>
-                                    <p className="text-sm">
-                                        The tour of {active.property} will be
-                                        removed. This can’t be undone.
-                                    </p>
-                                    <button
-                                        type="submit"
-                                        className="cursor-pointer rounded-full bg-red-600 py-2.5 text-sm font-semibold text-white"
-                                    >
-                                        Delete booking
-                                    </button>
-                                </>
-                            )}
-
-                            {(dialog.kind === "reject" ||
-                                dialog.kind === "changes") && (
-                                <>
-                                    <textarea
-                                        value={text}
-                                        onChange={(event) =>
-                                            setText(event.target.value)
-                                        }
-                                        rows={3}
-                                        aria-label="Note"
-                                        placeholder={
-                                            dialog.kind === "reject"
-                                                ? "Reason (optional)"
-                                                : "For example: please pick an afternoon time"
-                                        }
-                                        className={bookingField}
-                                    />
-                                    <button
-                                        type="submit"
-                                        className={bookingPrimary}
-                                    >
-                                        {dialog.kind === "reject"
-                                            ? "Reject booking"
-                                            : "Send request"}
-                                    </button>
-                                </>
-                            )}
-
-                            {dialog.kind === "note" && (
-                                <>
-                                    <textarea
-                                        value={text}
-                                        onChange={(event) =>
-                                            setText(event.target.value)
-                                        }
-                                        rows={3}
-                                        aria-label="Note"
-                                        placeholder={
-                                            dialog.noteMode === "reply"
-                                                ? `Reply to ${bookingFirstName(bookingNoteSenderName(active))}...`
-                                                : "Write your note..."
-                                        }
-                                        className={bookingField}
-                                    />
-                                    <button
-                                        type="submit"
-                                        className={bookingPrimary}
-                                    >
-                                        {dialog.noteMode === "edit"
-                                            ? "Save note"
-                                            : dialog.noteMode === "reply"
-                                                ? "Send reply"
-                                                : "Add note"}
-                                    </button>
-                                </>
-                            )}
-
-                            {dialog.kind === "chat" && (
-                                <div className="flex min-h-0 flex-1 flex-col gap-4">
-                                    <div className="min-h-32 flex-1 space-y-3 overflow-y-auto">
-                                        {active.chat.map((message, index) => {
-                                            const isOwnMessage =
-                                                message.from === "advertiser";
-
-                                            return (
-                                                <div
-                                                    key={index}
-                                                    className={`flex flex-col ${
-                                                        isOwnMessage
-                                                            ? "items-end"
-                                                            : "items-start"
-                                                    }`}
-                                                >
-                                                    <p
-                                                        className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${
-                                                            isOwnMessage
-                                                                ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
-                                                                : "bg-gray-100 dark:bg-gray-800"
-                                                        }`}
-                                                    >
-                                                        {message.text}
-                                                    </p>
-                                                    <span className="text-[11px] text-gray-500">
-                                                        {`${
-                                                            message.from ===
-                                                            "seeker"
-                                                                ? active.seeker
-                                                                : active.advertiser
-                                                        } · `}
-                                                        {message.time}
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                        {active.chat.length === 0 && (
-                                            <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                                                No messages yet.
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <Link
-                                        href={`/messages?booking=${active.id}`}
-                                        onClick={continueToMessages}
-                                        className="shrink-0 text-center text-sm font-semibold underline"
-                                    >
-                                        Open chat page
-                                    </Link>
-                                </div>
-                            )}
-                        </form>
-                    </div>,
-                    document.body,
-                )}
-        </main>
-    );
-}
-
 export default function AdminDashboardPage() {
     const [users, setUsers] = useState<UserRow[]>(initialUsers);
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -5406,6 +4260,22 @@ export default function AdminDashboardPage() {
     const [notifications, setNotifications] = useState<NotificationItem[]>(
         initialNotifications,
     );
+    const [switchRequests, setSwitchRequests] =
+        useState<AccountSwitchRequest[]>(initialAccountSwitchRequests);
+    const [userReports, setUserReports] =
+        useState<ReportRow[]>(initialUserReports);
+    const [listingReports, setListingReports] =
+        useState<ReportRow[]>(initialListingReports);
+    const [listingRows, setListingRows] =
+        useState<ListingRow[]>(initialListingRows);
+    const [bookingRows, setBookingRows] =
+        useState<BookingRow[]>(initialBookingRows);
+    const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+    const [shownAnnouncementId, setShownAnnouncementId] = useState<
+        number | null
+    >(null);
+    const [deleteConfirmation, setDeleteConfirmation] =
+        useState<DeleteConfirmation | null>(null);
 
     const unreadCount = notifications.filter(
         (notification) => !notification.isRead,
@@ -5421,8 +4291,7 @@ export default function AdminDashboardPage() {
                 (verificationFilter === "Verified"
                     ? user.verified
                     : !user.verified);
-            const matchesStatus =
-                !statusFilter || user.status === statusFilter;
+            const matchesStatus = !statusFilter || user.status === statusFilter;
             const matchesSearch =
                 !query ||
                 user.name.toLowerCase().includes(query) ||
@@ -5629,6 +4498,265 @@ export default function AdminDashboardPage() {
         });
     }
 
+    function handleApproveSwitch(request: AccountSwitchRequest) {
+        const user = users.find((item) => item.id === request.userId);
+
+        setSwitchRequests((current) =>
+            current.map((item) =>
+                item.id === request.id
+                    ? { ...item, status: "approved" }
+                    : item,
+            ),
+        );
+
+        setUsers((currentUsers) =>
+            currentUsers.map((item) =>
+                item.id === request.userId
+                    ? {
+                        ...item,
+                        role: request.requestedAccount,
+                        roleIcon: getRoleIcon(request.requestedAccount),
+                        roleClass: getRoleClass(request.requestedAccount),
+                    }
+                    : item,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: `${user?.name ?? "User"}'s account switch was approved.`,
+        });
+    }
+
+    function handleRejectSwitch(request: AccountSwitchRequest) {
+        const user = users.find((item) => item.id === request.userId);
+
+        setSwitchRequests((current) =>
+            current.map((item) =>
+                item.id === request.id
+                    ? { ...item, status: "rejected" }
+                    : item,
+            ),
+        );
+
+        if (request.status === "approved") {
+            setUsers((currentUsers) =>
+                currentUsers.map((item) =>
+                    item.id === request.userId
+                        ? {
+                            ...item,
+                            role: request.currentAccount,
+                            roleIcon: getRoleIcon(request.currentAccount),
+                            roleClass: getRoleClass(request.currentAccount),
+                        }
+                        : item,
+                ),
+            );
+        }
+
+        setToast({
+            type: "success",
+            message: `${user?.name ?? "User"}'s account switch was rejected.`,
+        });
+    }
+
+    function handleDeleteSwitch(request: AccountSwitchRequest) {
+        const user = users.find((item) => item.id === request.userId);
+
+        setDeleteConfirmation({
+            title: "Delete account switch request?",
+            message: `Are you sure you want to delete ${user?.name ?? "this user"}'s account switch request?`,
+            onConfirm: () => {
+                setSwitchRequests((current) =>
+                    current.filter((item) => item.id !== request.id),
+                );
+
+                setToast({
+                    type: "success",
+                    message: `${user?.name ?? "User"}'s account switch request was deleted.`,
+                });
+            },
+        });
+    }
+
+    function handleDeleteUserReport(report: ReportRow) {
+        setDeleteConfirmation({
+            title: "Delete user report?",
+            message: "Are you sure you want to delete this user report?",
+            onConfirm: () => {
+                setUserReports((current) =>
+                    current.filter((item) => item.id !== report.id),
+                );
+
+                setToast({
+                    type: "success",
+                    message: "User report was deleted successfully.",
+                });
+            },
+        });
+    }
+
+    function handleDeleteListingReport(report: ReportRow) {
+        setDeleteConfirmation({
+            title: "Delete listing report?",
+            message: "Are you sure you want to delete this listing report?",
+            onConfirm: () => {
+                setListingReports((current) =>
+                    current.filter((item) => item.id !== report.id),
+                );
+
+                setToast({
+                    type: "success",
+                    message: "Listing report was deleted successfully.",
+                });
+            },
+        });
+    }
+
+    function handleDeleteListing(listing: ListingRow) {
+        setDeleteConfirmation({
+            title: "Delete listing?",
+            message: `Are you sure you want to delete "${listing.title}"?`,
+            onConfirm: () => {
+                setListingRows((current) =>
+                    current.filter((item) => item.id !== listing.id),
+                );
+
+                setToast({
+                    type: "success",
+                    message: "Listing deleted successfully.",
+                });
+            },
+        });
+    }
+
+    function handleToggleListingVisibility(listing: ListingRow) {
+        setListingRows((current) =>
+            current.map((item) =>
+                item.id === listing.id
+                    ? { ...item, isVisible: !item.isVisible }
+                    : item,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: listing.isVisible
+                ? "Listing is now hidden from the page."
+                : "Listing is now visible on the page.",
+        });
+    }
+
+    function handleApproveBooking(booking: BookingRow) {
+        setBookingRows((current) =>
+            current.map((item) =>
+                item.id === booking.id
+                    ? { ...item, status: "Confirmed" }
+                    : item,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: `Booking #${booking.id} was approved.`,
+        });
+    }
+
+    function handleRejectBooking(booking: BookingRow) {
+        setBookingRows((current) =>
+            current.map((item) =>
+                item.id === booking.id
+                    ? { ...item, status: "Rejected" }
+                    : item,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: `Booking #${booking.id} was rejected.`,
+        });
+    }
+
+    function handleDeleteBooking(booking: BookingRow) {
+        setDeleteConfirmation({
+            title: "Delete booking?",
+            message: `Are you sure you want to delete booking #${booking.id}?`,
+            onConfirm: () => {
+                setBookingRows((current) =>
+                    current.filter((item) => item.id !== booking.id),
+                );
+
+                setToast({
+                    type: "success",
+                    message: `Booking #${booking.id} was deleted successfully.`,
+                });
+            },
+        });
+    }
+
+    function handleAddAnnouncement(message: string) {
+        setAnnouncements((current) => [
+            {
+                id: Date.now(),
+                message,
+                createdAt: new Date().toLocaleString(),
+            },
+            ...current,
+        ]);
+
+        setToast({
+            type: "success",
+            message: "Announcement added successfully.",
+        });
+    }
+
+    function handleUpdateAnnouncement(id: number, message: string) {
+        setAnnouncements((current) =>
+            current.map((item) =>
+                item.id === id ? { ...item, message } : item,
+            ),
+        );
+
+        setToast({
+            type: "success",
+            message: "Announcement updated successfully.",
+        });
+    }
+
+    function handleDeleteAnnouncement(id: number) {
+        setDeleteConfirmation({
+            title: "Delete announcement?",
+            message: "Are you sure you want to delete this announcement?",
+            onConfirm: () => {
+                setAnnouncements((current) =>
+                    current.filter((item) => item.id !== id),
+                );
+
+                if (shownAnnouncementId === id) {
+                    setShownAnnouncementId(null);
+                }
+
+                setToast({
+                    type: "success",
+                    message: "Announcement deleted successfully.",
+                });
+            },
+        });
+    }
+
+    function handleShowAnnouncement(id: number) {
+        const isCurrentlyShown = shownAnnouncementId === id;
+
+        setShownAnnouncementId((current) => (current === id ? null : id));
+
+        setToast({
+            type: "success",
+            message: isCurrentlyShown
+                ? "Announcement removed from the main page selection."
+                : "Announcement selected for the main page.",
+        });
+    }
+
     function toggleNotifications() {
         setSidebarOpen(false);
         setIsNotificationsOpen((current) => !current);
@@ -5646,11 +4774,22 @@ export default function AdminDashboardPage() {
     }
 
     function removeNotification(notificationId: NotificationItem["id"]) {
-        setNotifications((current) =>
-            current.filter(
-                (notification) => notification.id !== notificationId,
-            ),
-        );
+        setDeleteConfirmation({
+            title: "Remove notification?",
+            message: "Are you sure you want to remove this notification?",
+            onConfirm: () => {
+                setNotifications((current) =>
+                    current.filter(
+                        (notification) => notification.id !== notificationId,
+                    ),
+                );
+
+                setToast({
+                    type: "success",
+                    message: "Notification removed successfully.",
+                });
+            },
+        });
     }
 
     function exportUsers() {
@@ -5694,7 +4833,7 @@ export default function AdminDashboardPage() {
     }
 
     return (
-        <div className="flex min-h-screen w-full bg-[#f5f6fa] font-sans text-slate-700 transition-colors dark:bg-gray-900 dark:text-gray-100">
+        <div className="min-h-screen w-full bg-[#f5f6fa] font-sans text-slate-700 transition-colors dark:bg-gray-900 dark:text-gray-100">
             {sidebarOpen && (
                 <button
                     type="button"
@@ -5704,12 +4843,418 @@ export default function AdminDashboardPage() {
                 />
             )}
 
-            <Sidebar
-                open={sidebarOpen}
-                onClose={() => setSidebarOpen(false)}
-                activePage={activePage}
-                onNavigate={navigateTo}
+            <Topbar
+                onMenuClick={() => {
+                    setSidebarOpen(true);
+                    setIsNotificationsOpen(false);
+                }}
+                search={search}
+                onSearchChange={setSearch}
+                isNotificationsOpen={isNotificationsOpen}
+                unreadCount={unreadCount}
+                onToggleNotifications={toggleNotifications}
             />
+
+            <div className="flex w-full">
+                <Sidebar
+                    open={sidebarOpen}
+                    onClose={() => setSidebarOpen(false)}
+                    activePage={activePage}
+                    onNavigate={navigateTo}
+                />
+
+                <div className="min-w-0 flex-1">
+                    {activePage === "listings" ? (
+                        <ListingsPage
+                            listings={listingRows}
+                            onDelete={handleDeleteListing}
+                            onToggleVisibility={handleToggleListingVisibility}
+                        />
+                    ) : activePage === "bookings" ? (
+                        <BookingsPage
+                            bookings={bookingRows}
+                            onApprove={handleApproveBooking}
+                            onReject={handleRejectBooking}
+                            onDelete={handleDeleteBooking}
+                        />
+                    ) : activePage === "verification" ? (
+                        <VerificationPage
+                            users={users}
+                            onView={setVerificationUser}
+                            onApprove={handleApproveVerification}
+                            onReject={setRejectingUser}
+                            onUnverify={handleUnverifyUser}
+                            onDelete={setDeletingUser}
+                        />
+                    ) : activePage === "switchAccount" ? (
+                        <SwitchAccountPage
+                            requests={switchRequests}
+                            users={users}
+                            onApprove={handleApproveSwitch}
+                            onReject={handleRejectSwitch}
+                            onDelete={handleDeleteSwitch}
+                        />
+                    ) : activePage === "announcement" ? (
+                        <AnnouncementsPage
+                            announcements={announcements}
+                            shownAnnouncementId={shownAnnouncementId}
+                            onAdd={handleAddAnnouncement}
+                            onEdit={handleUpdateAnnouncement}
+                            onDelete={handleDeleteAnnouncement}
+                            onShow={handleShowAnnouncement}
+                        />
+                    ) : activePage === "userReport" ? (
+                        <ReportsPage
+                            title="User Report"
+                            reports={userReports}
+                            users={users}
+                            onViewUser={setViewingUser}
+                            onDelete={handleDeleteUserReport}
+                        />
+                    ) : activePage === "listingReport" ? (
+                        <ReportsPage
+                            title="Listing Report"
+                            reports={listingReports}
+                            users={users}
+                            onViewUser={setViewingUser}
+                            onDelete={handleDeleteListingReport}
+                        />
+                    ) : (
+                        <main className="w-full min-w-0 p-4 sm:p-6">
+                            <section className="flex flex-nowrap gap-8 overflow-x-auto pb-2">
+                                {stats.map((stat) => (
+                                    <div
+                                        key={stat.label}
+                                        className="min-w-[260px] flex-1"
+                                    >
+                                        <StatCard stat={stat} />
+                                    </div>
+                                ))}
+                            </section>
+
+                            <section
+                                id="users"
+                                className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
+                            >
+                                <div className="p-6 pb-4">
+                                    <h2 className="text-xl font-bold text-slate-800 dark:text-white">
+                                        Filters
+                                    </h2>
+                                </div>
+
+                                <div className="flex flex-nowrap gap-5 overflow-x-auto px-6 pb-6">
+                                    <div className="min-w-[260px] flex-1">
+                                        <FilterSelect
+                                            value={roleFilter}
+                                            onChange={setRoleFilter}
+                                            placeholder="Select Role"
+                                            options={[
+                                                "Admin",
+                                                "Seeker",
+                                                "Advertiser",
+                                            ]}
+                                        />
+                                    </div>
+                                    <div className="min-w-[260px] flex-1">
+                                        <FilterSelect
+                                            value={verificationFilter}
+                                            onChange={setVerificationFilter}
+                                            placeholder="Verification"
+                                            options={["Verified", "Not Verified"]}
+                                        />
+                                    </div>
+                                    <div className="min-w-[260px] flex-1">
+                                        <FilterSelect
+                                            value={statusFilter}
+                                            onChange={setStatusFilter}
+                                            placeholder="Select Status"
+                                            options={["Active", "Inactive"]}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                                        <button
+                                            type="button"
+                                            onClick={exportUsers}
+                                            className="inline-flex h-11 w-fit cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-slate-600 shadow-sm transition hover:border-gray-400 hover:bg-gray-50 hover:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-800"
+                                        >
+                                            <Upload size={17} />
+                                            Export
+                                        </button>
+
+                                        <div className="flex flex-col gap-3 sm:flex-row">
+                                            <input
+                                                type="search"
+                                                value={search}
+                                                onChange={(event) =>
+                                                    setSearch(event.target.value)
+                                                }
+                                                placeholder="Search User"
+                                                className="h-11 w-full rounded-lg border border-gray-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-gray-300 hover:shadow-md focus:border-yellow-500 focus:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-gray-500 sm:w-64"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setIsAddUserOpen(true)
+                                                }
+                                                className="inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-yellow-400 px-5 text-sm font-bold text-gray-900 shadow-md transition hover:bg-yellow-500 hover:shadow-lg sm:w-auto"
+                                            >
+                                                Add New User
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="w-full max-w-full overflow-x-auto">
+                                        <table className="w-full min-w-[1150px] text-left text-base">
+                                            <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 shadow-sm dark:bg-gray-700 dark:text-white">
+                                            <tr>
+                                                <th className="w-12 px-6 py-4">
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label="Select all users"
+                                                        checked={allSelected}
+                                                        onChange={
+                                                            toggleAllSelected
+                                                        }
+                                                        className="h-4 w-4 accent-indigo-600"
+                                                    />
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    User
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Email
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Phone
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Role
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Status
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Verification
+                                                </th>
+                                                <th className="px-6 py-4 text-right">
+                                                    Action
+                                                </th>
+                                            </tr>
+                                            </thead>
+                                            <tbody>
+                                            {paginatedUsers.map((user) => {
+                                                const RoleIcon =
+                                                    user.roleIcon;
+                                                const isHovered =
+                                                    hoveredUserId ===
+                                                    user.id;
+                                                const isAdmin =
+                                                    user.role === "Admin";
+
+                                                return (
+                                                    <tr
+                                                        key={user.id}
+                                                        onMouseEnter={() =>
+                                                            setHoveredUserId(
+                                                                user.id,
+                                                            )
+                                                        }
+                                                        onMouseLeave={() =>
+                                                            setHoveredUserId(
+                                                                null,
+                                                            )
+                                                        }
+                                                        className={`cursor-default border-b border-gray-200 transition-all duration-200 dark:border-gray-700 ${
+                                                            isHovered
+                                                                ? "translate-x-1 bg-gray-100 shadow-md dark:bg-gray-800"
+                                                                : "bg-white dark:bg-gray-900"
+                                                        }`}
+                                                    >
+                                                        <td className="px-6 py-4">
+                                                            <input
+                                                                type="checkbox"
+                                                                aria-label={`Select ${user.name}`}
+                                                                checked={selectedIds.includes(
+                                                                    user.id,
+                                                                )}
+                                                                onChange={() =>
+                                                                    toggleSelected(
+                                                                        user.id,
+                                                                    )
+                                                                }
+                                                                className="h-4 w-4 accent-indigo-600"
+                                                            />
+                                                        </td>
+                                                        <td className="px-4 py-4">
+                                                            <div className="flex items-center gap-3">
+                                                                <Avatar
+                                                                    src={
+                                                                        user.avatar
+                                                                    }
+                                                                    name={
+                                                                        user.name
+                                                                    }
+                                                                    initials={
+                                                                        user.initials
+                                                                    }
+                                                                    isAdmin={
+                                                                        isAdmin
+                                                                    }
+                                                                />
+                                                                <div className="min-w-0">
+                                                                    <p className="font-semibold text-slate-800 dark:text-white">
+                                                                        {
+                                                                            user.name
+                                                                        }
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-4 font-medium text-slate-500 dark:text-gray-400">
+                                                            {user.email ||
+                                                                "Not provided"}
+                                                        </td>
+                                                        <td className="px-4 py-4 font-medium text-slate-500 dark:text-gray-400">
+                                                            {user.phone ||
+                                                                "Not provided"}
+                                                        </td>
+                                                        <td className="px-4 py-4">
+                                                            <div className="flex items-center gap-2">
+                                                                <RoleIcon
+                                                                    size={
+                                                                        20
+                                                                    }
+                                                                    className={
+                                                                        user.roleClass
+                                                                    }
+                                                                />
+                                                                <span className="font-medium text-slate-700 dark:text-gray-200">
+                                                                        {
+                                                                            user.role
+                                                                        }
+                                                                    </span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-4">
+                                                                <span
+                                                                    className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[user.status]}`}
+                                                                >
+                                                                    {
+                                                                        user.status
+                                                                    }
+                                                                </span>
+                                                        </td>
+                                                        <td className="px-4 py-4">
+                                                            <VerificationBadge
+                                                                status={
+                                                                    user.verificationStatus ??
+                                                                    "none"
+                                                                }
+                                                            />
+                                                        </td>
+                                                        <td className="px-6 py-4">
+                                                            <div className="flex items-center justify-end">
+                                                                <UserActionsMenu
+                                                                    user={
+                                                                        user
+                                                                    }
+                                                                    onView={
+                                                                        setViewingUser
+                                                                    }
+                                                                    onEdit={
+                                                                        setEditingUser
+                                                                    }
+                                                                    onDelete={
+                                                                        setDeletingUser
+                                                                    }
+                                                                    onToggleSuspend={
+                                                                        toggleUserSuspension
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                            </tbody>
+                                        </table>
+
+                                        {filteredUsers.length === 0 && (
+                                            <div className="px-6 py-12 text-center">
+                                                <p className="text-sm font-medium text-slate-600 dark:text-gray-300">
+                                                    No users found.
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={clearFilters}
+                                                    className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-gray-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                                >
+                                                    Clear filters
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {filteredUsers.length > 0 && (
+                                        <div className="flex flex-col gap-3 px-6 py-4 text-sm text-slate-500 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
+                                            <div className="flex flex-wrap items-center gap-4">
+                                                <span>
+                                                    Rows per page:{" "}
+                                                    {rowsPerPage}
+                                                </span>
+                                                <span>
+                                                    {firstRow}–{lastRow} of{" "}
+                                                    {filteredUsers.length}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    aria-label="Previous page"
+                                                    onClick={() =>
+                                                        setCurrentPage(
+                                                            Math.max(
+                                                                1,
+                                                                page - 1,
+                                                            ),
+                                                        )
+                                                    }
+                                                    disabled={page === 1}
+                                                    className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                                                >
+                                                    <ChevronLeft size={18} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Next page"
+                                                    onClick={() =>
+                                                        setCurrentPage(
+                                                            Math.min(
+                                                                totalPages,
+                                                                page + 1,
+                                                            ),
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        page === totalPages
+                                                    }
+                                                    className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                                                >
+                                                    <ChevronRight size={18} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        </main>
+                    )}
+                </div>
+            </div>
 
             {isNotificationsOpen && (
                 <NotificationsPanel
@@ -5777,6 +5322,18 @@ export default function AdminDashboardPage() {
                 />
             )}
 
+            {deleteConfirmation && (
+                <ConfirmDeleteModal
+                    title={deleteConfirmation.title}
+                    message={deleteConfirmation.message}
+                    onClose={() => setDeleteConfirmation(null)}
+                    onConfirm={() => {
+                        deleteConfirmation.onConfirm();
+                        setDeleteConfirmation(null);
+                    }}
+                />
+            )}
+
             {toast && (
                 <Toast
                     type={toast.type}
@@ -5784,373 +5341,6 @@ export default function AdminDashboardPage() {
                     onClose={() => setToast(null)}
                 />
             )}
-
-            <div className="min-w-0 flex-1">
-                <Topbar
-                    onMenuClick={() => {
-                        setSidebarOpen(true);
-                        setIsNotificationsOpen(false);
-                    }}
-                    search={search}
-                    onSearchChange={setSearch}
-                    isNotificationsOpen={isNotificationsOpen}
-                    unreadCount={unreadCount}
-                    onToggleNotifications={toggleNotifications}
-                />
-
-                {activePage === "bookings" ? (
-                    <AdminBookingsPage />
-                ) : activePage === "listings" ? (
-                    <DashboardListingsPage
-                        initialListings={dashboardListings}
-                    />
-                ) : activePage === "verification" ? (
-                    <VerificationPage
-                        users={users}
-                        onView={setVerificationUser}
-                        onApprove={handleApproveVerification}
-                        onReject={setRejectingUser}
-                        onUnverify={handleUnverifyUser}
-                        onDelete={setDeletingUser}
-                    />
-                ) : activePage === "userReport" ? (
-                    <ReportsPage
-                        title="User Report"
-                        reports={initialUserReports}
-                        users={users}
-                        onViewUser={setViewingUser}
-                    />
-                ) : activePage === "listingReport" ? (
-                    <ReportsPage
-                        title="Listing Report"
-                        reports={initialListingReports}
-                        users={users}
-                        onViewUser={setViewingUser}
-                    />
-                ) : (
-                    <main className="w-full min-w-0 p-4 sm:p-6">
-                        <section className="flex flex-nowrap gap-8 overflow-x-auto pb-2">
-                            {stats.map((stat) => (
-                                <div
-                                    key={stat.label}
-                                    className="min-w-[260px] flex-1"
-                                >
-                                    <StatCard stat={stat} />
-                                </div>
-                            ))}
-                        </section>
-
-                        <section
-                            id="users"
-                            className={`mt-6 w-full min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md dark:border-gray-600 dark:bg-gray-900 ${containerHoverClass}`}
-                        >
-                            <div className="p-6 pb-4">
-                                <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                                    Filters
-                                </h2>
-                            </div>
-
-                            <div className="flex flex-nowrap gap-5 overflow-x-auto px-6 pb-6">
-                                <div className="min-w-[260px] flex-1">
-                                    <FilterSelect
-                                        value={roleFilter}
-                                        onChange={setRoleFilter}
-                                        placeholder="Select Role"
-                                        options={[
-                                            "Admin",
-                                            "Seeker",
-                                            "Advertiser",
-                                        ]}
-                                    />
-                                </div>
-                                <div className="min-w-[260px] flex-1">
-                                    <FilterSelect
-                                        value={verificationFilter}
-                                        onChange={setVerificationFilter}
-                                        placeholder="Verification"
-                                        options={["Verified", "Not Verified"]}
-                                    />
-                                </div>
-                                <div className="min-w-[260px] flex-1">
-                                    <FilterSelect
-                                        value={statusFilter}
-                                        onChange={setStatusFilter}
-                                        placeholder="Select Status"
-                                        options={["Active", "Inactive"]}
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-                                    <button
-                                        type="button"
-                                        onClick={exportUsers}
-                                        className="inline-flex h-11 w-fit cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-slate-600 shadow-sm transition hover:border-gray-400 hover:bg-gray-50 hover:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:bg-gray-800"
-                                    >
-                                        <Upload size={17} />
-                                        Export
-                                    </button>
-
-                                    <div className="flex flex-col gap-3 sm:flex-row">
-                                        <input
-                                            type="search"
-                                            value={search}
-                                            onChange={(event) =>
-                                                setSearch(event.target.value)
-                                            }
-                                            placeholder="Search User"
-                                            className="h-11 w-full rounded-lg border border-gray-200 bg-white px-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-gray-300 hover:shadow-md focus:border-yellow-500 focus:shadow-md dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-gray-500 sm:w-64"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setIsAddUserOpen(true)
-                                            }
-                                            className="inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-yellow-400 px-5 text-sm font-bold text-gray-900 shadow-md transition hover:bg-yellow-500 hover:shadow-lg sm:w-auto"
-                                        >
-                                            Add New User
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="w-full max-w-full overflow-x-auto">
-                                    <table className="w-full min-w-[1150px] text-left text-base">
-                                        <thead className="bg-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-700 shadow-sm dark:bg-gray-700 dark:text-white">
-                                        <tr>
-                                            <th className="w-12 px-6 py-4">
-                                                <input
-                                                    type="checkbox"
-                                                    aria-label="Select all users"
-                                                    checked={allSelected}
-                                                    onChange={
-                                                        toggleAllSelected
-                                                    }
-                                                    className="h-4 w-4 accent-indigo-600"
-                                                />
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                User
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                Email
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                Phone
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                Role
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                Status
-                                            </th>
-                                            <th className="px-4 py-4">
-                                                Verification
-                                            </th>
-                                            <th className="px-6 py-4 text-right">
-                                                Action
-                                            </th>
-                                        </tr>
-                                        </thead>
-                                        <tbody>
-                                        {paginatedUsers.map((user) => {
-                                            const RoleIcon =
-                                                user.roleIcon;
-                                            const isHovered =
-                                                hoveredUserId === user.id;
-                                            const isAdmin =
-                                                user.role === "Admin";
-
-                                            return (
-                                                <tr
-                                                    key={user.id}
-                                                    onMouseEnter={() =>
-                                                        setHoveredUserId(
-                                                            user.id,
-                                                        )
-                                                    }
-                                                    onMouseLeave={() =>
-                                                        setHoveredUserId(
-                                                            null,
-                                                        )
-                                                    }
-                                                    className={`cursor-default border-b border-gray-200 transition-all duration-200 dark:border-gray-700 ${
-                                                        isHovered
-                                                            ? "translate-x-1 bg-gray-100 shadow-md dark:bg-gray-800"
-                                                            : "bg-white dark:bg-gray-900"
-                                                    }`}
-                                                >
-                                                    <td className="px-6 py-4">
-                                                        <input
-                                                            type="checkbox"
-                                                            aria-label={`Select ${user.name}`}
-                                                            checked={selectedIds.includes(
-                                                                user.id,
-                                                            )}
-                                                            onChange={() =>
-                                                                toggleSelected(
-                                                                    user.id,
-                                                                )
-                                                            }
-                                                            className="h-4 w-4 accent-indigo-600"
-                                                        />
-                                                    </td>
-                                                    <td className="px-4 py-4">
-                                                        <div className="flex items-center gap-3">
-                                                            <Avatar
-                                                                src={
-                                                                    user.avatar
-                                                                }
-                                                                name={
-                                                                    user.name
-                                                                }
-                                                                initials={
-                                                                    user.initials
-                                                                }
-                                                                isAdmin={
-                                                                    isAdmin
-                                                                }
-                                                            />
-                                                            <div className="min-w-0">
-                                                                <p className="font-semibold text-slate-800 dark:text-white">
-                                                                    {
-                                                                        user.name
-                                                                    }
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-4 font-medium text-slate-500 dark:text-gray-400">
-                                                        {user.email ||
-                                                            "Not provided"}
-                                                    </td>
-                                                    <td className="px-4 py-4 font-medium text-slate-500 dark:text-gray-400">
-                                                        {user.phone ||
-                                                            "Not provided"}
-                                                    </td>
-                                                    <td className="px-4 py-4">
-                                                        <div className="flex items-center gap-2">
-                                                            <RoleIcon
-                                                                size={20}
-                                                                className={
-                                                                    user.roleClass
-                                                                }
-                                                            />
-                                                            <span className="font-medium text-slate-700 dark:text-gray-200">
-                                                                    {
-                                                                        user.role
-                                                                    }
-                                                                </span>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-4 py-4">
-                                                            <span
-                                                                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[user.status]}`}
-                                                            >
-                                                                {user.status}
-                                                            </span>
-                                                    </td>
-                                                    <td className="px-4 py-4">
-                                                        <VerificationBadge
-                                                            status={
-                                                                user.verificationStatus ??
-                                                                "none"
-                                                            }
-                                                        />
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <div className="flex items-center justify-end">
-                                                            <UserActionsMenu
-                                                                user={user}
-                                                                onView={
-                                                                    setViewingUser
-                                                                }
-                                                                onEdit={
-                                                                    setEditingUser
-                                                                }
-                                                                onDelete={
-                                                                    setDeletingUser
-                                                                }
-                                                                onToggleSuspend={
-                                                                    toggleUserSuspension
-                                                                }
-                                                            />
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                        </tbody>
-                                    </table>
-
-                                    {filteredUsers.length === 0 && (
-                                        <div className="px-6 py-12 text-center">
-                                            <p className="text-sm font-medium text-slate-600 dark:text-gray-300">
-                                                No users found.
-                                            </p>
-                                            <button
-                                                type="button"
-                                                onClick={clearFilters}
-                                                className="mt-4 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-gray-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-                                            >
-                                                Clear filters
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {filteredUsers.length > 0 && (
-                                    <div className="flex flex-col gap-3 px-6 py-4 text-sm text-slate-500 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
-                                        <div className="flex flex-wrap items-center gap-4">
-                                            <span>
-                                                Rows per page: {rowsPerPage}
-                                            </span>
-                                            <span>
-                                                {firstRow}–{lastRow} of{" "}
-                                                {filteredUsers.length}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                type="button"
-                                                aria-label="Previous page"
-                                                onClick={() =>
-                                                    setCurrentPage(
-                                                        Math.max(1, page - 1),
-                                                    )
-                                                }
-                                                disabled={page === 1}
-                                                className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                                            >
-                                                <ChevronLeft size={18} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                aria-label="Next page"
-                                                onClick={() =>
-                                                    setCurrentPage(
-                                                        Math.min(
-                                                            totalPages,
-                                                            page + 1,
-                                                        ),
-                                                    )
-                                                }
-                                                disabled={
-                                                    page === totalPages
-                                                }
-                                                className={`${actionIconButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                                            >
-                                                <ChevronRight size={18} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-                    </main>
-                )}
-            </div>
         </div>
     );
 }

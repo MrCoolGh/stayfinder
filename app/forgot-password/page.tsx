@@ -7,6 +7,7 @@ import { ArrowLeft, Mail } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
 import collage from "../image/stayfinder_collage.svg";
 import logo from "../image/stayfinder_icon.svg";
+import { supabase } from "../lib/supabase/client";
 
 export default function ForgotPasswordPage() {
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -15,7 +16,7 @@ export default function ForgotPasswordPage() {
         message: string;
     } | null>(null);
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setToast(null);
 
@@ -41,13 +42,33 @@ export default function ForgotPasswordPage() {
         }
 
         setIsSubmitting(true);
-        setToast({
-            type: "success",
-            message:
-                "If an account exists for that email, reset instructions will be sent.",
-        });
 
-        window.setTimeout(() => setIsSubmitting(false), 1200);
+        try {
+            const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                redirectTo: `${window.location.origin}/reset-password`,
+            });
+
+            if (error) {
+                setToast({ type: "error", message: error.message });
+                return;
+            }
+
+            setToast({
+                type: "success",
+                message:
+                    "If an account exists for that email, reset instructions will be sent.",
+            });
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong. Please try again.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (

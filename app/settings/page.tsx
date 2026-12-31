@@ -1,8 +1,12 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import {
+    useEffect,
+    useState,
+    type ChangeEvent,
+    type FormEvent,
+} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     ArrowLeftRight,
@@ -20,6 +24,7 @@ import {
     X,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
+import { supabase } from "../lib/supabase/client";
 
 const settingsItems = [
     { label: "Personal information", icon: UserRound },
@@ -36,7 +41,7 @@ type ModalType =
     | "birthday"
     | "gender"
     | "password"
-    | "delete"
+    | "avatar"
     | "verification"
     | "accountType"
     | null;
@@ -46,9 +51,75 @@ type ToastState = {
     message: string;
 } | null;
 
-const idTypes = ["Driver’s license", "Passport", "Ghana Card", "Voter ID card"];
-
+type AccountType = "Property seeker" | "Advertiser" | "Admin";
+type AccountTypeValue = "seeker" | "advertiser";
 type VerificationStatus = "none" | "pending" | "verified" | "rejected";
+
+type ProfileRow = {
+    id: string;
+    full_name: string | null;
+    phone: string | null;
+    account_type: "seeker" | "advertiser" | "admin";
+    avatar_url: string | null;
+    country: string | null;
+    street_address: string | null;
+    apartment: string | null;
+    city: string | null;
+    province: string | null;
+    postal_code: string | null;
+    birthday: string | null;
+    gender: string | null;
+};
+
+type ProfileUpdate = {
+    full_name?: string;
+    phone?: string;
+    avatar_url?: string | null;
+    country?: string | null;
+    street_address?: string | null;
+    apartment?: string | null;
+    city?: string | null;
+    province?: string | null;
+    postal_code?: string | null;
+    birthday?: string | null;
+    gender?: string | null;
+};
+
+const idTypes = [
+    "Driver’s license",
+    "Passport",
+    "Ghana Card",
+    "Voter ID card",
+] as const;
+
+type IdType = (typeof idTypes)[number];
+
+type IdentityVerificationRow = {
+    id: string;
+    user_id: string;
+    id_type: IdType;
+    document_path: string;
+    status: "pending" | "verified" | "rejected";
+    rejection_reason: string | null;
+    submitted_at: string;
+    reviewed_at: string | null;
+    reviewed_by: string | null;
+    created_at: string;
+    updated_at: string;
+};
+
+type AccountTypeRequestRow = {
+    id: string;
+    user_id: string;
+    target_account_type: AccountTypeValue;
+    status: "pending" | "approved" | "rejected" | "cancelled";
+    rejection_reason: string | null;
+    requested_at: string;
+    reviewed_at: string | null;
+    reviewed_by: string | null;
+    created_at: string;
+    updated_at: string;
+};
 
 const verificationBadges: Record<
     VerificationStatus,
@@ -75,17 +146,6 @@ const verificationBadges: Record<
         description: "Your ID was rejected.",
         className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
     },
-};
-
-type AccountType = "Property seeker" | "Advertiser";
-
-// An account type change is not instant: it waits for an admin, or for this
-// long at the most, before it takes effect.
-const SWITCH_WAIT_MS = 48 * 60 * 60 * 1000;
-
-type AccountSwitchRequest = {
-    target: AccountType;
-    requestedAt: number;
 };
 
 const accountOptions: {
@@ -116,8 +176,10 @@ const accountOptions: {
     },
 ];
 
-// Shows only part of the email / phone number on the page. The full value is
-// shown when the user presses Edit.
+const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
+const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+const MAX_ID_SIZE = 10 * 1024 * 1024;
+
 function maskEmail(value: string) {
     const [name, domain] = value.split("@");
 
@@ -132,23 +194,71 @@ function maskPhone(value: string) {
         : value;
 }
 
+function getImageExtension(file: File) {
+    if (file.type === "image/png") return "png";
+    if (file.type === "image/webp") return "webp";
+    return "jpg";
+}
+
+function validateImage(file: File, maxSize: number) {
+    if (!allowedImageTypes.includes(file.type)) {
+        return "Please choose a JPG, PNG or WebP picture.";
+    }
+
+    if (file.size === 0) {
+        return "Please choose a non-empty picture.";
+    }
+
+    if (file.size > maxSize) {
+        return `Please choose a picture smaller than ${maxSize / (1024 * 1024)} MB.`;
+    }
+
+    return null;
+}
+
+function createStoragePath(userId: string, file: File) {
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return `${userId}/${uniqueId}.${getImageExtension(file)}`;
+}
+
+function toAccountTypeValue(
+    accountType: AccountType,
+): AccountTypeValue | null {
+    if (accountType === "Property seeker") return "seeker";
+    if (accountType === "Advertiser") return "advertiser";
+    return null;
+}
+
+function toAccountTypeLabel(value: AccountTypeValue): AccountType {
+    return value === "advertiser" ? "Advertiser" : "Property seeker";
+}
+
+function formatTimestamp(value: string) {
+    return new Date(value).toLocaleString();
+}
+
 export default function SettingsPage() {
-    const router = useRouter();
     const [activeSetting, setActiveSetting] =
         useState("Personal information");
     const [showMobileDetails, setShowMobileDetails] = useState(false);
     const [modalType, setModalType] = useState<ModalType>(null);
-    const [profilePicture, setProfilePicture] = useState<string | null>(null);
+    const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [userId, setUserId] = useState<string | null>(null);
 
-    const [legalName, setLegalName] = useState("Patrick Dwamena");
-    const [draftLegalName, setDraftLegalName] = useState("Patrick Dwamena");
+    const [legalName, setLegalName] = useState("");
+    const [draftLegalName, setDraftLegalName] = useState("");
 
-    const [email, setEmail] = useState("PD855000@GMAIL.COM");
-    const [draftEmail, setDraftEmail] = useState("PD855000@GMAIL.COM");
+    const [email, setEmail] = useState("");
+    const [draftEmail, setDraftEmail] = useState("");
 
-    const [phone, setPhone] = useState("+233543877778");
-    const [draftPhone, setDraftPhone] = useState("+233543877778");
+    const [phone, setPhone] = useState("");
+    const [draftPhone, setDraftPhone] = useState("");
 
+    const [avatarUrl, setAvatarUrl] = useState("");
+    const [avatarFile, setAvatarFile] = useState<File | null>(null);
+
+    const [country, setCountry] = useState("");
     const [streetAddress, setStreetAddress] = useState("");
     const [apartment, setApartment] = useState("");
     const [city, setCity] = useState("");
@@ -166,64 +276,222 @@ export default function SettingsPage() {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const [deleteConfirmText, setDeleteConfirmText] = useState("");
-
-    const [verificationStatus, setVerificationStatus] =
-        useState<VerificationStatus>("none");
-    const [submittedIdType, setSubmittedIdType] = useState("");
-    const [rejectionReason, setRejectionReason] = useState("");
-
     const [accountType, setAccountType] =
         useState<AccountType>("Property seeker");
     const [pendingAccountType, setPendingAccountType] =
         useState<AccountType>("Advertiser");
-    const [accountSwitchRequest, setAccountSwitchRequest] =
-        useState<AccountSwitchRequest | null>(null);
+
+    const [verification, setVerification] =
+        useState<IdentityVerificationRow | null>(null);
+    const [accountRequest, setAccountRequest] =
+        useState<AccountTypeRequestRow | null>(null);
+
     const [idStep, setIdStep] = useState<1 | 2>(1);
-    const [idType, setIdType] = useState("");
-    const [idPreview, setIdPreview] = useState<string | null>(null);
+    const [idType, setIdType] = useState<IdType | "">("");
+    const [idFile, setIdFile] = useState<File | null>(null);
+    const [isEditingVerification, setIsEditingVerification] =
+        useState(false);
 
     const [toast, setToast] = useState<ToastState>(null);
 
-    // If the admin has not answered, the switch happens by itself after 48 hours
+    const verificationStatus: VerificationStatus =
+        verification?.status ?? "none";
+
     useEffect(() => {
-        if (!accountSwitchRequest) return;
+        let isCancelled = false;
 
-        const request = accountSwitchRequest;
-        const timeLeft = request.requestedAt + SWITCH_WAIT_MS - Date.now();
+        async function loadSettings() {
+            setIsLoadingProfile(true);
 
-        const timer = window.setTimeout(
-            () => {
-                setAccountType(request.target);
-                setAccountSwitchRequest(null);
-                setToast({
-                    type: "success",
-                    message: `Your account type was changed to ${request.target}.`,
-                });
-            },
-            Math.max(timeLeft, 0),
-        );
+            const {
+                data: { session },
+            } = await supabase.auth.getSession();
 
-        return () => window.clearTimeout(timer);
-    }, [accountSwitchRequest]);
+            if (isCancelled) return;
 
-    function handleProfilePictureChange(
-        event: ChangeEvent<HTMLInputElement>,
-    ) {
-        const file = event.target.files?.[0];
-        event.target.value = "";
+            if (!session) {
+                setUserId(null);
+                setIsLoadingProfile(false);
+                return;
+            }
 
-        if (!file) return;
+            const activeUserId = session.user.id;
+            setUserId(activeUserId);
 
-        if (!file.type.startsWith("image/")) {
-            showError("Please choose a picture (JPG, PNG or similar).");
+            const authEmail = session.user.email ?? "";
+            setEmail(authEmail);
+            setDraftEmail(authEmail);
+
+            const { data, error } = await supabase
+                .from("profiles")
+                .select("*")
+                .eq("id", activeUserId)
+                .maybeSingle();
+
+            if (isCancelled) return;
+
+            if (error) {
+                setToast({ type: "error", message: error.message });
+                setIsLoadingProfile(false);
+                return;
+            }
+
+            let profile = data as ProfileRow | null;
+
+            if (!profile) {
+                const { error: insertError } = await supabase
+                    .from("profiles")
+                    .insert({
+                        id: activeUserId,
+                        full_name:
+                            session.user.user_metadata.full_name ?? "",
+                        phone: session.user.user_metadata.phone ?? "",
+                        account_type: "seeker",
+                    });
+
+                if (isCancelled) return;
+
+                if (insertError && insertError.code !== "23505") {
+                    setToast({
+                        type: "error",
+                        message: insertError.message,
+                    });
+                    setIsLoadingProfile(false);
+                    return;
+                }
+
+                const {
+                    data: refreshedProfile,
+                    error: refreshError,
+                } = await supabase
+                    .from("profiles")
+                    .select("*")
+                    .eq("id", activeUserId)
+                    .single();
+
+                if (isCancelled) return;
+
+                if (refreshError) {
+                    setToast({
+                        type: "error",
+                        message: refreshError.message,
+                    });
+                    setIsLoadingProfile(false);
+                    return;
+                }
+
+                profile = refreshedProfile as ProfileRow;
+            }
+
+            if (profile) {
+                setLegalName(profile.full_name ?? "");
+                setDraftLegalName(profile.full_name ?? "");
+
+                setPhone(profile.phone ?? "");
+                setDraftPhone(profile.phone ?? "");
+
+                setAvatarUrl(profile.avatar_url ?? "");
+
+                setCountry(profile.country ?? "");
+                setStreetAddress(profile.street_address ?? "");
+                setApartment(profile.apartment ?? "");
+                setCity(profile.city ?? "");
+                setProvince(profile.province ?? "");
+                setPostalCode(profile.postal_code ?? "");
+
+                setBirthday(profile.birthday ?? "");
+                setGender(profile.gender ?? "");
+
+                setAccountType(
+                    profile.account_type === "advertiser"
+                        ? "Advertiser"
+                        : profile.account_type === "admin"
+                            ? "Admin"
+                            : "Property seeker",
+                );
+            }
+
+            setIsLoadingProfile(false);
+        }
+
+        void loadSettings();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        const activeUserId = userId;
+
+        if (!activeUserId) {
+            setVerification(null);
+            setAccountRequest(null);
             return;
         }
 
-        if (profilePicture) {
-            URL.revokeObjectURL(profilePicture);
+        let isCancelled = false;
+
+        async function loadRequests() {
+            const [verificationResult, accountRequestResult] =
+                await Promise.all([
+                    supabase
+                        .from("identity_verifications")
+                        .select("*")
+                        .eq("user_id", activeUserId)
+                        .order("submitted_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle(),
+                    supabase
+                        .from("account_type_requests")
+                        .select("*")
+                        .eq("user_id", activeUserId)
+                        .order("requested_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle(),
+                ]);
+
+            if (isCancelled) return;
+
+            if (verificationResult.error) {
+                setToast({
+                    type: "error",
+                    message: verificationResult.error.message,
+                });
+            } else {
+                setVerification(
+                    (verificationResult.data as IdentityVerificationRow | null) ??
+                    null,
+                );
+            }
+
+            if (accountRequestResult.error) {
+                setToast({
+                    type: "error",
+                    message: accountRequestResult.error.message,
+                });
+            } else {
+                setAccountRequest(
+                    (accountRequestResult.data as AccountTypeRequestRow | null) ??
+                    null,
+                );
+            }
         }
-        setProfilePicture(URL.createObjectURL(file));
+
+        void loadRequests();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [userId]);
+
+    function showError(message: string) {
+        setToast({ type: "error", message });
+    }
+
+    function showSuccess(message: string) {
+        closeModal();
+        setToast({ type: "success", message });
     }
 
     function openModal(type: ModalType) {
@@ -239,59 +507,11 @@ export default function SettingsPage() {
         setShowCurrentPassword(false);
         setShowNewPassword(false);
         setShowConfirmPassword(false);
-        setDeleteConfirmText("");
         setIdStep(1);
         setIdType("");
-
-        if (idPreview) {
-            URL.revokeObjectURL(idPreview);
-        }
-        setIdPreview(null);
-    }
-
-    function openAccountTypeModal(target: AccountType) {
-        setPendingAccountType(target);
-        openModal("accountType");
-    }
-
-    function cancelSwitchRequest() {
-        setAccountSwitchRequest(null);
-        setToast({
-            type: "success",
-            message: "Your account type request was cancelled.",
-        });
-    }
-
-    function openVerificationModal() {
-        setIdStep(1);
-        setIdType("");
-        setIdPreview(null);
-        openModal("verification");
-    }
-
-    function handleIdFileChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
-        event.target.value = "";
-
-        if (!file) return;
-
-        // Only pictures are accepted (no PDF, DOCX or other files)
-        if (!file.type.startsWith("image/")) {
-            showError(
-                "Only pictures are accepted. PDF, Word and other files are not allowed.",
-            );
-            return;
-        }
-
-        if (idPreview) {
-            URL.revokeObjectURL(idPreview);
-        }
-        setIdPreview(URL.createObjectURL(file));
-    }
-
-    function openMobileSetting(setting: string) {
-        setActiveSetting(setting);
-        setShowMobileDetails(true);
+        setIdFile(null);
+        setIsEditingVerification(false);
+        setAvatarFile(null);
     }
 
     function openEditModal(title: string) {
@@ -304,6 +524,9 @@ export default function SettingsPage() {
         } else if (title === "Phone number") {
             setDraftPhone(phone);
             openModal("phone");
+        } else if (title === "Profile picture") {
+            setAvatarFile(null);
+            openModal("avatar");
         } else if (title === "Residential address") {
             openModal("address");
         } else if (title === "Birthday") {
@@ -313,163 +536,683 @@ export default function SettingsPage() {
         }
     }
 
-    function showError(message: string) {
-        setToast({ type: "error", message });
+    function openMobileSetting(setting: string) {
+        setActiveSetting(setting);
+        setShowMobileDetails(true);
     }
 
-    function showSuccess(message: string) {
-        closeModal();
-        setToast({ type: "success", message });
+    function openVerificationModal() {
+        if (accountType === "Admin") {
+            showError("Admin accounts do not need identity verification.");
+            return;
+        }
+
+        if (verificationStatus === "pending") {
+            showError("Your ID is already pending review.");
+            return;
+        }
+
+        setIsEditingVerification(false);
+        setIdStep(1);
+        setIdType("");
+        setIdFile(null);
+        openModal("verification");
     }
 
-    function saveModal(event: FormEvent<HTMLFormElement>) {
+    function openEditVerificationModal() {
+        if (accountType === "Admin") {
+            showError("Admin accounts do not need identity verification.");
+            return;
+        }
+
+        if (!verification || verification.status !== "pending") {
+            showError("You can only edit a pending verification picture.");
+            return;
+        }
+
+        setIsEditingVerification(true);
+        setIdStep(2);
+        setIdType(verification.id_type);
+        setIdFile(null);
+        openModal("verification");
+    }
+
+    async function deleteVerificationPicture() {
+        if (!userId || !verification || verification.status !== "pending") {
+            showError("You can only delete a pending verification picture.");
+            return;
+        }
+
+        setToast(null);
+        setIsSubmitting(true);
+
+        try {
+            const { data, error } = await supabase
+                .from("identity_verifications")
+                .delete()
+                .eq("id", verification.id)
+                .eq("user_id", userId)
+                .eq("status", "pending")
+                .select()
+                .maybeSingle();
+
+            if (error) {
+                showError(error.message);
+                return;
+            }
+
+            if (!data) {
+                showError("Your pending verification could not be deleted.");
+                return;
+            }
+
+            const { error: storageError } = await supabase.storage
+                .from("identity-documents")
+                .remove([verification.document_path]);
+
+            if (storageError) {
+                setVerification(null);
+                showError(storageError.message);
+                return;
+            }
+
+            setVerification(null);
+            setToast({
+                type: "success",
+                message: "Your verification picture was deleted.",
+            });
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    function openAccountTypeModal(target: AccountType) {
+        if (target === "Admin") {
+            showError("Admin account types are managed separately.");
+            return;
+        }
+
+        if (accountRequest?.status === "pending") {
+            showError("You already have a pending account type request.");
+            return;
+        }
+
+        if (accountType === target) {
+            showError("You already have this account type.");
+            return;
+        }
+
+        setPendingAccountType(target);
+        openModal("accountType");
+    }
+
+    async function cancelAccountTypeRequest() {
+        if (
+            !userId ||
+            !accountRequest ||
+            accountRequest.status !== "pending"
+        ) {
+            showError("There is no pending account type request to cancel.");
+            return;
+        }
+
+        setToast(null);
+        setIsSubmitting(true);
+
+        try {
+            const { data, error } = await supabase
+                .from("account_type_requests")
+                .update({
+                    status: "cancelled",
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("id", accountRequest.id)
+                .eq("user_id", userId)
+                .eq("status", "pending")
+                .select()
+                .maybeSingle();
+
+            if (error) {
+                showError(error.message);
+                return;
+            }
+
+            if (!data) {
+                showError("Your pending request could not be cancelled.");
+                return;
+            }
+
+            setAccountRequest(data as AccountTypeRequestRow);
+            setToast({
+                type: "success",
+                message: "Your account type request was cancelled.",
+            });
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    function handleAvatarFileChange(
+        event: ChangeEvent<HTMLInputElement>,
+    ) {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+
+        setAvatarFile(null);
+
+        if (!file) return;
+
+        const error = validateImage(file, MAX_AVATAR_SIZE);
+
+        if (error) {
+            showError(error);
+            return;
+        }
+
+        setAvatarFile(file);
+    }
+
+    function handleIdFileChange(event: ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+
+        setIdFile(null);
+
+        if (!file) return;
+
+        const error = validateImage(file, MAX_ID_SIZE);
+
+        if (error) {
+            showError(error);
+            return;
+        }
+
+        setIdFile(file);
+    }
+
+    async function updateProfile(fields: ProfileUpdate) {
+        if (!userId) {
+            showError("Please log in to edit your profile.");
+            return false;
+        }
+
+        const { data, error } = await supabase
+            .from("profiles")
+            .update(fields)
+            .eq("id", userId)
+            .select("id");
+
+        if (error) {
+            showError(error.message);
+            return false;
+        }
+
+        if (!data || data.length === 0) {
+            showError("Your profile could not be found.");
+            return false;
+        }
+
+        return true;
+    }
+
+    async function saveModal(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        if (isSubmitting) return;
+
         setToast(null);
 
-        if (modalType === "name") {
-            const value = draftLegalName.trim();
-
-            if (!value) {
-                showError("Please enter your legal name.");
-                return;
-            }
-
-            setLegalName(value);
-            showSuccess("Your legal name was updated successfully.");
+        if (modalType === "verification" && accountType === "Admin") {
+            showError("Admin accounts do not need identity verification.");
             return;
         }
 
-        if (modalType === "email") {
-            const value = draftEmail.trim();
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-            if (!emailPattern.test(value)) {
-                showError("Please enter a valid email address.");
+        if (modalType === "verification" && idStep === 1) {
+            if (!idType) {
+                showError("Please select the type of ID you want to add.");
                 return;
             }
 
-            setEmail(value);
-            showSuccess("Your email address was updated successfully.");
+            setIdStep(2);
             return;
         }
 
-        if (modalType === "phone") {
-            const value = draftPhone.trim();
+        setIsSubmitting(true);
 
-            if (value.length < 7) {
-                showError("Please enter a valid phone number.");
-                return;
-            }
+        try {
+            if (modalType === "name") {
+                const value = draftLegalName.trim();
 
-            setPhone(value);
-            showSuccess("Your phone number was updated successfully.");
-            return;
-        }
-
-        if (modalType === "address") {
-            if (!streetAddress.trim() || !city.trim()) {
-                showError("Please enter your street address and city.");
-                return;
-            }
-
-            showSuccess("Your residential address was updated successfully.");
-            return;
-        }
-
-        if (modalType === "birthday") {
-            if (!birthday) {
-                showError("Please select your birthday.");
-                return;
-            }
-
-            showSuccess("Your birthday was updated successfully.");
-            return;
-        }
-
-        if (modalType === "gender") {
-            if (!gender) {
-                showError("Please select your gender.");
-                return;
-            }
-
-            showSuccess("Your gender was updated successfully.");
-            return;
-        }
-
-        if (modalType === "password") {
-            if (!currentPassword || !newPassword || !confirmPassword) {
-                showError("Please complete all password fields.");
-                return;
-            }
-
-            if (newPassword.length < 6) {
-                showError("Your new password must be at least 6 characters.");
-                return;
-            }
-
-            if (newPassword !== confirmPassword) {
-                showError("The new passwords do not match.");
-                return;
-            }
-
-            showSuccess("Your password was updated successfully.");
-            return;
-        }
-
-        if (modalType === "verification") {
-            if (idStep === 1) {
-                if (!idType) {
-                    showError("Please select the type of ID you want to add.");
+                if (!value) {
+                    showError("Please enter your legal name.");
                     return;
                 }
 
-                setIdStep(2);
+                const updated = await updateProfile({ full_name: value });
+
+                if (updated) {
+                    setLegalName(value);
+                    showSuccess("Your legal name was updated successfully.");
+                }
                 return;
             }
 
-            if (!idPreview) {
-                showError("Please upload a picture of your ID.");
+            if (modalType === "email") {
+                const value = draftEmail.trim();
+                const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                if (!emailPattern.test(value)) {
+                    showError("Please enter a valid email address.");
+                    return;
+                }
+
+                const { data, error } = await supabase.auth.updateUser({
+                    email: value,
+                });
+
+                if (error) {
+                    showError(error.message);
+                    return;
+                }
+
+                const updatedEmail = data.user?.email ?? email;
+                setEmail(updatedEmail);
+                setDraftEmail(updatedEmail);
+
+                showSuccess(
+                    updatedEmail === value
+                        ? "Your email address was updated successfully."
+                        : "Check your inbox to confirm your new email address.",
+                );
                 return;
             }
 
-            // Demo only: send the picture to your backend here. The status
-            // stays "pending" until an admin approves or rejects it.
-            setSubmittedIdType(idType);
-            setVerificationStatus("pending");
-            setRejectionReason("");
-            showSuccess(
-                "Your ID was submitted. It is now pending review by an admin.",
+            if (modalType === "phone") {
+                const value = draftPhone.trim();
+
+                if (value.length < 7) {
+                    showError("Please enter a valid phone number.");
+                    return;
+                }
+
+                const updated = await updateProfile({ phone: value });
+
+                if (updated) {
+                    setPhone(value);
+                    showSuccess("Your phone number was updated successfully.");
+                }
+                return;
+            }
+
+            if (modalType === "avatar") {
+                const activeUserId = userId;
+
+                if (!activeUserId) {
+                    showError("Please log in to edit your profile.");
+                    return;
+                }
+
+                const file = avatarFile;
+
+                if (!file) {
+                    showError("Please choose a picture.");
+                    return;
+                }
+
+                const fileError = validateImage(file, MAX_AVATAR_SIZE);
+
+                if (fileError) {
+                    showError(fileError);
+                    return;
+                }
+
+                const path = createStoragePath(activeUserId, file);
+
+                const { error: uploadError } = await supabase.storage
+                    .from("avatars")
+                    .upload(path, file, {
+                        contentType: file.type,
+                        upsert: false,
+                    });
+
+                if (uploadError) {
+                    showError(uploadError.message);
+                    return;
+                }
+
+                const {
+                    data: { publicUrl },
+                } = supabase.storage.from("avatars").getPublicUrl(path);
+
+                const { error: updateError } = await supabase
+                    .from("profiles")
+                    .update({ avatar_url: publicUrl })
+                    .eq("id", activeUserId);
+
+                if (updateError) {
+                    showError(updateError.message);
+                    return;
+                }
+
+                const {
+                    data: refreshedProfile,
+                    error: refreshError,
+                } = await supabase
+                    .from("profiles")
+                    .select("avatar_url")
+                    .eq("id", activeUserId)
+                    .single();
+
+                if (refreshError) {
+                    showError(refreshError.message);
+                    return;
+                }
+
+                if (refreshedProfile?.avatar_url !== publicUrl) {
+                    showError("The profile picture could not be saved.");
+                    return;
+                }
+
+                setAvatarUrl(publicUrl);
+                showSuccess(
+                    "Your profile picture was updated successfully.",
+                );
+                return;
+            }
+
+            if (modalType === "address") {
+                if (!streetAddress.trim() || !city.trim()) {
+                    showError("Please enter your street address and city.");
+                    return;
+                }
+
+                const updated = await updateProfile({
+                    country: country.trim() || null,
+                    street_address: streetAddress.trim(),
+                    apartment: apartment.trim() || null,
+                    city: city.trim(),
+                    province: province.trim() || null,
+                    postal_code: postalCode.trim() || null,
+                });
+
+                if (updated) {
+                    showSuccess(
+                        "Your residential address was updated successfully.",
+                    );
+                }
+                return;
+            }
+
+            if (modalType === "birthday") {
+                if (!birthday) {
+                    showError("Please select your birthday.");
+                    return;
+                }
+
+                const updated = await updateProfile({ birthday });
+
+                if (updated) {
+                    showSuccess("Your birthday was updated successfully.");
+                }
+                return;
+            }
+
+            if (modalType === "gender") {
+                if (!gender) {
+                    showError("Please select your gender.");
+                    return;
+                }
+
+                const updated = await updateProfile({ gender });
+
+                if (updated) {
+                    showSuccess("Your gender was updated successfully.");
+                }
+                return;
+            }
+
+            if (modalType === "password") {
+                if (!currentPassword || !newPassword || !confirmPassword) {
+                    showError("Please complete all password fields.");
+                    return;
+                }
+
+                if (newPassword.length < 6) {
+                    showError(
+                        "Your new password must be at least 6 characters.",
+                    );
+                    return;
+                }
+
+                if (newPassword !== confirmPassword) {
+                    showError("The new passwords do not match.");
+                    return;
+                }
+
+                if (!email) {
+                    showError("Your account email could not be found.");
+                    return;
+                }
+
+                const { error: passwordError } =
+                    await supabase.auth.signInWithPassword({
+                        email,
+                        password: currentPassword,
+                    });
+
+                if (passwordError) {
+                    showError("Your current password is incorrect.");
+                    return;
+                }
+
+                const { error } = await supabase.auth.updateUser({
+                    password: newPassword,
+                });
+
+                if (error) {
+                    showError(error.message);
+                    return;
+                }
+
+                showSuccess("Your password was updated successfully.");
+                return;
+            }
+
+            if (modalType === "verification") {
+                const activeUserId = userId;
+
+                if (!activeUserId) {
+                    showError("Please log in to submit your ID.");
+                    return;
+                }
+
+                const selectedIdType = idType;
+                const file = idFile;
+
+                if (!selectedIdType) {
+                    showError("Please select the type of ID you want to add.");
+                    setIdStep(1);
+                    return;
+                }
+
+                if (!file) {
+                    showError("Please upload a picture of your ID.");
+                    return;
+                }
+
+                const fileError = validateImage(file, MAX_ID_SIZE);
+
+                if (fileError) {
+                    showError(fileError);
+                    return;
+                }
+
+                if (isEditingVerification) {
+                    if (!verification || verification.status !== "pending") {
+                        showError(
+                            "You can only edit a pending verification picture.",
+                        );
+                        return;
+                    }
+
+                    const { error: uploadError } = await supabase.storage
+                        .from("identity-documents")
+                        .upload(verification.document_path, file, {
+                            contentType: file.type,
+                            upsert: true,
+                        });
+
+                    if (uploadError) {
+                        showError(uploadError.message);
+                        return;
+                    }
+
+                    const { data, error } = await supabase
+                        .from("identity_verifications")
+                        .update({ updated_at: new Date().toISOString() })
+                        .eq("id", verification.id)
+                        .eq("user_id", activeUserId)
+                        .eq("status", "pending")
+                        .select()
+                        .maybeSingle();
+
+                    if (error) {
+                        showError(error.message);
+                        return;
+                    }
+
+                    if (!data) {
+                        showError(
+                            "Your verification picture could not be updated.",
+                        );
+                        return;
+                    }
+
+                    setVerification(data as IdentityVerificationRow);
+                    showSuccess("Your verification picture was updated.");
+                    return;
+                }
+
+                if (verificationStatus === "pending") {
+                    showError("Your ID is already pending review.");
+                    return;
+                }
+
+                const path = createStoragePath(activeUserId, file);
+
+                const { error: uploadError } = await supabase.storage
+                    .from("identity-documents")
+                    .upload(path, file, {
+                        contentType: file.type,
+                        upsert: false,
+                    });
+
+                if (uploadError) {
+                    showError(uploadError.message);
+                    return;
+                }
+
+                const { data, error } = await supabase
+                    .from("identity_verifications")
+                    .insert({
+                        user_id: activeUserId,
+                        id_type: selectedIdType,
+                        document_path: path,
+                        status: "pending",
+                    })
+                    .select()
+                    .single();
+
+                if (error) {
+                    showError(error.message);
+                    return;
+                }
+
+                setVerification(data as IdentityVerificationRow);
+                showSuccess("Your ID was submitted for admin review.");
+                return;
+            }
+
+            if (modalType === "accountType") {
+                const activeUserId = userId;
+
+                if (!activeUserId) {
+                    showError("Please log in to request an account type change.");
+                    return;
+                }
+
+                const target = toAccountTypeValue(pendingAccountType);
+
+                if (!target) {
+                    showError("Admin account types cannot be requested.");
+                    return;
+                }
+
+                if (accountRequest?.status === "pending") {
+                    showError("You already have a pending account type request.");
+                    return;
+                }
+
+                if (accountType === pendingAccountType) {
+                    showError("You already have this account type.");
+                    return;
+                }
+
+                const { data, error } = await supabase
+                    .from("account_type_requests")
+                    .insert({
+                        user_id: activeUserId,
+                        target_account_type: target,
+                        status: "pending",
+                    })
+                    .select()
+                    .single();
+
+                if (error) {
+                    showError(error.message);
+                    return;
+                }
+
+                setAccountRequest(data as AccountTypeRequestRow);
+                showSuccess(
+                    "Your account type request was submitted for admin review.",
+                );
+                return;
+            }
+        } catch (error) {
+            showError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong. Please try again.",
             );
-            return;
-        }
-
-        if (modalType === "accountType") {
-            setAccountSwitchRequest({
-                target: pendingAccountType,
-                requestedAt: Date.now(),
-            });
-            showSuccess(
-                "Your request was sent. An admin will review it, and it takes effect within 48 hours.",
-            );
-            return;
-        }
-
-        if (modalType === "delete") {
-            if (deleteConfirmText !== "DELETE") {
-                showError("Please type DELETE to confirm.");
-                return;
-            }
-
-            // Demo only: connect to your backend to really delete the account.
-            showSuccess("Your account has been deleted.");
-            window.setTimeout(() => router.push("/"), 1500);
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
     function getAddressValue() {
-        return streetAddress || city
-            ? [streetAddress, city].filter(Boolean).join(", ")
-            : "Not provided";
+        const parts = [
+            streetAddress,
+            apartment,
+            city,
+            province,
+            postalCode,
+            country,
+        ].filter(Boolean);
+
+        return parts.length > 0 ? parts.join(", ") : "Not provided";
     }
 
     function getBirthdayValue() {
@@ -479,24 +1222,43 @@ export default function SettingsPage() {
     }
 
     function renderModalContent() {
-        if (modalType === "accountType") {
+        if (modalType === "avatar") {
             return (
                 <>
+                    {avatarUrl && (
+                        <img
+                            src={avatarUrl}
+                            alt="Current profile"
+                            className="mx-auto mb-4 h-24 w-24 rounded-full object-cover object-center"
+                        />
+                    )}
+
                     <h2 className="text-xl font-bold">
-                        Request to switch to {pendingAccountType}
+                        Upload profile picture
                     </h2>
 
-                    <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
-                        {pendingAccountType === "Advertiser"
-                            ? "As an Advertiser you can list your places, manage tour bookings and chat with people looking for somewhere to stay."
-                            : "As a Property seeker you can browse hostels and houses, save your favourites, book tours and message advertisers."}
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        Choose a JPG, PNG or WebP picture smaller than 5 MB.
                     </p>
 
-                    <p className="mt-3 rounded-xl border border-gray-200 bg-gray-100 p-3 text-sm font-medium leading-6 text-gray-900 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
-                        The change is not instant. An admin has to approve your
-                        request, or you can wait up to 48 hours for it to take
-                        effect. Until then you keep your current account type.
-                    </p>
+                    <label
+                        htmlFor="avatar-upload"
+                        className="mt-5 flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 p-4 text-center text-sm hover:border-gray-900 dark:border-gray-700 dark:hover:border-gray-400"
+                    >
+                        <Upload size={28} />
+                        <span className="break-all font-semibold">
+                            {avatarFile
+                                ? avatarFile.name
+                                : "Click to choose a picture"}
+                        </span>
+                        <input
+                            id="avatar-upload"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleAvatarFileChange}
+                            className="hidden"
+                        />
+                    </label>
                 </>
             );
         }
@@ -541,83 +1303,61 @@ export default function SettingsPage() {
 
             return (
                 <>
-                    <h2 className="text-xl font-bold">Upload your ID</h2>
+                    <h2 className="text-xl font-bold">
+                        {isEditingVerification
+                            ? "Edit verification picture"
+                            : "Upload your ID"}
+                    </h2>
 
                     <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Upload a clear picture of the ID you selected ({idType}).
-                        Make sure all the details can be read.
-                    </p>
-
-                    <p className="mt-3 rounded-xl border border-gray-200 bg-gray-100 p-3 text-sm font-medium leading-6 text-gray-900 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
-                        We accept pictures only (for example JPG or PNG). Files
-                        such as PDF or Word documents (DOCX) are not accepted.
+                        Upload a clear picture of the {idType}. Make sure all
+                        the details can be read.
                     </p>
 
                     <label
                         htmlFor="id-upload"
                         className="mt-5 flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 p-4 text-center text-sm hover:border-gray-900 dark:border-gray-700 dark:hover:border-gray-400"
                     >
-                        {idPreview ? (
-                            <img
-                                src={idPreview}
-                                alt="Your ID preview"
-                                className="max-h-56 w-full rounded-lg object-contain"
-                            />
-                        ) : (
-                            <>
-                                <Upload size={28} />
-                                <span className="font-semibold">
-                                    Click to upload a picture
-                                </span>
-                            </>
-                        )}
-
+                        <Upload size={28} />
+                        <span className="break-all font-semibold">
+                            {idFile
+                                ? idFile.name
+                                : "Click to upload a picture"}
+                        </span>
                         <input
                             id="id-upload"
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp"
                             onChange={handleIdFileChange}
                             className="hidden"
                         />
                     </label>
 
-                    {idPreview && (
-                        <p className="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">
-                            Click the picture to choose a different one.
-                        </p>
-                    )}
+                    <p className="mt-2 text-center text-xs text-gray-500 dark:text-gray-400">
+                        JPG, PNG or WebP. Maximum 10 MB.
+                    </p>
                 </>
             );
         }
 
-        if (modalType === "delete") {
+        if (modalType === "accountType") {
             return (
                 <>
-                    <h2 className="text-xl font-bold">Delete my account</h2>
+                    <h2 className="text-xl font-bold">
+                        Request to switch to {pendingAccountType}
+                    </h2>
 
-                    <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-medium leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                        This action is permanent and cannot be undone. Your
-                        account and all your data will be deleted for good.
+                    <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+                        {pendingAccountType === "Advertiser"
+                            ? "As an Advertiser you can list your places, manage tour bookings and chat with people looking for somewhere to stay."
+                            : "As a Property seeker you can browse hostels and houses, save your favourites, book tours and message advertisers."}
                     </p>
 
-                    <label
-                        htmlFor="delete-confirm"
-                        className="mt-5 block text-sm font-semibold"
-                    >
-                        Type <span className="font-bold">DELETE</span> to
-                        confirm
-                    </label>
-                    <input
-                        id="delete-confirm"
-                        value={deleteConfirmText}
-                        onChange={(event) =>
-                            setDeleteConfirmText(event.target.value)
-                        }
-                        autoFocus
-                        autoComplete="off"
-                        placeholder="DELETE"
-                        className="mt-2 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-red-600 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
-                    />
+                    <p className="mt-3 rounded-xl border border-gray-200 bg-gray-100 p-3 text-sm font-medium leading-6 text-gray-900 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
+                        {accountType === "Admin"
+                            ? "Your account type will not change until another admin approves your request."
+                            : "Your account type will not change until an admin approves your request."}
+                    </p>
                 </>
             );
         }
@@ -716,6 +1456,10 @@ export default function SettingsPage() {
                         placeholder="Email address"
                         className="mt-5 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none focus:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                     />
+
+                    <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                        Supabase may ask you to confirm the new email address.
+                    </p>
                 </>
             );
         }
@@ -749,12 +1493,14 @@ export default function SettingsPage() {
                     </h2>
 
                     <div className="mt-5 space-y-3">
-                        <select className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white">
-                            <option>Ghana</option>
-                            <option>Nigeria</option>
-                            <option>United Kingdom</option>
-                            <option>United States</option>
-                        </select>
+                        <input
+                            value={country}
+                            onChange={(event) =>
+                                setCountry(event.target.value)
+                            }
+                            placeholder="Country"
+                            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                        />
 
                         <input
                             value={streetAddress}
@@ -776,7 +1522,9 @@ export default function SettingsPage() {
 
                         <input
                             value={city}
-                            onChange={(event) => setCity(event.target.value)}
+                            onChange={(event) =>
+                                setCity(event.target.value)
+                            }
                             placeholder="City / town / village"
                             className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                         />
@@ -827,7 +1575,9 @@ export default function SettingsPage() {
 
                     <select
                         value={gender}
-                        onChange={(event) => setGender(event.target.value)}
+                        onChange={(event) =>
+                            setGender(event.target.value)
+                        }
                         className="mt-5 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                     >
                         <option value="">Select your gender</option>
@@ -845,6 +1595,29 @@ export default function SettingsPage() {
         return null;
     }
 
+    const saveDisabled =
+        isSubmitting ||
+        (modalType === "avatar" && !avatarFile) ||
+        (modalType === "verification" &&
+            (idStep === 1 ? !idType : !idType || !idFile)) ||
+        (modalType === "accountType" &&
+            (accountType === pendingAccountType ||
+                accountRequest?.status === "pending"));
+
+    let submitLabel = "Save";
+
+    if (modalType === "avatar") submitLabel = "Upload";
+    if (modalType === "accountType") submitLabel = "Send request";
+    if (modalType === "verification") {
+        submitLabel =
+            idStep === 1
+                ? "Next"
+                : isEditingVerification
+                    ? "Update"
+                    : "Submit";
+    }
+    if (isSubmitting) submitLabel = "Saving...";
+
     return (
         <main className="min-h-screen bg-white px-4 text-gray-900 dark:bg-gray-950 dark:text-gray-100 sm:px-6 lg:px-12">
             {toast && (
@@ -855,7 +1628,7 @@ export default function SettingsPage() {
                 />
             )}
 
-            {modalType && (
+            {modalType && userId && (
                 <div
                     className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4"
                     onClick={closeModal}
@@ -879,7 +1652,9 @@ export default function SettingsPage() {
                             {renderModalContent()}
 
                             <div className="mt-6 flex justify-end gap-3">
-                                {modalType === "verification" && idStep === 2 ? (
+                                {modalType === "verification" &&
+                                idStep === 2 &&
+                                !isEditingVerification ? (
                                     <button
                                         type="button"
                                         onClick={() => setIdStep(1)}
@@ -897,36 +1672,13 @@ export default function SettingsPage() {
                                     </button>
                                 )}
 
-                                {modalType === "verification" ? (
-                                    <button
-                                        type="submit"
-                                        disabled={
-                                            idStep === 1 ? !idType : !idPreview
-                                        }
-                                        className="cursor-pointer rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                                    >
-                                        {idStep === 1 ? "Next" : "Submit"}
-                                    </button>
-                                ) : modalType === "delete" ? (
-                                    <button
-                                        type="submit"
-                                        disabled={
-                                            deleteConfirmText !== "DELETE"
-                                        }
-                                        className="cursor-pointer rounded-xl border border-red-600 bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-red-600"
-                                    >
-                                        Delete account
-                                    </button>
-                                ) : (
-                                    <button
-                                        type="submit"
-                                        className="cursor-pointer rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                                    >
-                                        {modalType === "accountType"
-                                            ? "Send request"
-                                            : "Save"}
-                                    </button>
-                                )}
+                                <button
+                                    type="submit"
+                                    disabled={saveDisabled}
+                                    className="cursor-pointer rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                >
+                                    {submitLabel}
+                                </button>
                             </div>
                         </form>
                     </div>
@@ -963,481 +1715,669 @@ export default function SettingsPage() {
                 </div>
             </header>
 
-            <div className="mx-auto flex max-w-7xl">
-                <aside className="sticky top-20 hidden w-[390px] shrink-0 self-start border-r border-gray-200 py-6 pl-5 pr-10 dark:border-gray-800 md:block">
-                    <h1 className="mb-6 text-2xl font-bold">
-                        Account settings
-                    </h1>
+            {isLoadingProfile ? (
+                <div className="py-20 text-center">
+                    <p className="text-sm text-gray-500">
+                        Loading settings...
+                    </p>
+                </div>
+            ) : !userId ? (
+                <div className="py-20 text-center">
+                    <h1 className="text-2xl font-bold">Log in required</h1>
+                    <p className="mt-2 text-sm text-gray-500">
+                        Please log in to edit your settings.
+                    </p>
+                    <Link
+                        href="/login"
+                        className="mt-5 inline-flex rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-gray-900"
+                    >
+                        Log in
+                    </Link>
+                </div>
+            ) : (
+                <div className="mx-auto flex max-w-7xl">
+                    <aside className="sticky top-20 hidden w-[390px] shrink-0 self-start border-r border-gray-200 py-6 pl-5 pr-10 dark:border-gray-800 md:block">
+                        <h1 className="mb-6 text-2xl font-bold">
+                            Account settings
+                        </h1>
 
-                    <nav className="space-y-3">
-                        {settingsItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = activeSetting === item.label;
+                        <nav className="space-y-3">
+                            {settingsItems.map((item) => {
+                                const Icon = item.icon;
+                                const isActive =
+                                    activeSetting === item.label;
 
-                            return (
-                                <button
-                                    key={item.label}
-                                    type="button"
-                                    onClick={() =>
-                                        setActiveSetting(item.label)
-                                    }
-                                    className={`flex w-full cursor-pointer items-center gap-4 rounded-2xl px-4 py-3.5 text-left text-base transition ${
-                                        isActive
-                                            ? "bg-gray-100 font-semibold dark:bg-gray-700 dark:text-white"
-                                            : "hover:bg-gray-100 dark:hover:bg-gray-800"
-                                    }`}
-                                >
-                                    <Icon size={23} strokeWidth={1.7} />
-                                    <span className="flex-1">{item.label}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </aside>
-
-                <section className="w-full min-w-0 px-1 py-6 md:px-12 md:py-6 lg:px-20">
-                    <div className="mx-auto w-full max-w-[760px]">
-                        {!showMobileDetails && (
-                            <div className="md:hidden">
-                                <h1 className="mb-10 text-2xl font-bold">
-                                    Account settings
-                                </h1>
-
-                                <div className="space-y-3">
-                                    {settingsItems.map((item) => {
-                                        const Icon = item.icon;
-
-                                        return (
-                                            <button
-                                                key={item.label}
-                                                type="button"
-                                                onClick={() =>
-                                                    openMobileSetting(
-                                                        item.label,
-                                                    )
-                                                }
-                                                className="flex min-h-[62px] w-full cursor-pointer items-center gap-4 rounded-2xl border border-gray-200 px-4 py-4 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900"
-                                            >
-                                                <Icon size={22} />
-                                                <span className="flex-1 text-sm font-semibold">
-                                                    {item.label}
-                                                </span>
-                                                <ChevronRight
-                                                    size={21}
-                                                    className="text-gray-400"
-                                                />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        )}
-
-                        <div
-                            className={
-                                showMobileDetails
-                                    ? "block"
-                                    : "hidden md:block"
-                            }
-                        >
-                            <h2 className="mb-2 text-2xl font-bold">
-                                {activeSetting}
-                            </h2>
-
-                            {activeSetting === "Personal information" ? (
-                                <div>
-                                    <div className="flex flex-col items-center border-b border-gray-200 py-8 dark:border-gray-800">
-                                        <label
-                                            htmlFor="profile-picture"
-                                            aria-label="Upload profile picture"
-                                            className="group relative cursor-pointer bg-gray-200 dark:bg-gray-700"
-                                            style={{
-                                                display: "block",
-                                                width: 144,
-                                                height: 144,
-                                                minWidth: 144,
-                                                minHeight: 144,
-                                                flexShrink: 0,
-                                                borderRadius: "50%",
-                                                overflow: "hidden",
-                                            }}
-                                        >
-                                            {profilePicture ? (
-                                                <img
-                                                    src={profilePicture}
-                                                    alt="Profile"
-                                                    style={{
-                                                        position: "absolute",
-                                                        top: 0,
-                                                        left: 0,
-                                                        display: "block",
-                                                        width: "100%",
-                                                        height: "100%",
-                                                        maxWidth: "none",
-                                                        objectFit: "cover",
-                                                        objectPosition: "center",
-                                                    }}
-                                                />
-                                            ) : (
-                                                <span className="flex h-full w-full items-center justify-center">
-                                                    <UserRound
-                                                        size={64}
-                                                        strokeWidth={1.5}
-                                                        className="text-gray-500"
-                                                    />
-                                                </span>
-                                            )}
-
-                                            {/* Computer: camera icon appears on hover */}
-                                            <span className="absolute inset-0 hidden items-center justify-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100 md:flex">
-                                                <Camera size={30} />
-                                            </span>
-
-                                            <input
-                                                id="profile-picture"
-                                                type="file"
-                                                accept="image/*"
-                                                onChange={
-                                                    handleProfilePictureChange
-                                                }
-                                                className="hidden"
-                                            />
-                                        </label>
-
-                                        <label
-                                            htmlFor="profile-picture"
-                                            className="mt-3 cursor-pointer text-sm font-medium underline underline-offset-2 hover:text-yellow-600 dark:hover:text-yellow-400"
-                                        >
-                                            {profilePicture
-                                                ? "Change picture"
-                                                : "Upload picture"}
-                                        </label>
-                                    </div>
-
-                                    <PersonalInformationRow
-                                        title="Legal name"
-                                        value={legalName}
-                                        action="Edit"
-                                        onAction={() =>
-                                            openEditModal("Legal name")
+                                return (
+                                    <button
+                                        key={item.label}
+                                        type="button"
+                                        onClick={() =>
+                                            setActiveSetting(item.label)
                                         }
-                                    />
-
-                                    <PersonalInformationRow
-                                        title="Email address"
-                                        value={maskEmail(email)}
-                                    />
-
-                                    <PersonalInformationRow
-                                        title="Phone number"
-                                        value={maskPhone(phone)}
-                                    />
-
-                                    <PersonalInformationRow
-                                        title="Residential address"
-                                        value={getAddressValue()}
-                                        action={
-                                            streetAddress ? "Edit" : "Add"
-                                        }
-                                        onAction={() =>
-                                            openEditModal(
-                                                "Residential address",
-                                            )
-                                        }
-                                    />
-
-                                    <PersonalInformationRow
-                                        title="Birthday"
-                                        value={getBirthdayValue()}
-                                        action={birthday ? "Edit" : "Add"}
-                                        onAction={() =>
-                                            openEditModal("Birthday")
-                                        }
-                                    />
-
-                                    <PersonalInformationRow
-                                        title="Gender"
-                                        value={gender || "Not provided"}
-                                        action={gender ? "Edit" : "Add"}
-                                        onAction={() =>
-                                            openEditModal("Gender")
-                                        }
-                                    />
-                                </div>
-                            ) : activeSetting === "Login & security" ? (
-                                <div>
-                                    <SecurityRow
-                                        title="Email address"
-                                        value={maskEmail(email)}
-                                        action="Edit"
-                                        onAction={() =>
-                                            openEditModal("Email address")
-                                        }
-                                    />
-
-                                    <SecurityRow
-                                        title="Phone number"
-                                        value={maskPhone(phone)}
-                                        action="Edit"
-                                        onAction={() =>
-                                            openEditModal("Phone number")
-                                        }
-                                    />
-
-                                    <SecurityRow
-                                        title="Password"
-                                        value="Change your account password"
-                                        action="Change"
-                                        onAction={() => openModal("password")}
-                                    />
-
-                                    <SecurityRow
-                                        title="Delete my account"
-                                        value="Permanently delete your account and all your data"
-                                        action="Delete"
-                                        onAction={() => openModal("delete")}
-                                    />
-                                </div>
-                            ) : activeSetting === "Identity verification" ? (
-                                <div>
-                                    <div className="flex min-h-[80px] items-start justify-between gap-5 border-b border-gray-200 py-4 dark:border-gray-800">
-                                        <div>
-                                            <h3 className="font-semibold">
-                                                Verification status
-                                            </h3>
-                                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                                {
-                                                    verificationBadges[
-                                                        verificationStatus
-                                                        ].description
-                                                }
-                                            </p>
-                                        </div>
-
-                                        <span
-                                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${verificationBadges[verificationStatus].className}`}
-                                        >
-                                            {verificationStatus ===
-                                                "verified" && (
-                                                    <BadgeCheck size={14} />
-                                                )}
-                                            {
-                                                verificationBadges[
-                                                    verificationStatus
-                                                    ].label
-                                            }
+                                        className={`flex w-full cursor-pointer items-center gap-4 rounded-2xl px-4 py-3.5 text-left text-base transition ${
+                                            isActive
+                                                ? "bg-gray-100 font-semibold dark:bg-gray-700 dark:text-white"
+                                                : "hover:bg-gray-100 dark:hover:bg-gray-800"
+                                        }`}
+                                    >
+                                        <Icon size={23} strokeWidth={1.7} />
+                                        <span className="flex-1">
+                                            {item.label}
                                         </span>
-                                    </div>
+                                    </button>
+                                );
+                            })}
+                        </nav>
+                    </aside>
 
-                                    {verificationStatus === "none" && (
-                                        <div className="py-6">
-                                            <h3 className="text-lg font-semibold">
-                                                Let’s add your government ID
-                                            </h3>
-                                            <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
-                                                We’ll need you to add an
-                                                official government ID. This
-                                                step helps make sure you’re
-                                                really you.
-                                            </p>
-                                            <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
-                                                You can add a driver’s
-                                                license, passport, Ghana Card
-                                                or voter ID card.
-                                            </p>
+                    <section className="w-full min-w-0 px-1 py-6 md:px-12 md:py-6 lg:px-20">
+                        <div className="mx-auto w-full max-w-[760px]">
+                            {!showMobileDetails && (
+                                <div className="md:hidden">
+                                    <h1 className="mb-10 text-2xl font-bold">
+                                        Account settings
+                                    </h1>
 
-                                            <button
-                                                type="button"
-                                                onClick={openVerificationModal}
-                                                className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                                            >
-                                                Start
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {verificationStatus === "pending" && (
-                                        <div className="py-6">
-                                            <h3 className="font-semibold">
-                                                Government ID
-                                            </h3>
-                                            <p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">
-                                                Your {submittedIdType} was
-                                                submitted. An admin is
-                                                reviewing it, and this page
-                                                will show the result once the
-                                                review is done.
-                                            </p>
-
-                                        </div>
-                                    )}
-
-                                    {verificationStatus === "verified" && (
-                                        <div className="flex min-h-[80px] items-start justify-between gap-5 border-b border-gray-200 py-4 dark:border-gray-800">
-                                            <div>
-                                                <h3 className="font-semibold">
-                                                    Government ID
-                                                </h3>
-                                                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                                    {submittedIdType} added
-                                                </p>
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={openVerificationModal}
-                                                className="cursor-pointer self-start text-sm font-medium underline underline-offset-2 hover:text-yellow-600 dark:hover:text-yellow-400"
-                                            >
-                                                Change ID
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {verificationStatus === "rejected" && (
-                                        <div className="py-6">
-                                            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-                                                <p className="font-semibold">
-                                                    Your {submittedIdType} was
-                                                    rejected
-                                                </p>
-                                                {rejectionReason && (
-                                                    <p className="mt-1">
-                                                        {rejectionReason}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                onClick={openVerificationModal}
-                                                className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                                            >
-                                                Upload a new ID
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div>
-                                    <p className="text-sm leading-6 text-gray-500 dark:text-gray-400">
-                                        Choose how you use StayFinder. A change
-                                        has to be approved by an admin, or
-                                        takes effect after 48 hours.
-                                    </p>
-
-                                    {accountSwitchRequest && (
-                                        <div className="mt-6 flex items-start gap-3 rounded-2xl bg-gray-100 p-4 text-sm leading-6 dark:bg-gray-700">
-                                            <Clock
-                                                size={20}
-                                                className="mt-0.5 shrink-0"
-                                            />
-                                            <div>
-                                                <p className="font-semibold">
-                                                    Switch to{" "}
-                                                    {accountSwitchRequest.target}{" "}
-                                                    requested
-                                                </p>
-                                                <p className="text-gray-600 dark:text-gray-300">
-                                                    Your account will switch by{" "}
-                                                    {new Date(
-                                                        accountSwitchRequest.requestedAt +
-                                                        SWITCH_WAIT_MS,
-                                                    ).toLocaleString("en-GB", {
-                                                        dateStyle: "medium",
-                                                        timeStyle: "short",
-                                                    })}
-                                                    , or sooner if an admin
-                                                    reviews it. Until then you
-                                                    keep your {accountType}{" "}
-                                                    account.
-                                                </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={cancelSwitchRequest}
-                                                    className="mt-2 cursor-pointer font-medium underline underline-offset-2"
-                                                >
-                                                    Cancel request
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="mt-4 divide-y divide-gray-200 dark:divide-gray-700">
-                                        {accountOptions.map((option) => {
-                                            const isCurrent =
-                                                accountType === option.value;
-                                            const isRequested =
-                                                accountSwitchRequest?.target ===
-                                                option.value;
+                                    <div className="space-y-3">
+                                        {settingsItems.map((item) => {
+                                            const Icon = item.icon;
 
                                             return (
-                                                <div
-                                                    key={option.value}
-                                                    className="py-7"
+                                                <button
+                                                    key={item.label}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        openMobileSetting(
+                                                            item.label,
+                                                        )
+                                                    }
+                                                    className="flex min-h-[62px] w-full cursor-pointer items-center gap-4 rounded-2xl border border-gray-200 px-4 py-4 text-left hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900"
                                                 >
-                                                    <div className="flex flex-wrap items-center gap-3">
-                                                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-900 text-white dark:bg-white dark:text-gray-900">
-                                                            <option.icon size={22} />
-                                                        </span>
-                                                        <h3 className="text-xl font-bold tracking-tight">
-                                                            {option.value}
-                                                        </h3>
-                                                        {isCurrent && (
-                                                            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold dark:bg-gray-700">
-                                                                Current
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-                                                        {option.description}
-                                                    </p>
-
-                                                    <ul
-                                                        className="mt-3 space-y-2 text-sm"
-                                                        style={{
-                                                            listStyleType: "disc",
-                                                            paddingLeft: 20,
-                                                        }}
-                                                    >
-                                                        {option.features.map(
-                                                            (feature) => (
-                                                                <li key={feature}>
-                                                                    {feature}
-                                                                </li>
-                                                            ),
-                                                        )}
-                                                    </ul>
-
-                                                    {!isCurrent && (
-                                                        <button
-                                                            type="button"
-                                                            disabled={
-                                                                accountSwitchRequest !==
-                                                                null
-                                                            }
-                                                            onClick={() =>
-                                                                openAccountTypeModal(
-                                                                    option.value,
-                                                                )
-                                                            }
-                                                            className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-                                                        >
-                                                            {isRequested
-                                                                ? "Request pending"
-                                                                : `Switch to ${option.value}`}
-                                                        </button>
-                                                    )}
-                                                </div>
+                                                    <Icon size={22} />
+                                                    <span className="flex-1 text-sm font-semibold">
+                                                        {item.label}
+                                                    </span>
+                                                    <ChevronRight
+                                                        size={21}
+                                                        className="text-gray-400"
+                                                    />
+                                                </button>
                                             );
                                         })}
                                     </div>
                                 </div>
                             )}
+
+                            <div
+                                className={
+                                    showMobileDetails
+                                        ? "block"
+                                        : "hidden md:block"
+                                }
+                            >
+                                <h2 className="mb-2 text-2xl font-bold">
+                                    {activeSetting}
+                                </h2>
+
+                                {activeSetting ===
+                                "Personal information" ? (
+                                    <div>
+                                        <div className="flex flex-col items-center border-b border-gray-200 py-8 dark:border-gray-800">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    openEditModal(
+                                                        "Profile picture",
+                                                    )
+                                                }
+                                                aria-label="Edit profile picture"
+                                                className="group cursor-pointer bg-gray-200 dark:bg-gray-700"
+                                                style={{
+                                                    display: "block",
+                                                    position: "relative",
+                                                    width: 144,
+                                                    height: 144,
+                                                    minWidth: 144,
+                                                    minHeight: 144,
+                                                    flexShrink: 0,
+                                                    borderRadius: "50%",
+                                                    overflow: "hidden",
+                                                }}
+                                            >
+                                                {avatarUrl ? (
+                                                    <img
+                                                        src={avatarUrl}
+                                                        alt="Profile"
+                                                        style={{
+                                                            position: "absolute",
+                                                            top: 0,
+                                                            left: 0,
+                                                            display: "block",
+                                                            width: "100%",
+                                                            height: "100%",
+                                                            maxWidth: "none",
+                                                            objectFit: "cover",
+                                                            objectPosition:
+                                                                "center",
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <span
+                                                        style={{
+                                                            display: "flex",
+                                                            width: "100%",
+                                                            height: "100%",
+                                                            alignItems:
+                                                                "center",
+                                                            justifyContent:
+                                                                "center",
+                                                        }}
+                                                    >
+                                                        <UserRound
+                                                            size={64}
+                                                            strokeWidth={1.5}
+                                                            className="text-gray-500"
+                                                        />
+                                                    </span>
+                                                )}
+
+                                                <span className="absolute inset-0 hidden items-center justify-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100 md:flex">
+                                                    <Camera size={30} />
+                                                </span>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    openEditModal(
+                                                        "Profile picture",
+                                                    )
+                                                }
+                                                className="mt-3 cursor-pointer text-sm font-medium underline underline-offset-2 hover:text-yellow-600 dark:hover:text-yellow-400"
+                                            >
+                                                {avatarUrl
+                                                    ? "Change picture"
+                                                    : "Add picture"}
+                                            </button>
+                                        </div>
+
+                                        <PersonalInformationRow
+                                            title="Legal name"
+                                            value={
+                                                legalName || "Not provided"
+                                            }
+                                            action="Edit"
+                                            onAction={() =>
+                                                openEditModal("Legal name")
+                                            }
+                                        />
+
+                                        <PersonalInformationRow
+                                            title="Email address"
+                                            value={
+                                                email
+                                                    ? maskEmail(email)
+                                                    : "Not provided"
+                                            }
+                                            action="Edit"
+                                            onAction={() =>
+                                                openEditModal(
+                                                    "Email address",
+                                                )
+                                            }
+                                        />
+
+                                        <PersonalInformationRow
+                                            title="Phone number"
+                                            value={
+                                                phone
+                                                    ? maskPhone(phone)
+                                                    : "Not provided"
+                                            }
+                                            action="Edit"
+                                            onAction={() =>
+                                                openEditModal("Phone number")
+                                            }
+                                        />
+
+                                        <PersonalInformationRow
+                                            title="Residential address"
+                                            value={getAddressValue()}
+                                            action={
+                                                streetAddress
+                                                    ? "Edit"
+                                                    : "Add"
+                                            }
+                                            onAction={() =>
+                                                openEditModal(
+                                                    "Residential address",
+                                                )
+                                            }
+                                        />
+
+                                        <PersonalInformationRow
+                                            title="Birthday"
+                                            value={getBirthdayValue()}
+                                            action={
+                                                birthday ? "Edit" : "Add"
+                                            }
+                                            onAction={() =>
+                                                openEditModal("Birthday")
+                                            }
+                                        />
+
+                                        <PersonalInformationRow
+                                            title="Gender"
+                                            value={
+                                                gender || "Not provided"
+                                            }
+                                            action={
+                                                gender ? "Edit" : "Add"
+                                            }
+                                            onAction={() =>
+                                                openEditModal("Gender")
+                                            }
+                                        />
+                                    </div>
+                                ) : activeSetting ===
+                                "Login & security" ? (
+                                    <div>
+                                        <SecurityRow
+                                            title="Email address"
+                                            value={
+                                                email
+                                                    ? maskEmail(email)
+                                                    : "Not provided"
+                                            }
+                                            action="Edit"
+                                            onAction={() =>
+                                                openEditModal(
+                                                    "Email address",
+                                                )
+                                            }
+                                        />
+
+                                        <SecurityRow
+                                            title="Phone number"
+                                            value={
+                                                phone
+                                                    ? maskPhone(phone)
+                                                    : "Not provided"
+                                            }
+                                            action="Edit"
+                                            onAction={() =>
+                                                openEditModal("Phone number")
+                                            }
+                                        />
+
+                                        <SecurityRow
+                                            title="Password"
+                                            value="Change your account password"
+                                            action="Change"
+                                            onAction={() =>
+                                                openModal("password")
+                                            }
+                                        />
+
+                                        <SecurityRow
+                                            title="Delete my account"
+                                            value="Account deletion must be handled by support"
+                                            action="Contact"
+                                            onAction={() =>
+                                                showError(
+                                                    "Please contact support@stayfinder.com to delete your account.",
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                ) : activeSetting ===
+                                "Identity verification" ? (
+                                    <div>
+                                        {accountType === "Admin" ? (
+                                            <div className="flex min-h-[80px] items-start justify-between gap-5 border-b border-gray-200 py-4 dark:border-gray-800">
+                                                <div>
+                                                    <h3 className="font-semibold">
+                                                        Admin verification
+                                                    </h3>
+                                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                                        You are an admin. Admin
+                                                        accounts are automatically
+                                                        verified, so no ID is
+                                                        needed.
+                                                    </p>
+                                                </div>
+
+                                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 dark:bg-green-950 dark:text-green-300">
+                                                    <BadgeCheck size={14} />
+                                                    Verified
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            <div className="flex min-h-[80px] items-start justify-between gap-5 border-b border-gray-200 py-4 dark:border-gray-800">
+                                                <div>
+                                                    <h3 className="font-semibold">
+                                                        Verification status
+                                                    </h3>
+                                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                                        {
+                                                            verificationBadges[
+                                                                verificationStatus
+                                                                ].description
+                                                        }
+                                                    </p>
+                                                </div>
+
+                                                <span
+                                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${verificationBadges[verificationStatus].className}`}
+                                                >
+                                                    {verificationStatus ===
+                                                        "verified" && (
+                                                            <BadgeCheck size={14} />
+                                                        )}
+                                                    {
+                                                        verificationBadges[
+                                                            verificationStatus
+                                                            ].label
+                                                    }
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {accountType !== "Admin" &&
+                                            verificationStatus === "none" && (
+                                                <div className="py-6">
+                                                    <h3 className="text-lg font-semibold">
+                                                        Let’s add your government ID
+                                                    </h3>
+                                                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                                                        We’ll need you to add an
+                                                        official government ID.
+                                                        This step helps make sure
+                                                        you’re really you.
+                                                    </p>
+                                                    <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                                                        You can add a driver’s
+                                                        license, passport, Ghana
+                                                        Card or voter ID card.
+                                                    </p>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            openVerificationModal
+                                                        }
+                                                        className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                                    >
+                                                        Start
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                        {accountType !== "Admin" &&
+                                            verificationStatus === "pending" && (
+                                                <div className="py-6">
+                                                    <h3 className="font-semibold">
+                                                        Government ID
+                                                    </h3>
+                                                    <p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                                                        Your{" "}
+                                                        {verification?.id_type}{" "}
+                                                        was submitted
+                                                        {verification?.submitted_at
+                                                            ? ` on ${formatTimestamp(verification.submitted_at)}`
+                                                            : ""}
+                                                        . An admin is reviewing it.
+                                                    </p>
+
+                                                    <div className="mt-5 flex flex-wrap gap-3">
+                                                        <button
+                                                            type="button"
+                                                            onClick={
+                                                                openEditVerificationModal
+                                                            }
+                                                            disabled={isSubmitting}
+                                                            className="cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                                        >
+                                                            Edit picture
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={
+                                                                deleteVerificationPicture
+                                                            }
+                                                            disabled={isSubmitting}
+                                                            className="cursor-pointer rounded-full border border-red-300 px-6 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
+                                                        >
+                                                            {isSubmitting
+                                                                ? "Deleting..."
+                                                                : "Delete picture"}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                        {accountType !== "Admin" &&
+                                            verificationStatus === "verified" && (
+                                                <div className="flex min-h-[80px] items-start justify-between gap-5 border-b border-gray-200 py-4 dark:border-gray-800">
+                                                    <div>
+                                                        <h3 className="font-semibold">
+                                                            Government ID
+                                                        </h3>
+                                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                                            {verification?.id_type}{" "}
+                                                            added
+                                                        </p>
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            openVerificationModal
+                                                        }
+                                                        className="cursor-pointer self-start text-sm font-medium underline underline-offset-2 hover:text-yellow-600 dark:hover:text-yellow-400"
+                                                    >
+                                                        Update ID
+                                                    </button>
+                                                </div>
+                                            )}
+
+                                        {accountType !== "Admin" &&
+                                            verificationStatus === "rejected" && (
+                                                <div className="py-6">
+                                                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                                                        <p className="font-semibold">
+                                                            Your{" "}
+                                                            {
+                                                                verification?.id_type
+                                                            }{" "}
+                                                            was rejected
+                                                        </p>
+                                                        {verification &&
+                                                            verification.rejection_reason && (
+                                                                <p className="mt-1">
+                                                                    {
+                                                                        verification.rejection_reason
+                                                                    }
+                                                                </p>
+                                                            )}
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            openVerificationModal
+                                                        }
+                                                        className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                                    >
+                                                        Upload a new ID
+                                                    </button>
+                                                </div>
+                                            )}
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <p className="text-sm leading-6 text-gray-500 dark:text-gray-400">
+                                            Your current account type is{" "}
+                                            <span className="font-semibold text-gray-900 dark:text-white">
+                                                {accountType}
+                                            </span>
+                                            .
+                                        </p>
+
+                                        <p className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                                            {accountType === "Admin"
+                                                ? "You can request to switch to Property seeker or Advertiser. Another admin must approve your request."
+                                                : "Account type changes require admin approval. Your current account type stays the same until an admin approves your request."}
+                                        </p>
+
+                                        {accountRequest &&
+                                            accountRequest.status ===
+                                            "pending" && (
+                                                <>
+                                                    <div className="mt-6 flex items-start gap-3 rounded-2xl bg-gray-100 p-4 text-sm leading-6 dark:bg-gray-700">
+                                                        <Clock
+                                                            size={20}
+                                                            className="mt-0.5 shrink-0"
+                                                        />
+                                                        <div>
+                                                            <p className="font-semibold">
+                                                                Switch to{" "}
+                                                                {toAccountTypeLabel(
+                                                                    accountRequest.target_account_type,
+                                                                )}{" "}
+                                                                requested
+                                                            </p>
+                                                            <p className="text-gray-600 dark:text-gray-300">
+                                                                Your request was
+                                                                sent on{" "}
+                                                                {formatTimestamp(
+                                                                    accountRequest.requested_at,
+                                                                )}{" "}
+                                                                and is waiting for
+                                                                admin review.
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            cancelAccountTypeRequest
+                                                        }
+                                                        disabled={isSubmitting}
+                                                        className="mt-3 cursor-pointer text-sm font-medium text-red-600 underline underline-offset-2 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
+                                                    >
+                                                        {isSubmitting
+                                                            ? "Cancelling..."
+                                                            : "Cancel request"}
+                                                    </button>
+                                                </>
+                                            )}
+
+                                        {accountRequest &&
+                                            accountRequest.status ===
+                                            "rejected" && (
+                                                <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                                                    <p className="font-semibold">
+                                                        Your previous account
+                                                        type request was
+                                                        rejected
+                                                    </p>
+                                                    {accountRequest.rejection_reason && (
+                                                        <p className="mt-1">
+                                                            {
+                                                                accountRequest.rejection_reason
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+
+                                        <div className="mt-4 divide-y divide-gray-200 dark:divide-gray-700">
+                                            {accountOptions.map((option) => {
+                                                const OptionIcon = option.icon;
+                                                const isCurrent =
+                                                    accountType === option.value;
+                                                const isRequested =
+                                                    accountRequest !== null &&
+                                                    accountRequest.status ===
+                                                    "pending" &&
+                                                    accountRequest.target_account_type ===
+                                                    toAccountTypeValue(
+                                                        option.value,
+                                                    );
+
+                                                return (
+                                                    <div
+                                                        key={option.value}
+                                                        className="py-7"
+                                                    >
+                                                        <div className="flex flex-wrap items-center gap-3">
+                                                            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-900 text-white dark:bg-white dark:text-gray-900">
+                                                                <OptionIcon size={22} />
+                                                            </span>
+                                                            <h3 className="text-xl font-bold tracking-tight">
+                                                                {option.value}
+                                                            </h3>
+                                                            {isCurrent && (
+                                                                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold dark:bg-gray-700">
+                                                                    Current
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                                                            {option.description}
+                                                        </p>
+
+                                                        <ul
+                                                            className="mt-3 space-y-2 text-sm"
+                                                            style={{
+                                                                listStyleType: "disc",
+                                                                paddingLeft: 20,
+                                                            }}
+                                                        >
+                                                            {option.features.map(
+                                                                (feature) => (
+                                                                    <li key={feature}>
+                                                                        {feature}
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ul>
+
+                                                        {!isCurrent && (
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    accountRequest?.status ===
+                                                                    "pending" ||
+                                                                    isSubmitting
+                                                                }
+                                                                onClick={() =>
+                                                                    openAccountTypeModal(
+                                                                        option.value,
+                                                                    )
+                                                                }
+                                                                className="mt-5 cursor-pointer rounded-full bg-gray-900 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                                            >
+                                                                {isRequested
+                                                                    ? "Request pending"
+                                                                    : `Switch to ${option.value}`}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                </section>
-            </div>
+                    </section>
+                </div>
+            )}
         </main>
     );
 }
@@ -1464,6 +2404,11 @@ function PasswordInput({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
+                autoComplete={
+                    placeholder === "Current password"
+                        ? "current-password"
+                        : "new-password"
+                }
                 className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 pr-12 text-gray-900 outline-none focus:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
             />
 

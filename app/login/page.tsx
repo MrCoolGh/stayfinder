@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
     ArrowLeft,
     Eye,
@@ -13,6 +14,7 @@ import {
 import Toast, { type ToastType } from "../components/toast";
 import collage from "../image/stayfinder_collage.svg";
 import logo from "../image/stayfinder_icon.svg";
+import { supabase } from "../lib/supabase/client";
 
 function GoogleIcon() {
     return (
@@ -57,6 +59,7 @@ function AppleIcon() {
 }
 
 export default function LoginPage() {
+    const router = useRouter();
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState<{
@@ -64,7 +67,7 @@ export default function LoginPage() {
         message: string;
     } | null>(null);
 
-    function handleLogin(event: FormEvent<HTMLFormElement>) {
+    async function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setToast(null);
 
@@ -101,14 +104,91 @@ export default function LoginPage() {
         }
 
         setIsSubmitting(true);
-        setToast({
-            type: "success",
-            message: "Login successful. Welcome back to StayFinder!",
-        });
 
-        window.setTimeout(() => {
+        try {
+            const { data, error } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
+
+            if (error) {
+                setToast({
+                    type: "error",
+                    message:
+                        error.message === "Email not confirmed"
+                            ? "Please confirm your email before logging in."
+                            : error.message,
+                });
+                return;
+            }
+
+            if (!data.user) {
+                setToast({
+                    type: "error",
+                    message: "Login succeeded, but no user was returned.",
+                });
+                return;
+            }
+
+            const user = data.user;
+            const { data: profile, error: profileError } = await supabase
+                .from("profiles")
+                .select("id")
+                .eq("id", user.id)
+                .maybeSingle();
+
+            if (profileError) {
+                setToast({
+                    type: "error",
+                    message: `Could not load your profile: ${profileError.message}`,
+                });
+                return;
+            }
+
+            if (!profile) {
+                const accountType =
+                    user.user_metadata.account_type === "advertiser"
+                        ? "advertiser"
+                        : "seeker";
+
+                const { error: insertProfileError } = await supabase
+                    .from("profiles")
+                    .insert({
+                        id: user.id,
+                        full_name: String(
+                            user.user_metadata.full_name ?? "",
+                        ),
+                        phone: String(user.user_metadata.phone ?? ""),
+                        account_type: accountType,
+                    });
+
+                if (insertProfileError) {
+                    setToast({
+                        type: "error",
+                        message: `Could not create your profile: ${insertProfileError.message}`,
+                    });
+                    return;
+                }
+            }
+
+            setToast({
+                type: "success",
+                message: "Login successful. Welcome back to StayFinder!",
+            });
+
+            router.push("/");
+            router.refresh();
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong. Please try again.",
+            });
+        } finally {
             setIsSubmitting(false);
-        }, 1200);
+        }
     }
 
     function handleGoogleLogin() {

@@ -9,6 +9,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { Session } from "@supabase/supabase-js";
 import {
     ArrowLeft,
     Bell,
@@ -18,6 +19,7 @@ import {
     CircleHelp,
     Heart,
     House,
+    LayoutDashboard,
     LogOut,
     Menu,
     MessageCircle,
@@ -31,196 +33,252 @@ import {
 } from "lucide-react";
 import ThemeToggle from "../components/theme-toggle";
 import logo from "../image/stayfinder_icon.svg";
+import { supabase } from "../lib/supabase/client";
+
+type Role = "seeker" | "advertiser" | "admin";
 
 type ChatMessage = {
-    id: number;
+    id: string;
     text: string;
     time: string;
     sentByMe: boolean;
+    createdAt: string;
+    isRead: boolean;
 };
 
 type Conversation = {
-    id: number;
+    id: string;
+    contactId: string | null;
     name: string;
     image: string;
     isVerified: boolean;
     isAdmin?: boolean;
     isAssistant?: boolean;
     property: string;
+    propertyId: number | null;
     lastMessage: string;
     time: string;
     unread: number;
     messages: ChatMessage[];
 };
 
-type AdminContact = {
-    id: number;
+type MessageContact = {
+    id: string;
     name: string;
     image: string;
-    isVerified: true;
-    isAdmin: true;
+    isVerified: boolean;
+    isAdmin: boolean;
 };
 
 type NotificationItem = {
-    id: number;
+    id: string;
     title: string;
     message: string;
     isRead: boolean;
 };
 
+type MessageRow = {
+    id: string;
+    sender_id: string;
+    recipient_id: string;
+    property_id: number | null;
+    content: string;
+    is_read: boolean;
+    created_at: string;
+};
+
+type MessageContactRow = {
+    id: string;
+    name: string | null;
+    image: string | null;
+    account_type: string | null;
+    is_admin: boolean;
+    is_verified: boolean;
+};
+
+type MessagePropertyRow = {
+    id: number;
+    owner_id: string | null;
+    title: string;
+    image: string;
+    host_name: string | null;
+    host_image: string | null;
+};
+
+type NotificationRow = {
+    id: string;
+    title: string;
+    message: string | null;
+    is_read: boolean;
+    created_at: string;
+};
+
+type TourBookingWithPropertyRow = {
+    id: string;
+    user_id: string;
+    property_id: number;
+    name: string;
+    properties:
+        | {
+        id: number;
+        title: string;
+        owner_id: string | null;
+        host_name: string | null;
+        host_image: string | null;
+    }
+        | {
+        id: number;
+        title: string;
+        owner_id: string | null;
+        host_name: string | null;
+        host_image: string | null;
+    }[]
+        | null;
+};
+
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
 
-const initialNotifications: NotificationItem[] = [
-    {
-        id: 3,
-        title: "New message",
-        message: "You have a new message from a host.",
-        isRead: false,
-    },
-    {
-        id: 1,
-        title: "Booking confirmed",
-        message: "Your East Legon house booking is confirmed.",
-        isRead: true,
-    },
-    {
-        id: 2,
-        title: "Welcome to StayFinder",
-        message: "Your account is ready to use.",
-        isRead: true,
-    },
-];
-
 const assistantConversation: Conversation = {
-    id: 999,
+    id: "assistant",
+    contactId: null,
     name: "StayFinder AI Assistant",
     image: "",
     isVerified: true,
     isAssistant: true,
     property: "24/7 StayFinder help",
+    propertyId: null,
     lastMessage: "Ask me anything about using StayFinder.",
     time: "24/7",
     unread: 0,
     messages: [
         {
-            id: 1,
+            id: "assistant-welcome",
             text: "Hi! I’m the StayFinder assistant. Ask me about finding accommodation, contacting a host, booking a tour, or using the site.",
             time: "24/7",
             sentByMe: false,
+            createdAt: "",
+            isRead: true,
         },
     ],
 };
 
-const adminContacts: AdminContact[] = [
-    {
-        id: 101,
-        name: "Patrick Dwamena",
-        image:
-            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=85",
-        isVerified: true,
-        isAdmin: true,
-    },
-    {
-        id: 102,
-        name: "Samuel Otabil",
-        image:
-            "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=85",
-        isVerified: true,
-        isAdmin: true,
-    },
-];
+function getConversationKey(contactId: string, propertyId: number | null) {
+    return `${contactId}:${propertyId ?? "general"}`;
+}
 
-const initialConversations: Conversation[] = [
-    assistantConversation,
-    {
-        id: 1,
-        name: "Ama Mensah",
-        image:
-            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=85",
-        isVerified: true,
-        property: "Student Hostel in Legon",
-        lastMessage: "Yes, the room is still available.",
-        time: "10:42 AM",
-        unread: 1,
-        messages: [
-            {
-                id: 1,
-                text: "Hello, I’m interested in the room at Student Hostel in Legon. Is it still available?",
-                time: "10:35 AM",
-                sentByMe: true,
-            },
-            {
-                id: 2,
-                text: "Hello! Yes, the room is still available.",
-                time: "10:42 AM",
-                sentByMe: false,
-            },
-        ],
-    },
-    {
-        id: 2,
-        name: "Kofi Owusu",
-        image:
-            "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=85",
-        isVerified: false,
-        property: "Modern Hostel in Madina",
-        lastMessage: "Could I arrange a viewing this weekend?",
-        time: "Yesterday",
-        unread: 0,
-        messages: [
-            {
-                id: 1,
-                text: "Hi, I saw your listing for Modern Hostel in Madina.",
-                time: "Yesterday",
-                sentByMe: true,
-            },
-            {
-                id: 2,
-                text: "Hello Kofi, thanks for reaching out. What would you like to know?",
-                time: "Yesterday",
-                sentByMe: false,
-            },
-            {
-                id: 3,
-                text: "Could I arrange a viewing this weekend?",
-                time: "Yesterday",
-                sentByMe: true,
-            },
-        ],
-    },
-    {
-        id: 3,
-        name: "Adwoa Boateng",
-        image:
-            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=160&q=85",
-        isVerified: true,
-        property: "Peaceful House in East Legon",
-        lastMessage: "Thank you for the information.",
-        time: "Monday",
-        unread: 0,
-        messages: [
-            {
-                id: 1,
-                text: "Is the house close to public transport?",
-                time: "Monday",
-                sentByMe: true,
-            },
-            {
-                id: 2,
-                text: "Yes, there are transport options nearby.",
-                time: "Monday",
-                sentByMe: false,
-            },
-            {
-                id: 3,
-                text: "Thank you for the information.",
-                time: "Monday",
-                sentByMe: true,
-            },
-        ],
-    },
-];
+function formatMessageTime(value: string) {
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return new Intl.DateTimeFormat("en", {
+        hour: "numeric",
+        minute: "2-digit",
+    }).format(date);
+}
+
+function mapMessageRow(row: MessageRow, currentUserId: string): ChatMessage {
+    return {
+        id: row.id,
+        text: row.content,
+        time: formatMessageTime(row.created_at),
+        sentByMe: row.sender_id === currentUserId,
+        createdAt: row.created_at,
+        isRead: row.is_read,
+    };
+}
+
+function buildConversations(
+    messages: MessageRow[],
+    contacts: MessageContactRow[],
+    properties: MessagePropertyRow[],
+    bookings: TourBookingWithPropertyRow[],
+    currentUserId: string,
+): Conversation[] {
+    const groupedMessages = new Map<string, MessageRow[]>();
+
+    messages.forEach((row) => {
+        const otherUserId =
+            row.sender_id === currentUserId
+                ? row.recipient_id
+                : row.sender_id;
+
+        if (otherUserId === currentUserId) return;
+
+        const key = getConversationKey(otherUserId, row.property_id);
+        const group = groupedMessages.get(key) ?? [];
+        group.push(row);
+        groupedMessages.set(key, group);
+    });
+
+    return Array.from(groupedMessages.entries())
+        .map(([id, rows]) => {
+            const sortedRows = [...rows].sort((firstRow, secondRow) =>
+                firstRow.created_at.localeCompare(secondRow.created_at),
+            );
+            const firstRow = sortedRows[0];
+            const otherUserId =
+                firstRow.sender_id === currentUserId
+                    ? firstRow.recipient_id
+                    : firstRow.sender_id;
+            const propertyId = firstRow.property_id;
+            const contact = contacts.find((item) => item.id === otherUserId);
+            const property =
+                properties.find((item) => item.id === propertyId) ??
+                properties.find((item) => item.owner_id === otherUserId);
+            const booking = bookings.find(
+                (item) =>
+                    item.property_id === propertyId &&
+                    (item.user_id === otherUserId ||
+                        property?.owner_id === otherUserId),
+            );
+            const isBookingSeeker = booking?.user_id === otherUserId;
+            const name =
+                contact?.name ||
+                (isBookingSeeker ? booking?.name : property?.host_name) ||
+                "StayFinder user";
+            const image =
+                contact?.image || property?.host_image || profileImage;
+            const conversationMessages = sortedRows.map((row) =>
+                mapMessageRow(row, currentUserId),
+            );
+            const lastRow = sortedRows[sortedRows.length - 1];
+
+            return {
+                id,
+                contactId: otherUserId,
+                name,
+                image,
+                isVerified: contact?.is_verified ?? false,
+                isAdmin: contact?.is_admin ?? false,
+                property:
+                    property?.title ??
+                    (contact?.is_admin
+                        ? "StayFinder Admin"
+                        : "Property conversation"),
+                propertyId,
+                lastMessage: lastRow.content,
+                time: formatMessageTime(lastRow.created_at),
+                unread: conversationMessages.filter(
+                    (message) => !message.sentByMe && !message.isRead,
+                ).length,
+                messages: conversationMessages,
+            };
+        })
+        .sort((firstConversation, secondConversation) => {
+            const firstLastMessage =
+                firstConversation.messages[
+                firstConversation.messages.length - 1
+                    ]?.createdAt ?? "";
+            const secondLastMessage =
+                secondConversation.messages[
+                secondConversation.messages.length - 1
+                    ]?.createdAt ?? "";
+
+            return secondLastMessage.localeCompare(firstLastMessage);
+        });
+}
 
 function VerifiedBadge({
                            color,
@@ -255,7 +313,7 @@ function VerifiedBadge({
 function UserAvatar({
                         conversation,
                     }: {
-    conversation: Conversation | AdminContact;
+    conversation: Conversation | MessageContact;
 }) {
     if ("isAssistant" in conversation && conversation.isAssistant) {
         return (
@@ -298,10 +356,12 @@ function UserAvatar({
 
 function NewChatModal({
                           onClose,
-                          onSelectAdmin,
+                          contacts,
+                          onSelectContact,
                       }: {
     onClose: () => void;
-    onSelectAdmin: (admin: AdminContact) => void;
+    contacts: MessageContact[];
+    onSelectContact: (contact: MessageContact) => void;
 }) {
     return (
         <div
@@ -321,7 +381,7 @@ function NewChatModal({
                             Start a new chat
                         </h2>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            Choose a StayFinder admin to message.
+                            Choose an admin or property host to message.
                         </p>
                     </div>
                     <button
@@ -335,17 +395,32 @@ function NewChatModal({
                 </div>
 
                 <div className="mt-5 space-y-2">
-                    {adminContacts.map((admin) => (
-                        <button
-                            key={admin.id}
-                            type="button"
-                            onClick={() => onSelectAdmin(admin)}
-                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-left transition hover:border-yellow-400 hover:bg-yellow-50 dark:border-gray-700 dark:hover:border-yellow-500 dark:hover:bg-yellow-950/30"
-                        >
-                            <UserAvatar conversation={admin} />
-                            <span className="font-semibold">{admin.name}</span>
-                        </button>
-                    ))}
+                    {contacts.length > 0 ? (
+                        contacts.map((contact) => (
+                            <button
+                                key={contact.id}
+                                type="button"
+                                onClick={() => onSelectContact(contact)}
+                                className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-left transition hover:border-yellow-400 hover:bg-yellow-50 dark:border-gray-700 dark:hover:border-yellow-500 dark:hover:bg-yellow-950/30"
+                            >
+                                <UserAvatar conversation={contact} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-semibold">
+                                        {contact.name}
+                                    </span>
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                        {contact.isAdmin
+                                            ? "StayFinder admin"
+                                            : "Property host"}
+                                    </span>
+                                </span>
+                            </button>
+                        ))
+                    ) : (
+                        <p className="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                            No contacts are available yet.
+                        </p>
+                    )}
                 </div>
             </section>
         </div>
@@ -354,11 +429,21 @@ function NewChatModal({
 
 export default function MessagesPage() {
     const router = useRouter();
-    const [conversations, setConversations] = useState(initialConversations);
-    const [notifications, setNotifications] =
-        useState<NotificationItem[]>(initialNotifications);
+    const [currentUser, setCurrentUser] = useState<{
+        id: string;
+        email: string | null;
+    } | null>(null);
+    const [role, setRole] = useState<Role>("seeker");
+    const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
+    const [isProfileLoading, setIsProfileLoading] = useState(true);
+    const [conversations, setConversations] = useState<Conversation[]>([
+        assistantConversation,
+    ]);
+    const [messageContacts, setMessageContacts] = useState<MessageContact[]>([]);
+    const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+    const [isLoadingMessages, setIsLoadingMessages] = useState(true);
     const [selectedConversationId, setSelectedConversationId] = useState<
-        number | null
+        string | null
     >(null);
     const [conversationSearch, setConversationSearch] = useState("");
     const [messageText, setMessageText] = useState("");
@@ -369,48 +454,292 @@ export default function MessagesPage() {
     const [chatError, setChatError] = useState("");
 
     const messagesContainerRef = useRef<HTMLDivElement>(null);
+    const currentUserId = currentUser?.id ?? null;
+    const isAdmin = Boolean(currentUser) && role === "admin";
+    const canManageListings =
+        Boolean(currentUser) &&
+        (role === "advertiser" || role === "admin");
 
-    // Opens the chat of a booking when coming from the Bookings page
     useEffect(() => {
+        function applySession(session: Session | null) {
+            setCurrentUser(
+                session
+                    ? {
+                        id: session.user.id,
+                        email: session.user.email ?? null,
+                    }
+                    : null,
+            );
+        }
+
+        supabase.auth.getSession().then(({ data }) => {
+            applySession(data.session);
+        });
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+            applySession(session);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
+
+    useEffect(() => {
+        if (!currentUserId) {
+            setRole("seeker");
+            setProfileAvatar(null);
+            setIsProfileLoading(false);
+            return;
+        }
+
+        let isCancelled = false;
+        setRole("seeker");
+        setIsProfileLoading(true);
+
+        supabase
+            .from("profiles")
+            .select("avatar_url,account_type")
+            .eq("id", currentUserId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+                if (isCancelled) return;
+
+                if (error) {
+                    console.error(error.message);
+                }
+
+                const accountType = data?.account_type as Role | undefined;
+
+                setProfileAvatar(data?.avatar_url ?? null);
+                setRole(
+                    accountType === "advertiser" || accountType === "admin"
+                        ? accountType
+                        : "seeker",
+                );
+                setIsProfileLoading(false);
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [currentUserId]);
+
+    useEffect(() => {
+        setConversations([assistantConversation]);
+        setSelectedConversationId(null);
+    }, [currentUserId]);
+
+    useEffect(() => {
+        if (!currentUserId) {
+            setConversations([assistantConversation]);
+            setMessageContacts([]);
+            setNotifications([]);
+            setIsLoadingMessages(false);
+            return;
+        }
+
+        const activeUserId = currentUserId;
+        let isCancelled = false;
+
+        async function loadSupabaseData() {
+            setIsLoadingMessages(true);
+
+            const [
+                messagesResult,
+                notificationsResult,
+                contactsResult,
+                propertiesResult,
+                bookingsResult,
+            ] = await Promise.all([
+                supabase
+                    .from("messages")
+                    .select("*")
+                    .or(
+                        `sender_id.eq.${activeUserId},recipient_id.eq.${activeUserId}`,
+                    )
+                    .order("created_at", { ascending: true }),
+                supabase
+                    .from("notifications")
+                    .select("*")
+                    .eq("user_id", activeUserId)
+                    .order("created_at", { ascending: false }),
+                supabase.from("message_contacts").select("*"),
+                supabase
+                    .from("properties")
+                    .select("id,owner_id,title,image,host_name,host_image"),
+                supabase
+                    .from("tour_bookings")
+                    .select(
+                        "id,user_id,property_id,name,properties(id,title,owner_id,host_name,host_image)",
+                    ),
+            ]);
+
+            if (isCancelled) return;
+
+            if (messagesResult.error) {
+                console.error(messagesResult.error.message);
+            }
+
+            if (notificationsResult.error) {
+                console.error(notificationsResult.error.message);
+            }
+
+            if (contactsResult.error) {
+                console.error(contactsResult.error.message);
+            }
+
+            if (propertiesResult.error) {
+                console.error(propertiesResult.error.message);
+            }
+
+            if (bookingsResult.error) {
+                console.error(bookingsResult.error.message);
+            }
+
+            const messageRows = (messagesResult.data ?? []) as MessageRow[];
+            const contactRows = (contactsResult.data ?? []) as MessageContactRow[];
+            const propertyRows = (propertiesResult.data ?? []) as MessagePropertyRow[];
+            const bookingRows = (bookingsResult.data ?? []) as unknown as TourBookingWithPropertyRow[];
+            const notificationRows = (notificationsResult.data ?? []) as NotificationRow[];
+
+            const builtConversations = buildConversations(
+                messageRows,
+                contactRows,
+                propertyRows,
+                bookingRows,
+                activeUserId,
+            );
+
+            setConversations((current) => {
+                const emptyConversations = current.filter(
+                    (conversation) =>
+                        !conversation.isAssistant &&
+                        conversation.messages.length === 0,
+                );
+                const builtIds = new Set(
+                    builtConversations.map((conversation) => conversation.id),
+                );
+
+                return [
+                    assistantConversation,
+                    ...builtConversations,
+                    ...emptyConversations.filter(
+                        (conversation) => !builtIds.has(conversation.id),
+                    ),
+                ];
+            });
+
+            setMessageContacts(
+                contactRows
+                    .map((row) => ({
+                        id: row.id,
+                        name: row.name || "StayFinder user",
+                        image: row.image || profileImage,
+                        isVerified: row.is_verified,
+                        isAdmin: row.is_admin,
+                    }))
+                    .filter((contact) => contact.id !== activeUserId),
+            );
+
+            setNotifications(
+                notificationRows.map((row) => ({
+                    id: row.id,
+                    title: row.title,
+                    message: row.message ?? "",
+                    isRead: row.is_read,
+                })),
+            );
+
+            setIsLoadingMessages(false);
+        }
+
+        function handleFocus() {
+            void loadSupabaseData();
+        }
+
+        void loadSupabaseData();
+        window.addEventListener("focus", handleFocus);
+
+        return () => {
+            isCancelled = true;
+            window.removeEventListener("focus", handleFocus);
+        };
+    }, [currentUserId]);
+
+    useEffect(() => {
+        if (!currentUser || isLoadingMessages) return;
+
+        const activeUserId = currentUser.id;
         const params = new URLSearchParams(window.location.search);
-        const bookingId = Number(params.get("booking"));
-        const role = params.get("as") ?? "seeker";
+        const bookingId = params.get("booking");
+
         if (!bookingId) return;
 
-        try {
-            const booking = JSON.parse(
-                localStorage.getItem("stayfinder-bookings") ?? "[]",
-            ).find((item: { id: number }) => item.id === bookingId);
-            if (!booking) return;
+        const activeBookingId = bookingId;
+        let isCancelled = false;
 
-            const chat: { from: string; text: string; time: string }[] =
-                booking.chat;
+        async function openBookingChat() {
+            const { data, error } = await supabase
+                .from("tour_bookings")
+                .select(
+                    "id,user_id,property_id,name,properties(id,title,owner_id,host_name,host_image)",
+                )
+                .eq("id", activeBookingId)
+                .maybeSingle();
+
+            if (isCancelled || error || !data) {
+                if (error) console.error(error.message);
+                return;
+            }
+
+            const booking = data as unknown as TourBookingWithPropertyRow;
+            const property = Array.isArray(booking.properties)
+                ? booking.properties[0]
+                : booking.properties;
+            const isSeeker = booking.user_id === activeUserId;
+            const otherUserId = isSeeker
+                ? property?.owner_id
+                : booking.user_id;
+
+            if (!otherUserId || otherUserId === activeUserId) return;
+
+            const conversationId = getConversationKey(
+                otherUserId,
+                booking.property_id,
+            );
             const conversation: Conversation = {
-                id: 5000 + bookingId,
-                name: role === "seeker" ? booking.advertiser : booking.seeker,
-                image: profileImage,
+                id: conversationId,
+                contactId: otherUserId,
+                name: isSeeker
+                    ? property?.host_name || "Property host"
+                    : booking.name,
+                image: isSeeker
+                    ? property?.host_image || profileImage
+                    : profileImage,
                 isVerified: false,
-                property: booking.property,
-                lastMessage: chat.at(-1)?.text ?? "Start the conversation.",
-                time: chat.at(-1)?.time ?? "New",
+                property: property?.title || "Tour booking",
+                propertyId: booking.property_id,
+                lastMessage: "Start the conversation.",
+                time: "New",
                 unread: 0,
-                messages: chat.map((message, index) => ({
-                    id: index + 1,
-                    text: message.text,
-                    time: message.time,
-                    sentByMe: message.from === role,
-                })),
+                messages: [],
             };
 
-            setConversations((current) => [
-                conversation,
-                ...current.filter((item) => item.id !== conversation.id),
-            ]);
-            setSelectedConversationId(conversation.id);
-        } catch {
-            // Ignore unreadable booking data
+            setConversations((current) =>
+                current.some((item) => item.id === conversationId)
+                    ? current
+                    : [conversation, ...current],
+            );
+            setSelectedConversationId(conversationId);
         }
-    }, []);
+
+        void openBookingChat();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [currentUser, isLoadingMessages]);
 
     const selectedConversation =
         conversations.find(
@@ -502,20 +831,76 @@ export default function MessagesPage() {
         );
     });
 
-    function selectConversation(conversationId: number) {
-        setSelectedConversationId(conversationId);
-        setChatError("");
-        setIsNotificationsOpen(false);
+    async function markConversationAsRead(conversation: Conversation) {
+        if (!currentUser || !conversation.contactId) return;
+
+        let query = supabase
+            .from("messages")
+            .update({ is_read: true })
+            .eq("recipient_id", currentUser.id)
+            .eq("sender_id", conversation.contactId)
+            .eq("is_read", false);
+
+        query =
+            conversation.propertyId === null
+                ? query.is("property_id", null)
+                : query.eq("property_id", conversation.propertyId);
+
+        const { error } = await query;
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
         setConversations((current) =>
-            current.map((conversation) =>
-                conversation.id === conversationId
-                    ? { ...conversation, unread: 0 }
-                    : conversation,
+            current.map((item) =>
+                item.id === conversation.id
+                    ? {
+                        ...item,
+                        unread: 0,
+                        messages: item.messages.map((message) =>
+                            message.sentByMe
+                                ? message
+                                : { ...message, isRead: true },
+                        ),
+                    }
+                    : item,
             ),
         );
     }
 
-    function selectNotification(notificationId: number) {
+    function selectConversation(conversationId: string) {
+        const conversation = conversations.find(
+            (item) => item.id === conversationId,
+        );
+
+        setSelectedConversationId(conversationId);
+        setChatError("");
+        setIsNotificationsOpen(false);
+        setConversations((current) =>
+            current.map((item) =>
+                item.id === conversationId ? { ...item, unread: 0 } : item,
+            ),
+        );
+
+        if (conversation) void markConversationAsRead(conversation);
+    }
+
+    async function selectNotification(notificationId: string) {
+        if (!currentUser) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .update({ is_read: true })
+            .eq("id", notificationId)
+            .eq("user_id", currentUser.id);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
         setNotifications((current) =>
             current.map((notification) =>
                 notification.id === notificationId
@@ -526,28 +911,64 @@ export default function MessagesPage() {
         setIsNotificationsOpen(false);
     }
 
-    function removeNotification(notificationId: number) {
+    async function removeNotification(notificationId: string) {
+        if (!currentUser) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .delete()
+            .eq("id", notificationId)
+            .eq("user_id", currentUser.id);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
         setNotifications((current) =>
             current.filter((notification) => notification.id !== notificationId),
         );
     }
 
-    function startAdminChat(admin: AdminContact) {
+    async function clearAllNotifications() {
+        if (!currentUser || notifications.length === 0) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .delete()
+            .eq("user_id", currentUser.id);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
+        setNotifications([]);
+    }
+
+    function startContactChat(contact: MessageContact) {
         const existingConversation = conversations.find(
-            (conversation) => conversation.id === admin.id,
+            (conversation) =>
+                !conversation.isAssistant &&
+                conversation.contactId === contact.id &&
+                conversation.propertyId === null,
         );
 
         if (existingConversation) {
             selectConversation(existingConversation.id);
         } else {
             const newConversation: Conversation = {
-                id: admin.id,
-                name: admin.name,
-                image: admin.image,
-                isVerified: admin.isVerified,
-                isAdmin: admin.isAdmin,
-                property: "StayFinder Admin",
-                lastMessage: "Start a conversation with this admin.",
+                id: getConversationKey(contact.id, null),
+                contactId: contact.id,
+                name: contact.name,
+                image: contact.image,
+                isVerified: contact.isVerified,
+                isAdmin: contact.isAdmin,
+                property: contact.isAdmin
+                    ? "StayFinder Admin"
+                    : "Property host",
+                propertyId: null,
+                lastMessage: "Start a conversation with this contact.",
                 time: "New",
                 unread: 0,
                 messages: [],
@@ -572,77 +993,17 @@ export default function MessagesPage() {
             minute: "2-digit",
         }).format(new Date());
 
-        const userMessage: ChatMessage = {
-            id: Date.now(),
-            text,
-            time,
-            sentByMe: true,
-        };
-
         setMessageText("");
         setChatError("");
 
-        setConversations((current) =>
-            current.map((conversation) =>
-                conversation.id === selectedConversation.id
-                    ? {
-                        ...conversation,
-                        lastMessage: text,
-                        time: "Now",
-                        messages: [...conversation.messages, userMessage],
-                    }
-                    : conversation,
-            ),
-        );
-
-        if (!selectedConversation.isAssistant) return;
-
-        setIsSending(true);
-
-        try {
-            const history = [...selectedConversation.messages, userMessage]
-                .slice(-20)
-                .map((message) => ({
-                    role: message.sentByMe ? "user" : "assistant",
-                    content: message.text,
-                }));
-
-            const response = await fetch("/api/chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ messages: history }),
-            });
-
-            const result: unknown = await response.json();
-
-            if (
-                !response.ok ||
-                typeof result !== "object" ||
-                result === null ||
-                !("reply" in result) ||
-                typeof result.reply !== "string"
-            ) {
-                const errorMessage =
-                    typeof result === "object" &&
-                    result !== null &&
-                    "error" in result &&
-                    typeof result.error === "string"
-                        ? result.error
-                        : "The assistant could not reply. Please try again.";
-
-                throw new Error(errorMessage);
-            }
-
-            const assistantMessage: ChatMessage = {
-                id: Date.now() + 1,
-                text: result.reply,
-                time: new Intl.DateTimeFormat("en", {
-                    hour: "numeric",
-                    minute: "2-digit",
-                }).format(new Date()),
-                sentByMe: false,
+        if (selectedConversation.isAssistant) {
+            const userMessage: ChatMessage = {
+                id: `assistant-user-${Date.now()}`,
+                text,
+                time,
+                sentByMe: true,
+                createdAt: new Date().toISOString(),
+                isRead: true,
             };
 
             setConversations((current) =>
@@ -650,11 +1011,129 @@ export default function MessagesPage() {
                     conversation.id === selectedConversation.id
                         ? {
                             ...conversation,
-                            lastMessage: assistantMessage.text,
+                            lastMessage: text,
                             time: "Now",
                             messages: [
                                 ...conversation.messages,
-                                assistantMessage,
+                                userMessage,
+                            ],
+                        }
+                        : conversation,
+                ),
+            );
+
+            setIsSending(true);
+
+            try {
+                const history = [...selectedConversation.messages, userMessage]
+                    .slice(-20)
+                    .map((message) => ({
+                        role: message.sentByMe ? "user" : "assistant",
+                        content: message.text,
+                    }));
+
+                const response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ messages: history }),
+                });
+
+                const result: unknown = await response.json();
+
+                if (
+                    !response.ok ||
+                    typeof result !== "object" ||
+                    result === null ||
+                    !("reply" in result) ||
+                    typeof result.reply !== "string"
+                ) {
+                    const errorMessage =
+                        typeof result === "object" &&
+                        result !== null &&
+                        "error" in result &&
+                        typeof result.error === "string"
+                            ? result.error
+                            : "The assistant could not reply. Please try again.";
+
+                    throw new Error(errorMessage);
+                }
+
+                const assistantMessage: ChatMessage = {
+                    id: `assistant-reply-${Date.now()}`,
+                    text: result.reply,
+                    time: new Intl.DateTimeFormat("en", {
+                        hour: "numeric",
+                        minute: "2-digit",
+                    }).format(new Date()),
+                    sentByMe: false,
+                    createdAt: new Date().toISOString(),
+                    isRead: true,
+                };
+
+                setConversations((current) =>
+                    current.map((conversation) =>
+                        conversation.id === selectedConversation.id
+                            ? {
+                                ...conversation,
+                                lastMessage: assistantMessage.text,
+                                time: "Now",
+                                messages: [
+                                    ...conversation.messages,
+                                    assistantMessage,
+                                ],
+                            }
+                            : conversation,
+                    ),
+                );
+            } catch (error) {
+                setChatError(
+                    error instanceof Error
+                        ? error.message
+                        : "The assistant could not reply. Please try again.",
+                );
+            } finally {
+                setIsSending(false);
+            }
+
+            return;
+        }
+
+        if (!currentUser || !selectedConversation.contactId) {
+            setChatError("Please log in to send a message.");
+            return;
+        }
+
+        setIsSending(true);
+
+        try {
+            const { data, error } = await supabase
+                .from("messages")
+                .insert({
+                    sender_id: currentUser.id,
+                    recipient_id: selectedConversation.contactId,
+                    property_id: selectedConversation.propertyId,
+                    content: text,
+                })
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            const savedMessage = mapMessageRow(
+                data as MessageRow,
+                currentUser.id,
+            );
+
+            setConversations((current) =>
+                current.map((conversation) =>
+                    conversation.id === selectedConversation.id
+                        ? {
+                            ...conversation,
+                            lastMessage: savedMessage.text,
+                            time: savedMessage.time,
+                            messages: [
+                                ...conversation.messages,
+                                savedMessage,
                             ],
                         }
                         : conversation,
@@ -664,7 +1143,7 @@ export default function MessagesPage() {
             setChatError(
                 error instanceof Error
                     ? error.message
-                    : "The assistant could not reply. Please try again.",
+                    : "Your message could not be sent. Please try again.",
             );
         } finally {
             setIsSending(false);
@@ -685,6 +1164,12 @@ export default function MessagesPage() {
         setIsNotificationsOpen((open) => !open);
     }
 
+    async function handleLogout() {
+        await supabase.auth.signOut();
+        closeMenu();
+        router.push("/");
+    }
+
     return (
         <main
             className={`flex h-[var(--visual-viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 ${
@@ -700,6 +1185,17 @@ export default function MessagesPage() {
                         className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
                         onClick={(event) => event.stopPropagation()}
                     >
+                        {isAdmin && (
+                            <Link
+                                href="/admin/dashboard"
+                                onClick={closeMenu}
+                                className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                                <LayoutDashboard size={21} />
+                                <span>Dashboard</span>
+                            </Link>
+                        )}
+
                         <Link
                             href="/messages"
                             onClick={closeMenu}
@@ -718,6 +1214,17 @@ export default function MessagesPage() {
                             <span>Bookings</span>
                         </Link>
 
+                        {canManageListings && (
+                            <Link
+                                href="/my-listings"
+                                onClick={closeMenu}
+                                className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
+                            >
+                                <BriefcaseBusiness size={21} />
+                                <span>My listings</span>
+                            </Link>
+                        )}
+
                         <Link
                             href="/properties?category=Favorites"
                             onClick={closeMenu}
@@ -728,7 +1235,7 @@ export default function MessagesPage() {
                         </Link>
 
                         <Link
-                            href="/account-settings"
+                            href="/settings"
                             onClick={closeMenu}
                             className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
                         >
@@ -771,10 +1278,7 @@ export default function MessagesPage() {
 
                         <button
                             type="button"
-                            onClick={() => {
-                                closeMenu();
-                                router.push("/");
-                            }}
+                            onClick={handleLogout}
                             className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
                         >
                             <LogOut size={21} />
@@ -790,64 +1294,90 @@ export default function MessagesPage() {
                     onClick={() => setIsNotificationsOpen(false)}
                 >
                     <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900 md:w-96"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        {notifications.length > 0 ? (
-                            notifications.map((notification) => (
-                                <div
-                                    key={notification.id}
-                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
-                                        notification.isRead
-                                            ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
-                                            : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
-                                    }`}
+                        <div className="mb-2 flex items-center justify-between px-3">
+                            <span className="text-sm font-semibold">
+                                Notifications
+                            </span>
+                            {notifications.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={clearAllNotifications}
+                                    className="cursor-pointer text-xs font-semibold text-red-600 transition hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                                 >
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            selectNotification(notification.id)
-                                        }
-                                        aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
-                                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                    Clear all
+                                </button>
+                            )}
+                        </div>
+
+                        {notifications.length > 0 ? (
+                            <div
+                                className="pr-1"
+                                style={{
+                                    maxHeight: 280,
+                                    overflowY: "auto",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 8,
+                                }}
+                            >
+                                {notifications.map((notification) => (
+                                    <div
+                                        key={notification.id}
+                                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
+                                            notification.isRead
+                                                ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
+                                                : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
+                                        }`}
+                                        style={{
+                                            minHeight: 88,
+                                            flexShrink: 0,
+                                        }}
                                     >
-                                        <Bell
-                                            size={21}
-                                            className="shrink-0 text-gray-700 dark:text-gray-200"
-                                        />
-                                        <span className="min-w-0 flex-1">
-                                            <span
-                                                className={`block ${
-                                                    notification.isRead
-                                                        ? "font-normal text-gray-900 dark:text-gray-100"
-                                                        : "font-semibold text-gray-950 dark:text-gray-950"
-                                                }`}
-                                            >
-                                                {notification.title}
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                selectNotification(notification.id)
+                                            }
+                                            aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
+                                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                        >
+                                            <Bell
+                                                size={21}
+                                                className="shrink-0 text-gray-700 dark:text-gray-200"
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span
+                                                    className={`block ${
+                                                        notification.isRead
+                                                            ? "font-normal text-gray-900 dark:text-gray-100"
+                                                            : "font-semibold text-gray-950 dark:text-gray-950"
+                                                    }`}
+                                                >
+                                                    {notification.title}
+                                                </span>
+                                                {notification.message && (
+                                                    <span className="block text-sm text-gray-600 dark:text-gray-300">
+                                                        {notification.message}
+                                                    </span>
+                                                )}
                                             </span>
-                                            <span
-                                                className={`block text-sm ${
-                                                    notification.isRead
-                                                        ? "text-gray-600 dark:text-gray-300"
-                                                        : "text-gray-600 dark:text-gray-950"
-                                                }`}
-                                            >
-                                                {notification.message}
-                                            </span>
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            removeNotification(notification.id)
-                                        }
-                                        aria-label={`Remove ${notification.title} notification`}
-                                        className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                    >
-                                        <X size={16} />
-                                    </button>
-                                </div>
-                            ))
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                removeNotification(notification.id)
+                                            }
+                                            aria-label={`Remove ${notification.title} notification`}
+                                            className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
                         ) : (
                             <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
                                 <Bell size={21} />
@@ -861,7 +1391,8 @@ export default function MessagesPage() {
             {isNewChatOpen && (
                 <NewChatModal
                     onClose={() => setIsNewChatOpen(false)}
-                    onSelectAdmin={startAdminChat}
+                    contacts={messageContacts}
+                    onSelectContact={startContactChat}
                 />
             )}
 
@@ -899,11 +1430,20 @@ export default function MessagesPage() {
                             aria-label="Open profile"
                             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
                         >
-                            <img
-                                src={profileImage}
-                                alt="Your profile"
-                                className="h-9 w-9 rounded-full object-cover"
-                            />
+                            {isProfileLoading ? (
+                                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
+                                    <UserCircle
+                                        size={19}
+                                        className="text-gray-500"
+                                    />
+                                </span>
+                            ) : (
+                                <img
+                                    src={profileAvatar || profileImage}
+                                    alt="Your profile"
+                                    className="h-9 w-9 rounded-full object-cover"
+                                />
+                            )}
                         </Link>
 
                         <button
@@ -998,8 +1538,8 @@ export default function MessagesPage() {
                                 <button
                                     type="button"
                                     onClick={() => setIsNewChatOpen(true)}
-                                    aria-label="Start a new chat with an admin"
-                                    title="Start a new chat with an admin"
+                                    aria-label="Start a new chat"
+                                    title="Start a new chat"
                                     className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-yellow-400 text-gray-900 transition hover:bg-yellow-500"
                                 >
                                     <Plus size={21} />
@@ -1008,7 +1548,15 @@ export default function MessagesPage() {
                         </div>
 
                         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-                            {filteredConversations.length > 0 ? (
+                            {!currentUser ? (
+                                <p className="px-4 py-10 text-center text-sm text-gray-500">
+                                    Please log in to view your messages.
+                                </p>
+                            ) : isLoadingMessages ? (
+                                <p className="px-4 py-10 text-center text-sm text-gray-500">
+                                    Loading conversations...
+                                </p>
+                            ) : filteredConversations.length > 0 ? (
                                 filteredConversations.map((conversation) => {
                                     const isSelected =
                                         selectedConversationId ===
@@ -1141,15 +1689,14 @@ export default function MessagesPage() {
                                             </div>
                                         )}
 
-                                    {chatError &&
-                                        selectedConversation.isAssistant && (
-                                            <p
-                                                role="alert"
-                                                className="text-sm text-red-600 dark:text-red-400"
-                                            >
-                                                {chatError}
-                                            </p>
-                                        )}
+                                    {chatError && (
+                                        <p
+                                            role="alert"
+                                            className="text-sm text-red-600 dark:text-red-400"
+                                        >
+                                            {chatError}
+                                        </p>
+                                    )}
                                 </div>
 
                                 <form
@@ -1200,7 +1747,7 @@ export default function MessagesPage() {
                                 <p className="mt-2 max-w-sm text-sm text-gray-500 dark:text-gray-400">
                                     Select a conversation, chat with the
                                     StayFinder assistant, or start a new chat
-                                    with an admin.
+                                    with a contact.
                                 </p>
                             </div>
                         )}
@@ -1240,11 +1787,20 @@ export default function MessagesPage() {
                         aria-label="Open profile"
                         className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
                     >
-                        <img
-                            src={profileImage}
-                            alt="Your profile"
-                            className="h-6 w-6 rounded-full object-cover"
-                        />
+                        {isProfileLoading ? (
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
+                                <UserCircle
+                                    size={16}
+                                    className="text-gray-500"
+                                />
+                            </span>
+                        ) : (
+                            <img
+                                src={profileAvatar || profileImage}
+                                alt="Your profile"
+                                className="h-6 w-6 rounded-full object-cover"
+                            />
+                        )}
                         <span className="text-[11px] font-medium">Profile</span>
                     </Link>
                 </nav>

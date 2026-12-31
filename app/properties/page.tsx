@@ -5,12 +5,12 @@ import {
     useEffect,
     useRef,
     useState,
-    useSyncExternalStore,
     type FormEvent,
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { Session } from "@supabase/supabase-js";
 import {
     ArrowLeft,
     Bell,
@@ -42,6 +42,7 @@ import {
 import Toast, { type ToastType } from "../components/toast";
 import ThemeToggle from "../components/theme-toggle";
 import logo from "../image/stayfinder_icon.svg";
+import { supabase } from "../lib/supabase/client";
 
 type Category = "Hostels" | "Houses";
 type Role = "seeker" | "advertiser" | "admin";
@@ -56,21 +57,42 @@ type Property = {
     pricePeriod: string;
     rating: string;
     reviews: number;
-    // Total number of bookings, used with the rating to rank popular places
     bookings: number;
     category: Category;
     amenities: string[];
     image: string;
-    // Demo places that only appear in the popular sections
     isPopularDemo?: boolean;
 };
 
+type PropertyRow = {
+    id: number;
+    title: string;
+    subtitle: string;
+    details: string;
+    availability: "Available now" | "Fully booked";
+    price: string;
+    price_period: string;
+    rating: string;
+    reviews: number;
+    bookings: number;
+    category: Category;
+    amenities: string[] | null;
+    image: string;
+    is_popular_demo: boolean | null;
+};
+
 type NotificationItem = {
-    id: number | string;
+    id: string;
     title: string;
     message?: string;
-    time?: string;
     isRead: boolean;
+};
+
+type NotificationRow = {
+    id: string;
+    title: string;
+    message: string | null;
+    is_read: boolean;
 };
 
 const categories: Category[] = ["Hostels", "Houses"];
@@ -78,7 +100,6 @@ const filterCategories = ["All", "Favorites", ...categories] as const;
 const filters = ["Allows pets", "Wi-Fi", "Air conditioning"];
 const allFilterOptions = [...filterCategories, ...filters];
 
-// Section keys that scroll sideways on a single row
 const SINGLE_ROW_SECTIONS = [
     "Favorites",
     "Recent",
@@ -86,557 +107,93 @@ const SINGLE_ROW_SECTIONS = [
     "PopularHouses",
 ];
 
-// How many cards each popular section shows
 const POPULAR_LIMIT = 8;
-
-// Recently viewed properties (saved in the browser)
-const RECENT_VIEWS_KEY = "stayfinder-recent-views";
-const RECENT_VIEWS_EVENT = "stayfinder-recent-views-change";
-const MAX_RECENT_VIEWS = 10;
-
-// Demo role, shared with the bookings page role switcher
-const ROLE_KEY = "stayfinder-role";
-const DEFAULT_ROLE: Role = "advertiser";
-
-function subscribeToRecentViews(onChange: () => void) {
-    window.addEventListener("storage", onChange);
-    window.addEventListener(RECENT_VIEWS_EVENT, onChange);
-
-    return () => {
-        window.removeEventListener("storage", onChange);
-        window.removeEventListener(RECENT_VIEWS_EVENT, onChange);
-    };
-}
-
-function getRecentViewsSnapshot() {
-    try {
-        return window.localStorage.getItem(RECENT_VIEWS_KEY) ?? "[]";
-    } catch {
-        return "[]";
-    }
-}
-
-function getRecentViewsServerSnapshot() {
-    return "[]";
-}
-
-function parseRecentViews(value: string): number[] {
-    try {
-        const parsed: unknown = JSON.parse(value);
-        return Array.isArray(parsed)
-            ? parsed.filter((id): id is number => typeof id === "number")
-            : [];
-    } catch {
-        return [];
-    }
-}
-
-function saveRecentView(propertyId: number) {
-    const currentIds = parseRecentViews(getRecentViewsSnapshot());
-    const nextIds = [
-        propertyId,
-        ...currentIds.filter((id) => id !== propertyId),
-    ].slice(0, MAX_RECENT_VIEWS);
-
-    try {
-        window.localStorage.setItem(RECENT_VIEWS_KEY, JSON.stringify(nextIds));
-        window.dispatchEvent(new Event(RECENT_VIEWS_EVENT));
-    } catch {
-        // Storage is unavailable, so the view is not saved.
-    }
-}
-
-function subscribeToRole(onChange: () => void) {
-    window.addEventListener("storage", onChange);
-
-    return () => window.removeEventListener("storage", onChange);
-}
-
-function getRoleSnapshot(): Role {
-    try {
-        const value = window.localStorage.getItem(ROLE_KEY);
-        if (value === "seeker" || value === "advertiser" || value === "admin") {
-            return value;
-        }
-    } catch {
-        // Storage is unavailable, so the default role is used.
-    }
-
-    return DEFAULT_ROLE;
-}
-
-function getRoleServerSnapshot(): Role {
-    return DEFAULT_ROLE;
-}
 
 const profileImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=85";
 
-const initialNotifications: NotificationItem[] = [
-    {
-        id: 3,
-        title: "New message",
-        message: "You have a new message from a host.",
-        isRead: false,
-    },
-    {
-        id: 1,
-        title: "Booking confirmed",
-        message: "Your East Legon house booking is confirmed.",
-        isRead: true,
-    },
-    {
-        id: 2,
-        title: "Welcome to StayFinder",
-        message: "Your account is ready to use.",
-        isRead: true,
-    },
-];
+function mapProperty(row: PropertyRow): Property {
+    return {
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle,
+        details: row.details,
+        availability: row.availability,
+        price: row.price,
+        pricePeriod: row.price_period,
+        rating: row.rating,
+        reviews: row.reviews,
+        bookings: row.bookings,
+        category: row.category,
+        amenities: row.amenities ?? [],
+        image: row.image,
+        isPopularDemo: Boolean(row.is_popular_demo),
+    };
+}
 
-const properties: Property[] = [
-    {
-        id: 3,
-        title: "Peaceful House in East Legon",
-        subtitle: "Comfortable home with modern facilities",
-        details: "2 bedrooms · 2 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC850",
-        pricePeriod: "per week",
-        rating: "4.8",
-        reviews: 27,
-        bookings: 64,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi"],
-        image: "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 4,
-        title: "Student Hostel in Legon",
-        subtitle: "Affordable accommodation near UG",
-        details: "1 bedroom · 1 bed · Shared facilities",
-        availability: "Fully booked",
-        price: "GHC4,800",
-        pricePeriod: "per academic year",
-        rating: "4.6",
-        reviews: 18,
-        bookings: 88,
-        category: "Hostels",
-        amenities: ["Wi-Fi"],
-        image: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 5,
-        title: "Family House in Accra",
-        subtitle: "Spacious home in a quiet neighbourhood",
-        details: "3 bedrooms · 3 beds · 2 baths",
-        availability: "Fully booked",
-        price: "GHC12,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 31,
-        bookings: 42,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 8,
-        title: "Modern Hostel in Madina",
-        subtitle: "Affordable rooms close to transport",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Available now",
-        price: "GHC3,500",
-        pricePeriod: "per academic year",
-        rating: "4.5",
-        reviews: 16,
-        bookings: 57,
-        category: "Hostels",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 9,
-        title: "Campus View Hostel in Legon",
-        subtitle: "Furnished student rooms close to campus",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Available now",
-        price: "GHC5,200",
-        pricePeriod: "per academic year",
-        rating: "4.7",
-        reviews: 24,
-        bookings: 96,
-        category: "Hostels",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1560185008-b033106af5c3?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 10,
-        title: "Green Court Hostel in Madina",
-        subtitle: "Comfortable rooms with a shared lounge",
-        details: "1 bedroom · 1 bed · Shared facilities",
-        availability: "Available now",
-        price: "GHC3,900",
-        pricePeriod: "per week",
-        rating: "4.6",
-        reviews: 19,
-        bookings: 49,
-        category: "Hostels",
-        amenities: ["Wi-Fi"],
-        image: "https://images.unsplash.com/photo-1564078516393-cf04bd966897?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 11,
-        title: "Comfort Stay Hostel in Adenta",
-        subtitle: "Quiet student accommodation near transport",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Available now",
-        price: "GHC4,300",
-        pricePeriod: "per academic year",
-        rating: "4.5",
-        reviews: 12,
-        bookings: 31,
-        category: "Hostels",
-        amenities: ["Allows pets", "Wi-Fi"],
-        image: "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 12,
-        title: "Modern Family House in Adenta",
-        subtitle: "Bright home with a spacious living area",
-        details: "3 bedrooms · 3 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC15,000",
-        pricePeriod: "per year",
-        rating: "4.8",
-        reviews: 22,
-        bookings: 53,
-        category: "Houses",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 13,
-        title: "Garden House in East Legon",
-        subtitle: "Spacious home in a peaceful neighbourhood",
-        details: "3 bedrooms · 3 beds · 3 baths",
-        availability: "Available now",
-        price: "GHC18,000",
-        pricePeriod: "per year",
-        rating: "4.9",
-        reviews: 16,
-        bookings: 71,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 14,
-        title: "Family Home in Spintex",
-        subtitle: "Comfortable home with a modern interior",
-        details: "4 bedrooms · 4 beds · 3 baths",
-        availability: "Available now",
-        price: "GHC20,000",
-        pricePeriod: "per day",
-        rating: "4.7",
-        reviews: 14,
-        bookings: 38,
-        category: "Houses",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
-    },
-    // ---------------------------------------------------------------
-    // Demo places for the popular sections (8 hostels + 8 houses).
-    // They are hidden from the normal Hostels / Houses sections.
-    // Replace these with real data from your backend later.
-    // ---------------------------------------------------------------
-    {
-        id: 101,
-        title: "Unity Hall Hostel in Legon",
-        subtitle: "Furnished rooms a short walk from campus",
-        details: "1 bedroom · 2 beds · Shared kitchen",
-        availability: "Available now",
-        price: "GHC5,800",
-        pricePeriod: "per academic year",
-        rating: "4.9",
-        reviews: 64,
-        bookings: 142,
-        category: "Hostels",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 102,
-        title: "Sunrise Hostel in Madina",
-        subtitle: "Bright rooms with reliable water and power",
-        details: "1 bedroom · 2 beds · Shared facilities",
-        availability: "Available now",
-        price: "GHC4,200",
-        pricePeriod: "per academic year",
-        rating: "4.8",
-        reviews: 52,
-        bookings: 121,
-        category: "Hostels",
-        amenities: ["Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 103,
-        title: "Scholars Lodge in Haatso",
-        subtitle: "Quiet study-friendly hostel with a lounge",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Fully booked",
-        price: "GHC5,500",
-        pricePeriod: "per academic year",
-        rating: "4.9",
-        reviews: 47,
-        bookings: 133,
-        category: "Hostels",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 104,
-        title: "Palm Court Hostel in Adenta",
-        subtitle: "Affordable rooms near the main road",
-        details: "1 bedroom · 2 beds · Shared kitchen",
-        availability: "Available now",
-        price: "GHC3,800",
-        pricePeriod: "per academic year",
-        rating: "4.7",
-        reviews: 38,
-        bookings: 108,
-        category: "Hostels",
-        amenities: ["Allows pets", "Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1595576508898-0ad5c879a061?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 105,
-        title: "Royal Gate Hostel in Dome",
-        subtitle: "Clean rooms with 24-hour security",
-        details: "1 bedroom · 2 beds · Shared facilities",
-        availability: "Available now",
-        price: "GHC4,600",
-        pricePeriod: "per academic year",
-        rating: "4.6",
-        reviews: 33,
-        bookings: 97,
-        category: "Hostels",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 106,
-        title: "Evergreen Hostel in Achimota",
-        subtitle: "Budget-friendly rooms close to transport",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Available now",
-        price: "GHC3,200",
-        pricePeriod: "per academic year",
-        rating: "4.5",
-        reviews: 29,
-        bookings: 86,
-        category: "Hostels",
-        amenities: ["Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 107,
-        title: "Victory Hostel in Legon",
-        subtitle: "Popular choice for first-year students",
-        details: "1 bedroom · 2 beds · Shared facilities",
-        availability: "Fully booked",
-        price: "GHC6,000",
-        pricePeriod: "per academic year",
-        rating: "4.8",
-        reviews: 71,
-        bookings: 128,
-        category: "Hostels",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 108,
-        title: "Blue Door Hostel in Madina",
-        subtitle: "Simple rooms with a shared lounge",
-        details: "1 bedroom · 1 bed · Shared kitchen",
-        availability: "Available now",
-        price: "GHC3,600",
-        pricePeriod: "per week",
-        rating: "4.4",
-        reviews: 21,
-        bookings: 74,
-        category: "Hostels",
-        amenities: ["Allows pets", "Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 111,
-        title: "Executive Villa in Airport Residential",
-        subtitle: "Elegant home with a private garden",
-        details: "4 bedrooms · 5 beds · 4 baths",
-        availability: "Available now",
-        price: "GHC32,000",
-        pricePeriod: "per year",
-        rating: "4.9",
-        reviews: 58,
-        bookings: 119,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 112,
-        title: "Cozy Townhouse in Osu",
-        subtitle: "Modern home close to restaurants and nightlife",
-        details: "2 bedrooms · 2 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC1,200",
-        pricePeriod: "per week",
-        rating: "4.8",
-        reviews: 44,
-        bookings: 112,
-        category: "Houses",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 113,
-        title: "Lakeside Family House in Tema",
-        subtitle: "Spacious home with a large compound",
-        details: "3 bedrooms · 4 beds · 3 baths",
-        availability: "Fully booked",
-        price: "GHC22,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 36,
-        bookings: 104,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 114,
-        title: "Modern Duplex in Dzorwulu",
-        subtitle: "Stylish two-storey home in a gated community",
-        details: "4 bedrooms · 4 beds · 4 baths",
-        availability: "Available now",
-        price: "GHC28,500",
-        pricePeriod: "per year",
-        rating: "4.9",
-        reviews: 41,
-        bookings: 98,
-        category: "Houses",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 115,
-        title: "Sunny Bungalow in Cantonments",
-        subtitle: "Calm single-storey home with a patio",
-        details: "3 bedrooms · 3 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC1,650",
-        pricePeriod: "per week",
-        rating: "4.7",
-        reviews: 33,
-        bookings: 91,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 116,
-        title: "Hilltop House in Labone",
-        subtitle: "Bright home with city views",
-        details: "3 bedrooms · 3 beds · 3 baths",
-        availability: "Available now",
-        price: "GHC24,000",
-        pricePeriod: "per year",
-        rating: "4.6",
-        reviews: 27,
-        bookings: 82,
-        category: "Houses",
-        amenities: ["Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 117,
-        title: "Garden Villa in Spintex",
-        subtitle: "Quiet home with a pool and parking",
-        details: "5 bedrooms · 6 beds · 5 baths",
-        availability: "Fully booked",
-        price: "GHC38,000",
-        pricePeriod: "per year",
-        rating: "4.8",
-        reviews: 25,
-        bookings: 69,
-        category: "Houses",
-        amenities: ["Allows pets", "Wi-Fi", "Air conditioning"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=1200&q=85",
-    },
-    {
-        id: 118,
-        title: "Classic Home in Teshie",
-        subtitle: "Comfortable family home near the beach",
-        details: "3 bedrooms · 3 beds · 2 baths",
-        availability: "Available now",
-        price: "GHC14,500",
-        pricePeriod: "per year",
-        rating: "4.5",
-        reviews: 19,
-        bookings: 61,
-        category: "Houses",
-        amenities: ["Wi-Fi"],
-        isPopularDemo: true,
-        image:
-            "https://images.unsplash.com/photo-1600573472592-401b489a3cdc?auto=format&fit=crop&w=1200&q=85",
-    },
-];
+function mapNotification(row: NotificationRow): NotificationItem {
+    return {
+        id: row.id,
+        title: row.title,
+        message: row.message ?? undefined,
+        isRead: row.is_read,
+    };
+}
 
-// Highest booking count, used to put bookings on the same 0–1 scale as ratings
-const MAX_BOOKINGS = Math.max(...properties.map((property) => property.bookings));
+async function createNotification({
+                                      userId,
+                                      title,
+                                      message,
+                                  }: {
+    userId: string;
+    title: string;
+    message: string;
+}) {
+    const { data, error } = await supabase
+        .from("notifications")
+        .insert({
+            user_id: userId,
+            title,
+            message,
+            is_read: false,
+        })
+        .select()
+        .single();
 
-// Popularity = 50% rating (out of 5) + 50% bookings (compared to the most booked place)
-function getPopularityScore(property: Property) {
+    if (error || !data) {
+        if (error) console.error(error.message);
+        return null;
+    }
+
+    return mapNotification(data as NotificationRow);
+}
+
+async function saveRecentView(propertyId: number) {
+    const {
+        data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session) return;
+
+    const { error } = await supabase.from("recent_views").upsert(
+        {
+            user_id: session.user.id,
+            property_id: propertyId,
+            viewed_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,property_id" },
+    );
+
+    if (error) console.error(error.message);
+}
+
+function getPopularityScore(property: Property, maxBookings: number) {
     const ratingScore = Number(property.rating) / 5;
-    const bookingsScore = property.bookings / MAX_BOOKINGS;
+    const bookingsScore = property.bookings / maxBookings;
 
     return ratingScore * 0.5 + bookingsScore * 0.5;
 }
 
-// Hostel room details: how many students share a room, what comes with it and
-// who the hostel is for. They are picked from the property id, so a hostel always
-// shows the same details (replace with real data from your backend later).
 const HOSTEL_PERKS = [
     "With kitchen",
     "Free water",
@@ -660,8 +217,6 @@ function getHostelInfo(property: Property) {
     };
 }
 
-// Houses: some owners only rent to one gender, so each house says who it is for.
-// Picked from the property id for now (replace with real data from your backend later).
 function getHouseGenderLine(property: Property) {
     const options = ["Female only", "Male only", "Male & Female"];
 
@@ -747,6 +302,7 @@ function NotificationsButton({
         </button>
     );
 }
+
 function LoginModal({
                         onClose,
                         onLoginSuccess,
@@ -761,8 +317,10 @@ function LoginModal({
         message: string;
     } | null>(null);
 
-    function handleLogin(event: FormEvent<HTMLFormElement>) {
+    async function handleLogin(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        setToast(null);
+
         if (isSubmitting) return;
 
         const formData = new FormData(event.currentTarget);
@@ -770,21 +328,60 @@ function LoginModal({
         const password = String(formData.get("password") ?? "");
 
         if (!email || !password) {
-            setToast({ type: "error", message: "Please enter your email and password." });
+            setToast({
+                type: "error",
+                message: "Please enter your email and password.",
+            });
             return;
         }
+
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setToast({ type: "error", message: "Please enter a valid email address." });
+            setToast({
+                type: "error",
+                message: "Please enter a valid email address.",
+            });
             return;
         }
+
         if (password.length < 6) {
-            setToast({ type: "error", message: "Your password must be at least 6 characters." });
+            setToast({
+                type: "error",
+                message: "Your password must be at least 6 characters.",
+            });
             return;
         }
 
         setIsSubmitting(true);
-        setToast({ type: "success", message: "Login successful. Welcome back to StayFinder!" });
-        window.setTimeout(onLoginSuccess, 1200);
+
+        try {
+            const { error } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
+
+            if (error) {
+                setToast({
+                    type: "error",
+                    message:
+                        error.message === "Email not confirmed"
+                            ? "Please confirm your email before logging in."
+                            : error.message,
+                });
+                return;
+            }
+
+            onLoginSuccess();
+        } catch (error) {
+            setToast({
+                type: "error",
+                message:
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong. Please try again.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -861,17 +458,11 @@ function PropertyCard({
 }) {
     const isAvailableNow = property.availability === "Available now";
 
-    // Simple photo card used by "Recently viewed", "Your favourite" and the popular sections
     if (compact) {
         return (
             <article className="min-w-0">
                 <div className="relative overflow-hidden rounded-2xl bg-gray-200 dark:bg-gray-800">
-                    <Link
-                        href={`/properties/${property.id}`}
-                        onClick={() => saveRecentView(property.id)}
-                        aria-label={property.title}
-                        className="block"
-                    >
+                    <Link href={`/properties/${property.id}`} onClick={() => saveRecentView(property.id)} aria-label={property.title} className="block">
                         <div
                             className="w-full bg-cover bg-center transition duration-500 hover:scale-105"
                             style={{
@@ -880,39 +471,20 @@ function PropertyCard({
                             }}
                         />
                     </Link>
-
                     <button
                         type="button"
                         onClick={() => onToggleFavorite(property.id)}
-                        aria-label={
-                            isFavorite
-                                ? "Remove from wishlists"
-                                : "Add to wishlists"
-                        }
+                        aria-label={isFavorite ? "Remove from wishlists" : "Add to wishlists"}
                         className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center text-white transition hover:scale-105"
                     >
-                        <Heart
-                            size={28}
-                            fill={isFavorite ? "#ef4444" : "rgba(0,0,0,0.5)"}
-                        />
+                        <Heart size={28} fill={isFavorite ? "#ef4444" : "rgba(0,0,0,0.5)"} />
                     </button>
                 </div>
-
-                <Link
-                    href={`/properties/${property.id}`}
-                    onClick={() => saveRecentView(property.id)}
-                    className="mt-2 block px-1"
-                >
-                    <h3 className="truncate text-sm font-semibold md:text-base">
-                        {property.title}
-                    </h3>
+                <Link href={`/properties/${property.id}`} onClick={() => saveRecentView(property.id)} className="mt-2 block px-1">
+                    <h3 className="truncate text-sm font-semibold md:text-base">{property.title}</h3>
                     <p className="flex items-center justify-between gap-2 text-sm text-gray-500 dark:text-gray-400">
-                        <span className="min-w-0 truncate">
-                            {property.price} {property.pricePeriod}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-1">
-                            <Star size={12} fill="currentColor" /> {property.rating}
-                        </span>
+                        <span className="min-w-0 truncate">{property.price} {property.pricePeriod}</span>
+                        <span className="flex shrink-0 items-center gap-1"><Star size={12} fill="currentColor" /> {property.rating}</span>
                     </p>
                 </Link>
             </article>
@@ -922,84 +494,40 @@ function PropertyCard({
     return (
         <article className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 shadow-md transition hover:-translate-y-1 hover:shadow-xl dark:border-gray-700 dark:bg-gray-900">
             <div className="relative overflow-hidden rounded-xl bg-gray-200">
-                <Link
-                    href={`/properties/${property.id}`}
-                    onClick={() => saveRecentView(property.id)}
-                >
-                    <div
-                        className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60"
-                        style={{ backgroundImage: `url("${property.image}")` }}
-                    />
+                <Link href={`/properties/${property.id}`} onClick={() => saveRecentView(property.id)}>
+                    <div className="h-64 w-full bg-cover bg-center transition duration-500 hover:scale-105 md:h-60" style={{ backgroundImage: `url("${property.image}")` }} />
                 </Link>
-
                 <button
                     type="button"
                     onClick={() => onToggleFavorite(property.id)}
-                    aria-label={
-                        isFavorite ? "Remove from wishlists" : "Add to wishlists"
-                    }
-                    className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${
-                        isFavorite
-                            ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400"
-                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                    }`}
+                    aria-label={isFavorite ? "Remove from wishlists" : "Add to wishlists"}
+                    className={`absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full shadow-sm transition hover:scale-105 ${isFavorite ? "bg-red-50 text-red-500 dark:bg-red-950 dark:text-red-400" : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"}`}
                 >
-                    <Heart
-                        size={20}
-                        fill={isFavorite ? "currentColor" : "none"}
-                    />
+                    <Heart size={20} fill={isFavorite ? "currentColor" : "none"} />
                 </button>
             </div>
-
-            <Link
-                href={`/properties/${property.id}`}
-                onClick={() => saveRecentView(property.id)}
-                className="block"
-            >
+            <Link href={`/properties/${property.id}`} onClick={() => saveRecentView(property.id)} className="block">
                 <h3 className="mt-3 truncate font-semibold">{property.title}</h3>
-
-                <p className="mt-1 truncate text-sm font-medium text-gray-500">
-                    {property.subtitle}
-                </p>
+                <p className="mt-1 truncate text-sm font-medium text-gray-500">{property.subtitle}</p>
                 {property.category === "Hostels" ? (
                     <>
-                        <p className="mt-1 truncate text-sm text-gray-500">
-                            {getHostelInfo(property).roomLine}
-                        </p>
-                        <p className="mt-1 truncate text-sm font-medium text-gray-500">
-                            {getHostelInfo(property).genderLine}
-                        </p>
+                        <p className="mt-1 truncate text-sm text-gray-500">{getHostelInfo(property).roomLine}</p>
+                        <p className="mt-1 truncate text-sm font-medium text-gray-500">{getHostelInfo(property).genderLine}</p>
                     </>
                 ) : (
                     <>
                         <p className="mt-1 truncate text-sm text-gray-500">{property.details}</p>
-                        <p className="mt-1 truncate text-sm font-medium text-gray-500">
-                            {getHouseGenderLine(property)}
-                        </p>
+                        <p className="mt-1 truncate text-sm font-medium text-gray-500">{getHouseGenderLine(property)}</p>
                     </>
                 )}
-
                 <div className="mt-2">
-                    <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            isAvailableNow
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-700"
-                        }`}
-                    >
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isAvailableNow ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                         {property.availability}
                     </span>
                 </div>
-
                 <p className="mt-2 flex items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0 truncate">
-                        <span className="font-bold">{property.price}</span>{" "}
-                        {property.pricePeriod}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 font-semibold">
-                        <Star size={14} fill="currentColor" /> {property.rating} (
-                        {property.reviews})
-                    </span>
+                    <span className="min-w-0 truncate"><span className="font-bold">{property.price}</span> {property.pricePeriod}</span>
+                    <span className="flex shrink-0 items-center gap-1 font-semibold"><Star size={14} fill="currentColor" /> {property.rating} ({property.reviews})</span>
                 </p>
             </Link>
         </article>
@@ -1021,21 +549,18 @@ function PropertySection({
     isLast?: boolean;
     favoriteIds: number[];
 }) {
-    // Favourites, recently viewed and popular places stay on one row and scroll sideways
     const isSingleRow =
         SINGLE_ROW_SECTIONS.includes(category) ||
         category === "Hostels" ||
         category === "Houses" ||
         category === "PopularHostels" ||
         category === "PopularHouses";
-    // Hostels, Houses and the popular sections use the full card; Recent and Favorites use the compact card
     const usesFullCards =
         category === "Hostels" ||
         category === "Houses" ||
         category === "PopularHostels" ||
         category === "PopularHouses";
 
-    // The arrow next to a popular section opens the matching full category
     const seeAllCategory =
         category === "PopularHostels"
             ? "Hostels"
@@ -1047,7 +572,6 @@ function PropertySection({
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
     const [isWideScreen, setIsWideScreen] = useState(false);
-    const [isLargeScreen, setIsLargeScreen] = useState(false);
 
     useEffect(() => {
         const row = rowRef.current;
@@ -1056,11 +580,8 @@ function PropertySection({
         function updateArrows() {
             if (!row) return;
             setIsWideScreen(window.innerWidth >= 768);
-            setIsLargeScreen(window.innerWidth >= 1024);
             setCanScrollLeft(row.scrollLeft > 1);
-            setCanScrollRight(
-                row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
-            );
+            setCanScrollRight(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
         }
 
         row.addEventListener("scroll", updateArrows, { passive: true });
@@ -1076,50 +597,26 @@ function PropertySection({
     function scrollRow(direction: -1 | 1) {
         const row = rowRef.current;
         if (!row) return;
-
         row.scrollBy({ left: direction * row.clientWidth, behavior: "smooth" });
     }
 
-    const arrowClassName =
-        "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:disabled:hover:bg-gray-800";
+    const arrowClassName = "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-gray-100 transition hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 dark:disabled:hover:bg-gray-800";
 
     return (
-        <section
-            className="mb-16"
-            // The last section sits right above the footer, so on phones it gets
-            // less space below it
-            style={isLast && !isWideScreen ? { marginBottom: "0.5rem" } : undefined}
-        >
+        <section className="mb-16" style={isLast && !isWideScreen ? { marginBottom: "0.5rem" } : undefined}>
             <div className="mb-5 flex items-center gap-2">
                 <h2 className="truncate text-xl font-bold md:text-2xl">{title}</h2>
                 {category !== "Recent" && (
-                    <Link
-                        href={`/properties?category=${encodeURIComponent(seeAllCategory)}`}
-                        aria-label={`View all ${title.toLowerCase()}`}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
-                    >
+                    <Link href={`/properties?category=${encodeURIComponent(seeAllCategory)}`} aria-label={`View all ${title.toLowerCase()}`} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
                         <ArrowLeft className="rotate-180" size={17} />
                     </Link>
                 )}
-
                 {isSingleRow && (
                     <div className="ml-auto flex shrink-0 items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => scrollRow(-1)}
-                            disabled={!canScrollLeft}
-                            aria-label={`Scroll ${title} left`}
-                            className={arrowClassName}
-                        >
+                        <button type="button" onClick={() => scrollRow(-1)} disabled={!canScrollLeft} aria-label={`Scroll ${title} left`} className={arrowClassName}>
                             <ChevronLeft size={17} />
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => scrollRow(1)}
-                            disabled={!canScrollRight}
-                            aria-label={`Scroll ${title} right`}
-                            className={arrowClassName}
-                        >
+                        <button type="button" onClick={() => scrollRow(1)} disabled={!canScrollRight} aria-label={`Scroll ${title} right`} className={arrowClassName}>
                             <ChevronRight size={17} />
                         </button>
                     </div>
@@ -1129,14 +626,8 @@ function PropertySection({
             {isSingleRow ? (
                 <div
                     ref={rowRef}
-                    className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    className={`flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${usesFullCards ? "properties-page-full-row" : "properties-page-compact-row"}`}
                     style={{
-                        gap:
-                            (usesFullCards ? isLargeScreen : isWideScreen)
-                                ? "1.25rem"
-                                : "1rem",
-                        // Hostels and Houses cards have a big hover shadow, so their row gets
-                        // extra room (the negative margin keeps the cards where they were)
                         margin: usesFullCards ? "0 -16px -12px" : "0 -4px",
                         padding: usesFullCards ? "4px 16px 40px" : "4px 4px 12px",
                         scrollPaddingInline: usesFullCards ? "16px" : "4px",
@@ -1145,36 +636,19 @@ function PropertySection({
                     {items.map((property) => (
                         <div
                             key={property.id}
-                            className={usesFullCards ? "grid snap-start" : "snap-start"}
+                            className={usesFullCards ? "properties-page-full-card grid snap-start" : "properties-page-compact-card snap-start"}
                             style={
                                 usesFullCards
                                     ? {
-                                        // Same widths the Hostels and Houses grid used:
-                                        // 4 per page on large screens, 2 on tablets,
-                                        // one card per page on phones
-                                        flex: isLargeScreen
-                                            ? "0 0 calc((100% - 3.75rem) / 4)"
-                                            : isWideScreen
-                                                ? "0 0 calc((100% - 1rem) / 2)"
-                                                : "0 0 100%",
                                         gridTemplateColumns: "minmax(0, 1fr)",
                                         minWidth: 0,
                                     }
                                     : {
-                                        // 6 cards per page on computers, 3 on phones
-                                        flex: isWideScreen
-                                            ? "0 0 calc((100% - 6.25rem) / 6)"
-                                            : "0 0 calc((100% - 2rem) / 3)",
                                         minWidth: 0,
                                     }
                             }
                         >
-                            <PropertyCard
-                                property={property}
-                                isFavorite={favoriteIds.includes(property.id)}
-                                onToggleFavorite={onToggleFavorite}
-                                compact={!usesFullCards}
-                            />
+                            <PropertyCard property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} compact={!usesFullCards} />
                         </div>
                     ))}
                 </div>
@@ -1182,29 +656,14 @@ function PropertySection({
                 <>
                     <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
                         {items.map((property) => (
-                            <div
-                                key={property.id}
-                                className="snap-start"
-                                // 1 card per page on phones
-                                style={{ flex: "0 0 100%", minWidth: 0 }}
-                            >
-                                <PropertyCard
-                                    property={property}
-                                    isFavorite={favoriteIds.includes(property.id)}
-                                    onToggleFavorite={onToggleFavorite}
-                                />
+                            <div key={property.id} className="snap-start" style={{ flex: "0 0 100%", minWidth: 0 }}>
+                                <PropertyCard property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
                             </div>
                         ))}
                     </div>
-
                     <div className="hidden grid-cols-1 gap-4 sm:grid-cols-2 md:grid lg:grid-cols-4 lg:gap-5">
                         {items.map((property) => (
-                            <PropertyCard
-                                key={property.id}
-                                property={property}
-                                isFavorite={favoriteIds.includes(property.id)}
-                                onToggleFavorite={onToggleFavorite}
-                            />
+                            <PropertyCard key={property.id} property={property} isFavorite={favoriteIds.includes(property.id)} onToggleFavorite={onToggleFavorite} />
                         ))}
                     </div>
                 </>
@@ -1291,63 +750,184 @@ function Footer() {
         </footer>
     );
 }
+
 function PropertiesContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const selectedCategory = searchParams.get("category") ?? "All";
 
+    const [properties, setProperties] = useState<Property[]>([]);
+    const [loadError, setLoadError] = useState("");
     const [isLoginOpen, setIsLoginOpen] = useState(false);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
+    const [isProfileLoading, setIsProfileLoading] = useState(true);
+    const [role, setRole] = useState<Role>("seeker");
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
+    const [recentPropertyIds, setRecentPropertyIds] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [activeFilter, setActiveFilter] = useState("");
     const [areFiltersVisible, setAreFiltersVisible] = useState(true);
-    // Desktop only: hides the filter bar the moment the user starts scrolling down
     const [isDesktopFiltersHidden, setIsDesktopFiltersHidden] = useState(false);
-    // Mobile bottom navigation: hides while scrolling down, returns when scrolling up
     const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
-    const [notifications, setNotifications] =
-        useState<NotificationItem[]>(initialNotifications);
+    const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-    const recentViewsValue = useSyncExternalStore(
-        subscribeToRecentViews,
-        getRecentViewsSnapshot,
-        getRecentViewsServerSnapshot,
-    );
-    const role = useSyncExternalStore(
-        subscribeToRole,
-        getRoleSnapshot,
-        getRoleServerSnapshot,
-    );
-
-    const unreadCount = notifications.filter(
-        (notification) => !notification.isRead,
-    ).length;
+    const unreadCount = notifications.filter((notification) => !notification.isRead).length;
 
     const canManageListings = isLoggedIn && role === "advertiser";
     const isAdmin = isLoggedIn && role === "admin";
 
     useEffect(() => {
-        const savedFavorites = window.localStorage.getItem("stayfinder-favorites");
+        function applySession(session: Session | null) {
+            setIsLoggedIn(Boolean(session));
+            setUserId(session?.user.id ?? null);
 
-        if (!savedFavorites) return;
+            if (!session) {
+                setRole("seeker");
+            }
+        }
 
-        try {
-            const parsedFavorites: unknown = JSON.parse(savedFavorites);
+        supabase.auth.getSession().then(({ data }) => {
+            applySession(data.session);
+        });
 
-            if (Array.isArray(parsedFavorites)) {
-                setFavoriteIds(
-                    parsedFavorites.filter(
-                        (id): id is number => typeof id === "number",
-                    ),
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+            applySession(session);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
+
+    useEffect(() => {
+        async function loadProperties() {
+            const { data, error } = await supabase.from("properties").select("*");
+
+            if (error) {
+                setLoadError(error.message);
+                return;
+            }
+
+            setProperties(((data ?? []) as PropertyRow[]).map(mapProperty));
+        }
+
+        loadProperties();
+    }, []);
+
+    useEffect(() => {
+        if (!userId) {
+            setRole("seeker");
+            setProfileAvatar(null);
+            setIsProfileLoading(false);
+            setFavoriteIds([]);
+            setRecentPropertyIds([]);
+            setNotifications([]);
+            return;
+        }
+
+        const activeUserId = userId;
+        let isCancelled = false;
+
+        setProfileAvatar(null);
+        setIsProfileLoading(true);
+
+        async function loadUserData() {
+            const [profileResult, favoritesResult, recentResult, notificationsResult] =
+                await Promise.all([
+                    supabase
+                        .from("profiles")
+                        .select("account_type,avatar_url")
+                        .eq("id", activeUserId)
+                        .maybeSingle(),
+                    supabase
+                        .from("favorites")
+                        .select("property_id")
+                        .eq("user_id", activeUserId),
+                    supabase
+                        .from("recent_views")
+                        .select("property_id")
+                        .eq("user_id", activeUserId)
+                        .order("viewed_at", { ascending: false })
+                        .limit(10),
+                    supabase
+                        .from("notifications")
+                        .select("*")
+                        .eq("user_id", activeUserId)
+                        .order("created_at", { ascending: false }),
+                ]);
+
+            if (isCancelled) return;
+
+            if (profileResult.error) {
+                console.error(profileResult.error.message);
+            } else {
+                const profile = profileResult.data as {
+                    account_type: Role | null;
+                    avatar_url: string | null;
+                } | null;
+                const accountType = profile?.account_type;
+
+                setProfileAvatar(profile?.avatar_url ?? null);
+
+                setRole(
+                    accountType === "advertiser" || accountType === "admin"
+                        ? accountType
+                        : "seeker",
                 );
             }
-        } catch {
-            window.localStorage.removeItem("stayfinder-favorites");
+
+            setIsProfileLoading(false);
+
+            if (favoritesResult.error) {
+                console.error(favoritesResult.error.message);
+            } else {
+                const favoriteRows = (favoritesResult.data ?? []) as {
+                    property_id: number;
+                }[];
+                setFavoriteIds(favoriteRows.map((row) => row.property_id));
+            }
+
+            if (recentResult.error) {
+                console.error(recentResult.error.message);
+            } else {
+                const recentRows = (recentResult.data ?? []) as {
+                    property_id: number;
+                }[];
+                setRecentPropertyIds(recentRows.map((row) => row.property_id));
+            }
+
+            if (notificationsResult.error) {
+                console.error(notificationsResult.error.message);
+            } else {
+                const notificationRows = (notificationsResult.data ?? []) as NotificationRow[];
+                setNotifications(notificationRows.map(mapNotification));
+            }
         }
-    }, []);
+
+        function handleFocus() {
+            void loadUserData();
+        }
+
+        function handleVisibilityChange() {
+            if (document.visibilityState === "visible") {
+                void loadUserData();
+            }
+        }
+
+        void loadUserData();
+        window.addEventListener("focus", handleFocus);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
+        return () => {
+            isCancelled = true;
+            window.removeEventListener("focus", handleFocus);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+    }, [userId]);
 
     useEffect(() => {
         let lastScrollY = window.scrollY;
@@ -1372,8 +952,6 @@ function PropertiesContent() {
             }
         }
 
-        // The scroll event only fires after the page has already moved, so the
-        // wheel event is used to hide the desktop filter bar straight away.
         function handleWheel(event: WheelEvent) {
             if (window.innerWidth < 768) return;
 
@@ -1381,8 +959,6 @@ function PropertiesContent() {
                 event.deltaY > 0 &&
                 document.documentElement.scrollHeight > window.innerHeight
             ) {
-                // Hiding the bar shrinks the header. Without this, the browser's scroll
-                // anchoring pushes the page back to the top and the bar reappears.
                 document.documentElement.style.overflowAnchor = "none";
                 setIsDesktopFiltersHidden(true);
             } else if (event.deltaY < 0 && window.scrollY === 0) {
@@ -1401,24 +977,72 @@ function PropertiesContent() {
         };
     }, []);
 
-    function toggleFavorite(propertyId: number) {
-        if (!isLoggedIn) {
+    async function handleLogout() {
+        await supabase.auth.signOut();
+        setIsLoggedIn(false);
+        setUserId(null);
+        setProfileAvatar(null);
+        setIsProfileLoading(false);
+        setRole("seeker");
+        setFavoriteIds([]);
+        setRecentPropertyIds([]);
+        setNotifications([]);
+        setIsMenuOpen(false);
+        setIsNotificationsOpen(false);
+        router.push("/properties?category=All");
+        setActiveFilter("");
+    }
+
+    async function toggleFavorite(propertyId: number) {
+        if (!isLoggedIn || !userId) {
             setIsLoginOpen(true);
             return;
         }
 
-        setFavoriteIds((currentFavorites) => {
-            const nextFavorites = currentFavorites.includes(propertyId)
-                ? currentFavorites.filter((id) => id !== propertyId)
-                : [...currentFavorites, propertyId];
+        const activeUserId = userId;
+        const wasFavorite = favoriteIds.includes(propertyId);
+        const propertyTitle =
+            properties.find((property) => property.id === propertyId)?.title ??
+            "Property";
 
-            window.localStorage.setItem(
-                "stayfinder-favorites",
-                JSON.stringify(nextFavorites),
-            );
+        if (wasFavorite) {
+            const { error } = await supabase
+                .from("favorites")
+                .delete()
+                .eq("user_id", activeUserId)
+                .eq("property_id", propertyId);
 
-            return nextFavorites;
+            if (error) {
+                console.error(error.message);
+                return;
+            }
+
+            setFavoriteIds((current) => current.filter((id) => id !== propertyId));
+        } else {
+            const { error } = await supabase.from("favorites").insert({
+                user_id: activeUserId,
+                property_id: propertyId,
+            });
+
+            if (error) {
+                console.error(error.message);
+                return;
+            }
+
+            setFavoriteIds((current) => [...current, propertyId]);
+        }
+
+        const notification = await createNotification({
+            userId: activeUserId,
+            title: wasFavorite ? "Removed from favorites" : "Added to favorites",
+            message: wasFavorite
+                ? `${propertyTitle} was removed from your favorites.`
+                : `${propertyTitle} was added to your favorites.`,
         });
+
+        if (notification) {
+            setNotifications((current) => [notification, ...current]);
+        }
     }
 
     function handleOptionClick(option: string) {
@@ -1490,8 +1114,7 @@ function PropertiesContent() {
                 Number(secondProperty.availability === "Fully booked"),
         );
 
-    // Newest view first
-    const recentProperties = parseRecentViews(recentViewsValue)
+    const recentProperties = recentPropertyIds
         .map((id) => properties.find((property) => property.id === id))
         .filter(
             (property): property is Property =>
@@ -1517,7 +1140,11 @@ function PropertiesContent() {
         }))
         .filter((section) => section.items.length > 0);
 
-    // Top places by rating + bookings, highest score first
+    const maxBookings = Math.max(
+        1,
+        ...properties.map((property) => property.bookings),
+    );
+
     function getPopularProperties(category: Category) {
         return properties
             .filter(
@@ -1526,8 +1153,8 @@ function PropertiesContent() {
             )
             .sort(
                 (firstProperty, secondProperty) =>
-                    getPopularityScore(secondProperty) -
-                    getPopularityScore(firstProperty),
+                    getPopularityScore(secondProperty, maxBookings) -
+                    getPopularityScore(firstProperty, maxBookings),
             )
             .slice(0, POPULAR_LIMIT);
     }
@@ -1601,7 +1228,20 @@ function PropertiesContent() {
         setIsNotificationsOpen((current) => !current);
     }
 
-    function selectNotification(notificationId: NotificationItem["id"]) {
+    async function selectNotification(notificationId: string) {
+        if (!userId) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .update({ is_read: true })
+            .eq("id", notificationId)
+            .eq("user_id", userId);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
         setNotifications((current) =>
             current.map((notification) =>
                 notification.id === notificationId
@@ -1612,163 +1252,148 @@ function PropertiesContent() {
         setIsNotificationsOpen(false);
     }
 
-    function removeNotification(notificationId: NotificationItem["id"]) {
+    async function removeNotification(notificationId: string) {
+        if (!userId) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .delete()
+            .eq("id", notificationId)
+            .eq("user_id", userId);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
         setNotifications((current) =>
             current.filter((notification) => notification.id !== notificationId),
         );
     }
 
+    async function clearAllNotifications() {
+        if (!userId || notifications.length === 0) return;
+
+        const { error } = await supabase
+            .from("notifications")
+            .delete()
+            .eq("user_id", userId);
+
+        if (error) {
+            console.error(error.message);
+            return;
+        }
+
+        setNotifications([]);
+    }
+
     return (
         <main className="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+            <style>{`
+                .properties-page-full-row,
+                .properties-page-compact-row {
+                    gap: 1rem;
+                }
+
+                .properties-page-full-card {
+                    flex: 0 0 100%;
+                }
+
+                .properties-page-compact-card {
+                    flex: 0 0 calc((100% - 2rem) / 3);
+                }
+
+                @media (min-width: 768px) {
+                    .properties-page-compact-row {
+                        gap: 1.25rem;
+                    }
+
+                    .properties-page-full-card {
+                        flex: 0 0 calc((100% - 1rem) / 2);
+                    }
+
+                    .properties-page-compact-card {
+                        flex: 0 0 calc((100% - 6.25rem) / 6);
+                    }
+                }
+
+                @media (min-width: 1024px) {
+                    .properties-page-full-row {
+                        gap: 1.25rem;
+                    }
+
+                    .properties-page-full-card {
+                        flex: 0 0 calc((100% - 3.75rem) / 4);
+                    }
+                }
+            `}</style>
+
             {isMenuOpen && (
-                <div
-                    className="fixed inset-0 z-[70]"
-                    onClick={() => setIsMenuOpen(false)}
-                >
-                    <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
-                        onClick={(event) => event.stopPropagation()}
-                    >
+                <div className="fixed inset-0 z-[70]" onClick={() => setIsMenuOpen(false)}>
+                    <div className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900" onClick={(event) => event.stopPropagation()}>
                         {isLoggedIn ? (
                             <>
                                 {isAdmin && (
-                                    <Link
-                                        href="/admin/dashboard"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                    >
+                                    <Link href="/admin/dashboard" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                         <LayoutDashboard size={21} />
                                         <span>Dashboard</span>
                                     </Link>
                                 )}
-
-                                <Link
-                                    href="/messages"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
+                                <Link href="/messages" onClick={() => setIsMenuOpen(false)} className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex">
                                     <MessageCircle size={21} />
                                     <span>Messages</span>
                                 </Link>
-
-                                <Link
-                                    href="/bookings"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <Link href="/bookings" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <CalendarDays size={21} />
                                     <span>Bookings</span>
                                 </Link>
-
                                 {(canManageListings || isAdmin) && (
-                                    <Link
-                                        href="/my-listings"
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                    >
+                                    <Link href="/my-listings" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                         <BriefcaseBusiness size={21} />
                                         <span>My listings</span>
                                     </Link>
                                 )}
-
-                                <button
-                                    type="button"
-                                    onClick={openWishlists}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
+                                <button type="button" onClick={openWishlists} className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800 md:flex">
                                     <Heart size={21} />
                                     <span>Wishlists</span>
                                 </button>
-
-                                <Link
-                                    href="/account-settings"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <Link href="/settings" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <Settings size={21} />
                                     <span>Account settings</span>
                                 </Link>
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
-                                <Link
-                                    href="/help"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <Link href="/help" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
-
-                                <Link
-                                    href="/feedback"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <Link href="/feedback" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
-
                                 <ThemeToggle variant="menu" />
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsLoggedIn(false);
-                                        setIsMenuOpen(false);
-                                        setIsNotificationsOpen(false);
-                                        router.push("/properties?category=All");
-                                        setActiveFilter("");
-                                    }}
-                                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <button type="button" onClick={handleLogout} className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <LogOut size={21} />
                                     <span>Log out</span>
                                 </button>
                             </>
                         ) : (
                             <>
-                                <Link
-                                    href="/help"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
+                                <Link href="/help" onClick={() => setIsMenuOpen(false)} className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex">
                                     <CircleHelp size={21} />
                                     <span>Help Center</span>
                                 </Link>
-
-                                <Link
-                                    href="/feedback"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex"
-                                >
+                                <Link href="/feedback" onClick={() => setIsMenuOpen(false)} className="hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 md:flex">
                                     <MessageSquare size={21} />
                                     <span>Feedback</span>
                                 </Link>
-
                                 <ThemeToggle variant="menu" />
-
                                 <div className="my-2 border-t border-gray-200 dark:border-gray-700" />
-
-                                <Link
-                                    href="/signup"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <Link href="/signup" onClick={() => setIsMenuOpen(false)} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-3 hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <BriefcaseBusiness size={21} />
                                     <span>Become an Advertiser</span>
                                 </Link>
-
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setIsMenuOpen(false);
-                                        setIsLoginOpen(true);
-                                    }}
-                                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
-                                >
+                                <button type="button" onClick={() => { setIsMenuOpen(false); setIsLoginOpen(true); }} className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-800">
                                     <LogIn size={21} />
                                     <span>Log in or sign up</span>
                                 </button>
@@ -1779,71 +1404,53 @@ function PropertiesContent() {
             )}
 
             {isLoggedIn && isNotificationsOpen && (
-                <div
-                    className="fixed inset-0 z-[70]"
-                    onClick={() => setIsNotificationsOpen(false)}
-                >
-                    <div
-                        className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        {notifications.length > 0 ? (
-                            notifications.map((notification) => (
-                                <div
-                                    key={notification.id}
-                                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${
-                                        notification.isRead
-                                            ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800"
-                                            : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"
-                                    }`}
+                <div className="fixed inset-0 z-[70]" onClick={() => setIsNotificationsOpen(false)}>
+                    <div className="absolute right-4 top-20 w-[290px] rounded-2xl border border-gray-300 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900 md:w-96" onClick={(event) => event.stopPropagation()}>
+                        <div className="mb-2 flex items-center justify-between px-3">
+                            <span className="text-sm font-semibold">Notifications</span>
+                            {notifications.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={clearAllNotifications}
+                                    className="cursor-pointer text-xs font-semibold text-red-600 transition hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                                 >
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            selectNotification(notification.id)
-                                        }
-                                        aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`}
-                                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                                    Clear all
+                                </button>
+                            )}
+                        </div>
+                        {notifications.length > 0 ? (
+                            <div
+                                className="pr-1"
+                                style={{
+                                    maxHeight: 280,
+                                    overflowY: "auto",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 8,
+                                }}
+                            >
+                                {notifications.map((notification) => (
+                                    <div
+                                        key={notification.id}
+                                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 transition ${notification.isRead ? "bg-white hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800" : "bg-yellow-50 hover:bg-yellow-100 dark:bg-yellow-900/40 dark:hover:bg-yellow-900/60"}`}
+                                        style={{
+                                            minHeight: 88,
+                                            flexShrink: 0,
+                                        }}
                                     >
-                                        <Bell
-                                            size={21}
-                                            className="shrink-0 text-gray-700 dark:text-gray-200"
-                                        />
-                                        <span className="min-w-0 flex-1">
-                                            <span
-                                                className={`block ${
-                                                    notification.isRead
-                                                        ? "font-normal text-gray-900 dark:text-gray-100"
-                                                        : "font-semibold text-gray-950 dark:text-gray-950"
-                                                }`}
-                                            >
-                                                {notification.title}
+                                        <button type="button" onClick={() => selectNotification(notification.id)} aria-label={`${notification.isRead ? "Read" : "Unread"} notification: ${notification.title}`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+                                            <Bell size={21} className="shrink-0 text-gray-700 dark:text-gray-200" />
+                                            <span className="min-w-0 flex-1">
+                                                <span className={`block ${notification.isRead ? "font-normal text-gray-900 dark:text-gray-100" : "font-semibold text-gray-950 dark:text-gray-950"}`}>{notification.title}</span>
+                                                {notification.message && <span className="block text-sm text-gray-600 dark:text-gray-300">{notification.message}</span>}
                                             </span>
-                                            {notification.message && (
-                                                <span
-                                                    className={`block text-sm ${
-                                                        notification.isRead
-                                                            ? "text-gray-600 dark:text-gray-300"
-                                                            : "text-gray-600 dark:text-gray-950"
-                                                    }`}
-                                                >
-                                                    {notification.message}
-                                                </span>
-                                            )}
-                                        </span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            removeNotification(notification.id)
-                                        }
-                                        aria-label={`Remove ${notification.title} notification`}
-                                        className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                                    >
-                                        <X size={16} />
-                                    </button>
-                                </div>
-                            ))
+                                        </button>
+                                        <button type="button" onClick={() => removeNotification(notification.id)} aria-label={`Remove ${notification.title} notification`} className="flex shrink-0 cursor-pointer items-center justify-center text-gray-500 transition hover:text-gray-900 dark:text-gray-300 dark:hover:text-white">
+                                            <X size={16} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
                         ) : (
                             <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-gray-500 dark:text-gray-300">
                                 <Bell size={21} />
@@ -1867,93 +1474,39 @@ function PropertiesContent() {
             <header className="sticky top-0 z-40 hidden bg-white backdrop-blur dark:bg-gray-950 md:block">
                 <div className="relative mx-auto flex h-24 max-w-7xl items-center justify-between gap-8 px-6">
                     <Link href="/" className="flex items-center gap-2 text-xl font-bold">
-                        <Image
-                            src={logo}
-                            alt="StayFinder"
-                            width={160}
-                            height={56}
-                            priority
-                            className="h-12 w-auto object-contain"
-                        />
+                        <Image src={logo} alt="StayFinder" width={160} height={56} priority className="h-12 w-auto object-contain" />
                     </Link>
-
                     <div className="absolute left-1/2 top-1/2 flex w-[300px] -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-                        <input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(event) => setSearchQuery(event.target.value)}
-                            placeholder="Search for a place"
-                            className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
-                        />
-                        <button
-                            type="button"
-                            aria-label="Search"
-                            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
-                        >
+                        <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search for a place" className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-sm outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900" />
+                        <button type="button" aria-label="Search" className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900">
                             <Search size={18} />
                         </button>
                     </div>
-
                     <div className="flex items-center gap-3">
-                        {isLoggedIn && (
-                            <NotificationsButton
-                                isOpen={isNotificationsOpen}
-                                unreadCount={unreadCount}
-                                onClick={toggleNotifications}
-                            />
-                        )}
-
+                        {isLoggedIn && <NotificationsButton isOpen={isNotificationsOpen} unreadCount={unreadCount} onClick={toggleNotifications} />}
                         {isLoggedIn ? (
-                            <Link
-                                href="/profile"
-                                aria-label="Open profile"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
-                                style={
-                                    isAdmin
-                                        ? {
-                                            borderWidth: "2px",
-                                            borderStyle: "solid",
-                                            borderColor: "#dc2626",
-                                        }
-                                        : undefined
-                                }
-                            >
-                                <img
-                                    src={profileImage}
-                                    alt="Your profile"
-                                    className="h-9 w-9 rounded-full object-cover"
-                                />
+                            <Link href="/profile" aria-label="Open profile" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700" style={isAdmin ? { borderWidth: "2px", borderStyle: "solid", borderColor: "#dc2626" } : undefined}>
+                                {isProfileLoading ? (
+                                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
+                                        <UserCircle size={19} className="text-gray-500" />
+                                    </span>
+                                ) : (
+                                    <img src={profileAvatar || profileImage} alt="Your profile" className="h-9 w-9 rounded-full object-cover" />
+                                )}
                             </Link>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={() => setIsLoginOpen(true)}
-                                aria-label="Open login"
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
-                            >
+                            <button type="button" onClick={() => setIsLoginOpen(true)} aria-label="Open login" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700">
                                 <UserCircle size={19} />
                             </button>
                         )}
-
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setIsNotificationsOpen(false);
-                                setIsMenuOpen(!isMenuOpen);
-                            }}
-                            aria-label="Open menu"
-                            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
-                        >
+                        <button type="button" onClick={() => { setIsNotificationsOpen(false); setIsMenuOpen(!isMenuOpen); }} aria-label="Open menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 transition hover:bg-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700">
                             {isMenuOpen ? <X size={19} /> : <Menu size={19} />}
                         </button>
                     </div>
                 </div>
-
                 {areFiltersVisible && !isDesktopFiltersHidden && (
                     <div className="flex justify-center px-6 pb-4 pt-4">
-                        <div className="flex max-w-full flex-wrap justify-center gap-2">
-                            {renderFilterButtons()}
-                        </div>
+                        <div className="flex max-w-full flex-wrap justify-center gap-2">{renderFilterButtons()}</div>
                     </div>
                 )}
             </header>
@@ -1961,43 +1514,16 @@ function PropertiesContent() {
             <header className="sticky top-0 z-40 bg-white dark:bg-gray-950 md:hidden">
                 <div className="flex items-center gap-2 px-4 py-3">
                     <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <input
-                            type="search"
-                            value={searchQuery}
-                            onChange={(event) => setSearchQuery(event.target.value)}
-                            placeholder="Search for a place"
-                            className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900"
-                        />
-                        <button
-                            type="button"
-                            aria-label="Search"
-                            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900"
-                        >
+                        <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search for a place" className="h-11 min-w-0 flex-1 rounded-full border border-gray-200 bg-white px-4 text-base outline-none focus:border-yellow-500 dark:border-gray-700 dark:bg-gray-900" />
+                        <button type="button" aria-label="Search" className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-yellow-400 text-gray-900">
                             <Search size={17} />
                         </button>
                     </div>
-
-                    {isLoggedIn && (
-                        <NotificationsButton
-                            isOpen={isNotificationsOpen}
-                            unreadCount={unreadCount}
-                            onClick={toggleNotifications}
-                        />
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setIsNotificationsOpen(false);
-                            setIsMenuOpen(!isMenuOpen);
-                        }}
-                        aria-label="Open menu"
-                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
-                    >
+                    {isLoggedIn && <NotificationsButton isOpen={isNotificationsOpen} unreadCount={unreadCount} onClick={toggleNotifications} />}
+                    <button type="button" onClick={() => { setIsNotificationsOpen(false); setIsMenuOpen(!isMenuOpen); }} aria-label="Open menu" className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gray-300 bg-gray-100 dark:border-gray-700 dark:bg-gray-800">
                         {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
                 </div>
-
                 {areFiltersVisible && (
                     <div className="flex w-full items-center gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {renderFilterButtons(true)}
@@ -2008,10 +1534,14 @@ function PropertiesContent() {
             <section className="mx-auto max-w-7xl px-5 py-8 pb-2 md:px-6 md:py-10">
                 <div className="mb-8 text-center">
                     <h1 className="text-2xl font-bold md:text-3xl">{pageTitle}</h1>
-                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                        Browse accommodation that matches your needs
-                    </p>
+                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Browse accommodation that matches your needs</p>
                 </div>
+
+                {loadError && (
+                    <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                        {loadError}
+                    </p>
+                )}
 
                 {visibleSections.length > 0 ? (
                     visibleSections.map((section, sectionIndex) => (
@@ -2028,14 +1558,10 @@ function PropertiesContent() {
                 ) : (
                     <div className="py-20 text-center">
                         <h2 className="text-xl font-bold">
-                            {isFavoritesView
-                                ? "No favourite properties yet"
-                                : "No places found"}
+                            {isFavoritesView ? "No favourite properties yet" : "No places found"}
                         </h2>
                         <p className="mt-2 text-sm text-gray-500">
-                            {isFavoritesView
-                                ? "Tap the heart icon on a property to save it here."
-                                : "Try a different category."}
+                            {isFavoritesView ? "Tap the heart icon on a property to save it here." : "Try a different category."}
                         </p>
                     </div>
                 )}
@@ -2050,92 +1576,43 @@ function PropertiesContent() {
                     transition: "transform 300ms ease",
                 }}
             >
-                <button
-                    type="button"
-                    onClick={() => {
-                        router.push("/properties?category=All");
-                        setActiveFilter("");
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className={`flex cursor-pointer flex-col items-center gap-1 ${
-                        isFavoritesView ? "text-gray-500" : "text-yellow-600"
-                    }`}
-                >
+                <button type="button" onClick={() => { router.push("/properties?category=All"); setActiveFilter(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`flex cursor-pointer flex-col items-center gap-1 ${isFavoritesView ? "text-gray-500" : "text-yellow-600"}`}>
                     <House size={20} />
                     <span className="text-[11px] font-medium">Home</span>
                 </button>
 
                 {isLoggedIn ? (
                     <>
-                        <Link
-                            href="/messages"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
+                        <Link href="/messages" className="flex cursor-pointer flex-col items-center gap-1 text-gray-500">
                             <MessageCircle size={20} />
                             <span className="text-[11px] font-medium">Messages</span>
                         </Link>
-
-                        <button
-                            type="button"
-                            onClick={() => {
-                                router.push("/properties?category=Favorites");
-                                setActiveFilter("");
-                                window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
-                            aria-label="Open wishlists"
-                            className={`flex cursor-pointer flex-col items-center gap-1 ${
-                                isFavoritesView ? "text-yellow-600" : "text-gray-500"
-                            }`}
-                        >
+                        <button type="button" onClick={() => { router.push("/properties?category=Favorites"); setActiveFilter(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label="Open wishlists" className={`flex cursor-pointer flex-col items-center gap-1 ${isFavoritesView ? "text-yellow-600" : "text-gray-500"}`}>
                             <Heart size={20} />
                             <span className="text-[11px] font-medium">Wishlists</span>
                         </button>
-
-                        <Link
-                            href="/profile"
-                            aria-label="Open profile"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
-                            <img
-                                src={profileImage}
-                                alt="Your profile"
-                                className="h-6 w-6 rounded-full object-cover"
-                                style={
-                                    isAdmin
-                                        ? {
-                                            borderWidth: "2px",
-                                            borderStyle: "solid",
-                                            borderColor: "#dc2626",
-                                        }
-                                        : undefined
-                                }
-                            />
+                        <Link href="/profile" aria-label="Open profile" className="flex cursor-pointer flex-col items-center gap-1 text-gray-500">
+                            {isProfileLoading ? (
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
+                                    <UserCircle size={16} className="text-gray-500" />
+                                </span>
+                            ) : (
+                                <img src={profileAvatar || profileImage} alt="Your profile" className="h-6 w-6 rounded-full object-cover" style={isAdmin ? { borderWidth: "2px", borderStyle: "solid", borderColor: "#dc2626" } : undefined} />
+                            )}
                             <span className="text-[11px] font-medium">Profile</span>
                         </Link>
                     </>
                 ) : (
                     <>
-                        <Link
-                            href="/feedback"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
+                        <Link href="/feedback" className="flex cursor-pointer flex-col items-center gap-1 text-gray-500">
                             <MessageSquare size={20} />
                             <span className="text-[11px] font-medium">Feedback</span>
                         </Link>
-
-                        <Link
-                            href="/help"
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
+                        <Link href="/help" className="flex cursor-pointer flex-col items-center gap-1 text-gray-500">
                             <CircleHelp size={20} />
                             <span className="text-[11px] font-medium">Help</span>
                         </Link>
-
-                        <button
-                            type="button"
-                            onClick={() => setIsLoginOpen(true)}
-                            className="flex cursor-pointer flex-col items-center gap-1 text-gray-500"
-                        >
+                        <button type="button" onClick={() => setIsLoginOpen(true)} className="flex cursor-pointer flex-col items-center gap-1 text-gray-500">
                             <UserCircle size={20} />
                             <span className="text-[11px] font-medium">Log in</span>
                         </button>

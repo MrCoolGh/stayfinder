@@ -1,11 +1,11 @@
 "use client";
 
 import {
+    useCallback,
     useEffect,
     useState,
     type CSSProperties,
     type FormEvent,
-    type MouseEvent,
 } from "react";
 import Link from "next/link";
 import {
@@ -29,6 +29,7 @@ import {
     XCircle,
 } from "lucide-react";
 import Toast, { type ToastType } from "../components/toast";
+import { supabase } from "../lib/supabase/client";
 
 type Member = "seeker" | "advertiser";
 type Role = Member | "admin";
@@ -41,8 +42,20 @@ type Person = {
     verified: boolean;
 };
 
+type ChatMessage = {
+    id: string;
+    senderId: string;
+    from: Role;
+    text: string;
+    time: string;
+    createdAt: string;
+};
+
 type Booking = {
-    id: number;
+    id: string;
+    propertyId: number;
+    userId: string;
+    ownerId: string | null;
     property: string;
     location: string;
     image: string;
@@ -62,165 +75,85 @@ type Booking = {
     advertiserVerified: boolean;
     note: string;
     noteFrom?: Role | null;
-    chat: { from: Member; text: string; time: string }[];
+    email: string;
+    phone: string;
+    message: string;
+    chat: ChatMessage[];
 };
 
-const STORAGE_KEY = "stayfinder-bookings";
+type TourBookingRow = {
+    id: string;
+    property_id: number;
+    user_id: string;
+    tour_date: string;
+    tour_time: string;
+    tour_type: TourType;
+    name: string;
+    email: string;
+    phone: string;
+    message: string;
+    status: Status;
+    note: string;
+    note_from: Role | null;
+    created_at: string;
+    updated_at: string;
+};
+
+type PropertyRow = {
+    id: number;
+    title: string;
+    location: string | null;
+    image: string;
+    price: string;
+    price_period: string;
+    rating: string;
+    reviews: number;
+    owner_id: string | null;
+    host_name: string | null;
+    host_image: string | null;
+};
+
+type ContactRow = {
+    id: string;
+    full_name: string;
+    avatar_url: string | null;
+    account_type: Role;
+    is_verified: boolean;
+};
+
+type MessageRow = {
+    id: string;
+    sender_id: string;
+    recipient_id: string;
+    property_id: number | null;
+    booking_id: string | null;
+    content: string;
+    is_read: boolean;
+    created_at: string;
+};
+
+type ProfileRow = {
+    full_name: string;
+    account_type: Role;
+    avatar_url: string | null;
+};
+
+type Dialog =
+    | {
+    kind: "edit" | "delete" | "reject" | "changes" | "chat" | "note";
+    id: string;
+    noteMode?: "add" | "edit" | "reply";
+}
+    | null;
 
 const fallbackRoomImage =
     "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85";
 
-const seekerPhoto =
+const fallbackSeekerImage =
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=85";
-const advertiserPhoto =
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=85";
 
-const demoBookings: Booking[] = [
-    {
-        id: 1,
-        property: "Pabi Villa",
-        location: "Ashongman Estate, Accra",
-        image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85",
-        price: "GHC8,500",
-        pricePeriod: "per year",
-        rating: "4.8",
-        reviews: 12,
-        seeker: "Patrick Dwamena",
-        advertiser: "Patrick Otabil",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage: advertiserPhoto,
-        advertiserVerified: true,
-        date: "2027-01-09",
-        time: "10:00 AM",
-        type: "In-person",
-        status: "pending",
-        note: "",
-        chat: [
-            {
-                from: "seeker",
-                text: "Hello, I’m looking forward to the tour.",
-                time: "9:12 AM",
-            },
-        ],
-    },
-    {
-        id: 2,
-        property: "Family Home in North Legon",
-        location: "North Legon, Accra",
-        image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=85",
-        price: "GHC14,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 18,
-        seeker: "Patrick Dwamena",
-        advertiser: "Patrick Otabil",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage: advertiserPhoto,
-        advertiserVerified: true,
-        date: "2027-01-12",
-        time: "2:30 PM",
-        type: "Online",
-        status: "accepted",
-        note: "",
-        chat: [],
-    },
-    {
-        id: 3,
-        property: "Peaceful House in East Legon",
-        location: "East Legon, Accra",
-        image: "https://images.unsplash.com/photo-1605146769289-440113cc3d00?auto=format&fit=crop&w=900&q=85",
-        price: "GHC850",
-        pricePeriod: "per week",
-        rating: "4.8",
-        reviews: 27,
-        seeker: "Patrick Dwamena",
-        advertiser: "Ama Mensah",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: true,
-        date: "2027-01-15",
-        time: "11:30 AM",
-        type: "In-person",
-        status: "changes",
-        note: "Could we move the tour to the afternoon?",
-        noteFrom: "advertiser",
-        chat: [],
-    },
-    {
-        id: 4,
-        property: "Student Hostel in Legon",
-        location: "Legon, Accra",
-        image: "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=85",
-        price: "GHC4,800",
-        pricePeriod: "per academic year",
-        rating: "4.6",
-        reviews: 18,
-        seeker: "Patrick Dwamena",
-        advertiser: "Kwame Boateng",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: false,
-        date: "2027-01-18",
-        time: "3:00 PM",
-        type: "Online",
-        status: "pending",
-        note: "",
-        chat: [],
-    },
-    {
-        id: 5,
-        property: "Family House in Accra",
-        location: "Cantonments, Accra",
-        image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=900&q=85",
-        price: "GHC12,000",
-        pricePeriod: "per year",
-        rating: "4.7",
-        reviews: 31,
-        seeker: "Patrick Dwamena",
-        advertiser: "Akosua Owusu",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: true,
-        date: "2027-01-20",
-        time: "9:30 AM",
-        type: "In-person",
-        status: "rejected",
-        note: "The requested tour date is no longer available.",
-        noteFrom: "advertiser",
-        chat: [],
-    },
-    {
-        id: 6,
-        property: "Modern Hostel in Madina",
-        location: "Madina, Accra",
-        image: "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=900&q=85",
-        price: "GHC3,500",
-        pricePeriod: "per academic year",
-        rating: "4.5",
-        reviews: 16,
-        seeker: "Patrick Dwamena",
-        advertiser: "Nana Asare",
-        seekerImage: seekerPhoto,
-        seekerVerified: true,
-        advertiserImage:
-            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=85",
-        advertiserVerified: true,
-        date: "2027-01-22",
-        time: "1:00 PM",
-        type: "Online",
-        status: "accepted",
-        note: "",
-        chat: [],
-    },
-];
+const fallbackAdvertiserImage =
+    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=85";
 
 const statusStyles: Record<Status, { label: string; className: string }> = {
     pending: {
@@ -296,104 +229,277 @@ function noteSenderName(booking: Booking): string {
             : "Admin";
 }
 
-function loadDemoBookings(): Booking[] {
-    try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (!saved) return demoBookings;
+function getErrorMessage(error: unknown, fallback: string) {
+    if (error instanceof Error) return error.message;
 
-        const savedBookings = JSON.parse(saved) as Partial<Booking>[];
+    if (
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error
+    ) {
+        return String((error as { message: unknown }).message);
+    }
 
-        return demoBookings.map((demo) => {
-            const savedBooking = savedBookings.find(
-                (booking) => booking.id === demo.id,
-            );
+    return fallback;
+}
+
+function mapBooking(
+    row: TourBookingRow,
+    property: PropertyRow | undefined,
+    contacts: Map<string, ContactRow>,
+    messages: MessageRow[],
+): Booking {
+    const ownerId = property?.owner_id ?? null;
+    const seekerContact = contacts.get(row.user_id);
+    const advertiserContact = ownerId ? contacts.get(ownerId) : undefined;
+
+    const chat: ChatMessage[] = [...messages]
+        .sort((first, second) => first.created_at.localeCompare(second.created_at))
+        .map((message) => {
+            const from: Role =
+                message.sender_id === row.user_id
+                    ? "seeker"
+                    : message.sender_id === ownerId
+                        ? "advertiser"
+                        : "admin";
 
             return {
-                ...demo,
-                ...savedBooking,
-                image:
-                    savedBooking?.image || demo.image || fallbackRoomImage,
-                chat: savedBooking?.chat ?? demo.chat,
+                id: message.id,
+                senderId: message.sender_id,
+                from,
+                text: message.content,
+                time: new Date(message.created_at).toLocaleTimeString("en", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                }),
+                createdAt: message.created_at,
             };
         });
-    } catch {
-        return demoBookings;
-    }
+
+    return {
+        id: row.id,
+        propertyId: row.property_id,
+        userId: row.user_id,
+        ownerId,
+        property: property?.title ?? "StayFinder listing",
+        location: property?.location ?? "Accra, Ghana",
+        image: property?.image ?? fallbackRoomImage,
+        price: property?.price ?? "",
+        pricePeriod: property?.price_period ?? "",
+        rating: property?.rating ?? "0.0",
+        reviews: property?.reviews ?? 0,
+        seeker: seekerContact?.full_name ?? row.name,
+        advertiser:
+            advertiserContact?.full_name ?? property?.host_name ?? "StayFinder host",
+        date: row.tour_date,
+        time: row.tour_time,
+        type: row.tour_type,
+        status: row.status,
+        seekerImage: seekerContact?.avatar_url ?? fallbackSeekerImage,
+        seekerVerified: Boolean(seekerContact?.is_verified),
+        advertiserImage:
+            advertiserContact?.avatar_url ??
+            property?.host_image ??
+            fallbackAdvertiserImage,
+        advertiserVerified: Boolean(advertiserContact?.is_verified),
+        note: row.note ?? "",
+        noteFrom: row.note_from ?? null,
+        email: row.email,
+        phone: row.phone,
+        message: row.message,
+        chat,
+    };
 }
-
-const hostelPhotos = [
-    "1555854877-bab0e564b8d5",
-    "1522771739844-6a9f6d5f14af",
-    "1560185008-b033106af5c3",
-    "1564078516393-cf04bd966897",
-    "1595526114035-0d45ed16cfbf",
-    "1631049307264-da0ec9d70304",
-    "1540518614846-7eded433c457",
-    "1505693416388-ac5ce068fe85",
-];
-
-const housePhotos = [
-    "1605146769289-440113cc3d00",
-    "1600585154526-990dced4db0d",
-    "1600607687939-ce8a6c25118c",
-    "1600566753086-00f18fb6b3ea",
-    "1600607687920-4e2a09cf159d",
-    "1512917774080-9991f1c4c750",
-    "1570129477492-45c003edd2be",
-    "1568605114967-8130f3a36994",
-];
-
-function shuffle(items: string[]) {
-    const copy = [...items];
-
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-
-    return copy;
-}
-
-function withRandomImages(bookings: Booking[]): Booking[] {
-    const hostels = shuffle(hostelPhotos);
-    const houses = shuffle(housePhotos);
-
-    return bookings.map((booking) => {
-        const photo = booking.property.includes("Hostel")
-            ? hostels.pop()
-            : houses.pop();
-
-        return {
-            ...booking,
-            image: photo
-                ? `https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=900&q=85`
-                : booking.image,
-        };
-    });
-}
-
-type Dialog = {
-    kind: "edit" | "delete" | "reject" | "changes" | "chat" | "note";
-    id: number;
-    noteMode?: "add" | "edit" | "reply";
-} | null;
 
 export default function BookingsPage() {
-    const [role] = useState<Role>("seeker");
-    const [bookings, setBookings] = useState<Booking[]>(demoBookings);
+    const [userId, setUserId] = useState<string | null>(null);
+    const [role, setRole] = useState<Role>("seeker");
+    const [isAuthLoading, setIsAuthLoading] = useState(true);
+    const [isProfileLoading, setIsProfileLoading] = useState(true);
+    const [bookings, setBookings] = useState<Booking[]>([]);
+    const [isBookingsLoading, setIsBookingsLoading] = useState(false);
+    const [loadError, setLoadError] = useState("");
     const [filter, setFilter] = useState<Status | "all">("all");
     const [dialog, setDialog] = useState<Dialog>(null);
-    const [menuOpen, setMenuOpen] = useState<number | null>(null);
+    const [menuOpen, setMenuOpen] = useState<string | null>(null);
     const [text, setText] = useState("");
     const [chatText, setChatText] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState<{
         type: ToastType;
         message: string;
     } | null>(null);
 
     useEffect(() => {
-        setBookings(withRandomImages(loadDemoBookings()));
+        let isCancelled = false;
+
+        supabase.auth.getSession().then(({ data }) => {
+            if (isCancelled) return;
+            setUserId(data.session?.user.id ?? null);
+            setIsAuthLoading(false);
+        });
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (isCancelled) return;
+            setUserId(session?.user.id ?? null);
+            setIsAuthLoading(false);
+        });
+
+        return () => {
+            isCancelled = true;
+            subscription.unsubscribe();
+        };
     }, []);
+
+    useEffect(() => {
+        if (!userId) {
+            setRole("seeker");
+            setIsProfileLoading(false);
+            return;
+        }
+
+        let isCancelled = false;
+        const activeUserId = userId;
+        setIsProfileLoading(true);
+
+        async function loadProfile() {
+            const { data, error } = await supabase
+                .from("profiles")
+                .select("full_name,account_type,avatar_url")
+                .eq("id", activeUserId)
+                .maybeSingle();
+
+            if (isCancelled) return;
+
+            if (error) {
+                setLoadError(getErrorMessage(error, "Unable to load profile."));
+                setIsProfileLoading(false);
+                return;
+            }
+
+            const profile = data as ProfileRow | null;
+            setRole(
+                profile?.account_type === "advertiser" ||
+                profile?.account_type === "admin"
+                    ? profile.account_type
+                    : "seeker",
+            );
+            setIsProfileLoading(false);
+        }
+
+        loadProfile();
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [userId]);
+
+    const loadBookings = useCallback(async () => {
+        if (!userId || isProfileLoading) return;
+
+        setIsBookingsLoading(true);
+        setLoadError("");
+
+        try {
+            const { data: bookingData, error: bookingError } = await supabase
+                .from("tour_bookings")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (bookingError) throw bookingError;
+
+            const rows = (bookingData ?? []) as TourBookingRow[];
+
+            if (rows.length === 0) {
+                setBookings([]);
+                return;
+            }
+
+            const propertyIds = Array.from(
+                new Set(rows.map((row) => row.property_id)),
+            );
+
+            const { data: propertyData, error: propertyError } = await supabase
+                .from("properties")
+                .select(
+                    "id,title,location,image,price,price_period,rating,reviews,owner_id,host_name,host_image",
+                )
+                .in("id", propertyIds);
+
+            if (propertyError) throw propertyError;
+
+            const properties = new Map<number, PropertyRow>(
+                ((propertyData ?? []) as PropertyRow[]).map(
+                    (property) => [property.id, property] as const,
+                ),
+            );
+
+            const ownerIds = Array.from(
+                new Set(
+                    rows
+                        .map((row) => properties.get(row.property_id)?.owner_id)
+                        .filter((id): id is string => Boolean(id)),
+                ),
+            );
+
+            const contactIds = Array.from(
+                new Set([...rows.map((row) => row.user_id), ...ownerIds]),
+            );
+            const bookingIds = rows.map((row) => row.id);
+
+            const [contactResult, messageResult] = await Promise.all([
+                supabase
+                    .from("booking_contacts")
+                    .select("*")
+                    .in("id", contactIds),
+                supabase
+                    .from("messages")
+                    .select("*")
+                    .in("booking_id", bookingIds)
+                    .order("created_at", { ascending: true }),
+            ]);
+
+            if (contactResult.error) throw contactResult.error;
+            if (messageResult.error) throw messageResult.error;
+
+            const contacts = new Map<string, ContactRow>(
+                ((contactResult.data ?? []) as ContactRow[]).map(
+                    (contact) => [contact.id, contact] as const,
+                ),
+            );
+
+            const messagesByBooking = new Map<string, MessageRow[]>();
+
+            for (const message of (messageResult.data ?? []) as MessageRow[]) {
+                if (!message.booking_id) continue;
+
+                const existing = messagesByBooking.get(message.booking_id) ?? [];
+                existing.push(message);
+                messagesByBooking.set(message.booking_id, existing);
+            }
+
+            setBookings(
+                rows.map((row) =>
+                    mapBooking(
+                        row,
+                        properties.get(row.property_id),
+                        contacts,
+                        messagesByBooking.get(row.id) ?? [],
+                    ),
+                ),
+            );
+        } catch (error) {
+            setLoadError(getErrorMessage(error, "Unable to load bookings."));
+        } finally {
+            setIsBookingsLoading(false);
+        }
+    }, [userId, isProfileLoading]);
+
+    useEffect(() => {
+        void loadBookings();
+    }, [loadBookings]);
 
     useEffect(() => {
         if (menuOpen === null) return;
@@ -413,28 +519,69 @@ export default function BookingsPage() {
         (booking) => filter === "all" || booking.status === filter,
     );
 
-    function persistBookings(nextBookings: Booking[]) {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(nextBookings));
-            return true;
-        } catch {
-            setToast({
-                type: "error",
-                message: "Could not save this demo chat in this browser.",
-            });
-            return false;
-        }
+    function bookingRoleOf(booking: Booking): Role {
+        if (role === "admin") return "admin";
+        if (booking.ownerId === userId) return "advertiser";
+        if (booking.userId === userId) return "seeker";
+        return role;
     }
 
-    function continueToMessages(event: MouseEvent<HTMLAnchorElement>) {
-        if (!persistBookings(bookings)) {
-            event.preventDefault();
-        }
+    function isBookingParticipant(booking: Booking) {
+        return (
+            role === "admin" ||
+            booking.userId === userId ||
+            booking.ownerId === userId
+        );
+    }
+
+    function canRespondToBooking(booking: Booking) {
+        return role === "admin" || booking.ownerId === userId;
+    }
+
+    function canEditBooking(booking: Booking) {
+        const bookingRole = bookingRoleOf(booking);
+
+        return (
+            bookingRole === "admin" ||
+            (bookingRole === "seeker" &&
+                booking.userId === userId &&
+                booking.status !== "accepted")
+        );
+    }
+
+    function canDeleteBooking(booking: Booking) {
+        const bookingRole = bookingRoleOf(booking);
+
+        if (bookingRole === "admin" || booking.ownerId === userId) return true;
+
+        return (
+            bookingRole === "seeker" &&
+            booking.userId === userId &&
+            booking.status !== "accepted"
+        );
+    }
+
+    function isNoteSender(booking: Booking) {
+        if (!booking.note.trim() || !isBookingParticipant(booking)) return false;
+
+        const sender = noteSenderOf(booking);
+
+        if (sender === "admin") return role === "admin";
+        if (sender === "seeker") return booking.userId === userId;
+        return booking.ownerId === userId;
+    }
+
+    function isNoteReceiver(booking: Booking) {
+        return (
+            Boolean(booking.note.trim()) &&
+            isBookingParticipant(booking) &&
+            !isNoteSender(booking)
+        );
     }
 
     function open(
         kind: NonNullable<Dialog>["kind"],
-        id: number,
+        id: string,
         noteMode?: "add" | "edit" | "reply",
     ) {
         const booking = bookings.find((item) => item.id === id);
@@ -452,103 +599,254 @@ export default function BookingsPage() {
         setDialog({ kind, id, noteMode });
     }
 
-    function update(id: number, changes: Partial<Booking>) {
-        setBookings((current) =>
-            current.map((booking) =>
-                booking.id === id ? { ...booking, ...changes } : booking,
-            ),
-        );
-    }
-
     function finish(message: string) {
         setDialog(null);
         setToast({ type: "success", message });
     }
 
-    function sendChatMessage() {
-        if (!active || role === "admin" || !chatText.trim()) return;
+    async function acceptBooking(booking: Booking) {
+        if (!canRespondToBooking(booking) || booking.status === "accepted") return;
 
-        const time = new Date().toLocaleTimeString("en", {
-            hour: "numeric",
-            minute: "2-digit",
-        });
+        setMenuOpen(null);
+        setIsSubmitting(true);
 
-        const updatedBookings = bookings.map((booking) =>
-            booking.id === active.id
-                ? {
-                    ...booking,
-                    chat: [
-                        ...booking.chat,
-                        { from: role, text: chatText.trim(), time },
-                    ],
-                }
-                : booking,
-        );
+        try {
+            const { error } = await supabase
+                .from("tour_bookings")
+                .update({
+                    status: "accepted",
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("id", booking.id);
 
-        setBookings(updatedBookings);
-        persistBookings(updatedBookings);
-        setChatText("");
+            if (error) throw error;
+
+            await loadBookings();
+            setToast({ type: "success", message: "Booking accepted." });
+        } catch (error) {
+            setToast({
+                type: "error",
+                message: getErrorMessage(error, "Unable to accept booking."),
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (!dialog || !active) return;
+    async function sendChatMessage() {
+        if (!active || !chatText.trim() || isSubmitting || !userId) return;
 
-        if (dialog.kind === "edit") {
-            const data = new FormData(event.currentTarget);
-            update(active.id, {
-                date: String(data.get("date")),
-                time: String(data.get("time")),
-                type: String(data.get("type")) as TourType,
-                status: "pending",
+        const bookingRole = bookingRoleOf(active);
+
+        if (bookingRole === "admin") return;
+
+        if (!isBookingParticipant(active)) {
+            setToast({
+                type: "error",
+                message: "You cannot chat on this booking.",
             });
-            finish("Booking updated and sent for review.");
-        } else if (dialog.kind === "delete") {
-            setBookings((current) =>
-                current.filter((booking) => booking.id !== active.id),
-            );
-            finish("Booking deleted.");
-        } else if (dialog.kind === "reject") {
-            const reason = text.trim();
-            update(active.id, {
-                status: "rejected",
-                note: reason ? reason : active.note,
-                noteFrom: reason ? "advertiser" : (active.noteFrom ?? null),
-            });
-            finish("Booking rejected.");
-        } else if (dialog.kind === "changes") {
-            if (!text.trim()) {
-                setToast({
-                    type: "error",
-                    message: "Please say what should change.",
-                });
-                return;
-            }
-            update(active.id, {
-                status: "changes",
-                note: text.trim(),
-                noteFrom: "advertiser",
-            });
-            finish("Your change request was sent.");
-        } else if (dialog.kind === "note") {
-            if (!text.trim()) {
-                setToast({
-                    type: "error",
-                    message: "Please write a note.",
-                });
-                return;
-            }
-            update(active.id, { note: text.trim(), noteFrom: role });
-            finish(
-                dialog.noteMode === "reply"
-                    ? "Your reply was sent."
-                    : dialog.noteMode === "edit"
-                        ? "Your note was updated."
-                        : "Your note was added.",
-            );
-        } else if (dialog.kind === "chat") {
-            sendChatMessage();
+            return;
         }
+
+        const recipientId =
+            active.userId === userId ? active.ownerId : active.userId;
+
+        if (!recipientId || recipientId === userId) {
+            setToast({
+                type: "error",
+                message: "The other person is not available for this booking.",
+            });
+            return;
+        }
+
+        setIsSubmitting(true);
+
+        try {
+            const { error } = await supabase.from("messages").insert({
+                sender_id: userId,
+                recipient_id: recipientId,
+                property_id: active.propertyId,
+                booking_id: active.id,
+                content: chatText.trim(),
+            });
+
+            if (error) throw error;
+
+            setChatText("");
+            await loadBookings();
+        } catch (error) {
+            setToast({
+                type: "error",
+                message: getErrorMessage(error, "Unable to send message."),
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        const form = event.currentTarget;
+
+        if (!dialog || !active || !userId) return;
+
+        if (dialog.kind === "chat") {
+            await sendChatMessage();
+            return;
+        }
+
+        const bookingRole = bookingRoleOf(active);
+        setIsSubmitting(true);
+
+        try {
+            if (dialog.kind === "edit") {
+                if (!canEditBooking(active)) {
+                    throw new Error("You cannot edit this booking.");
+                }
+
+                const data = new FormData(form);
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .update({
+                        tour_date: String(data.get("date")),
+                        tour_time: String(data.get("time")),
+                        tour_type: String(data.get("type")) as TourType,
+                        status: "pending",
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", active.id);
+
+                if (error) throw error;
+
+                await loadBookings();
+                finish("Booking updated and sent for review.");
+            } else if (dialog.kind === "delete") {
+                if (!canDeleteBooking(active)) {
+                    throw new Error("You cannot delete this booking.");
+                }
+
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .delete()
+                    .eq("id", active.id);
+
+                if (error) throw error;
+
+                await loadBookings();
+                finish("Booking deleted.");
+            } else if (dialog.kind === "reject") {
+                if (!canRespondToBooking(active)) {
+                    throw new Error("You cannot reject this booking.");
+                }
+
+                const reason = text.trim();
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .update({
+                        status: "rejected",
+                        note: reason ? reason : active.note,
+                        note_from: reason
+                            ? bookingRole
+                            : (active.noteFrom ?? null),
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", active.id);
+
+                if (error) throw error;
+
+                await loadBookings();
+                finish("Booking rejected.");
+            } else if (dialog.kind === "changes") {
+                if (!canRespondToBooking(active)) {
+                    throw new Error("You cannot request changes for this booking.");
+                }
+
+                if (!text.trim()) {
+                    setToast({
+                        type: "error",
+                        message: "Please say what should change.",
+                    });
+                    return;
+                }
+
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .update({
+                        status: "changes",
+                        note: text.trim(),
+                        note_from: bookingRole,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", active.id);
+
+                if (error) throw error;
+
+                await loadBookings();
+                finish("Your change request was sent.");
+            } else if (dialog.kind === "note") {
+                if (!isBookingParticipant(active)) {
+                    throw new Error("You cannot add a note to this booking.");
+                }
+
+                if (!text.trim()) {
+                    setToast({
+                        type: "error",
+                        message: "Please write a note.",
+                    });
+                    return;
+                }
+
+                const { error } = await supabase
+                    .from("tour_bookings")
+                    .update({
+                        note: text.trim(),
+                        note_from: bookingRole,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", active.id);
+
+                if (error) throw error;
+
+                await loadBookings();
+                finish(
+                    dialog.noteMode === "reply"
+                        ? "Your reply was sent."
+                        : dialog.noteMode === "edit"
+                            ? "Your note was updated."
+                            : "Your note was added.",
+                );
+            }
+        } catch (error) {
+            setToast({
+                type: "error",
+                message: getErrorMessage(error, "Something went wrong."),
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    if (isAuthLoading || isProfileLoading) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-white dark:bg-gray-950">
+                <p className="text-sm text-gray-500">Loading bookings...</p>
+            </main>
+        );
+    }
+
+    if (!userId) {
+        return (
+            <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white px-5 text-center dark:bg-gray-950">
+                <h1 className="text-2xl font-bold">Log in to view bookings</h1>
+                <p className="text-sm text-gray-500">
+                    Your bookings are only visible after you log in.
+                </p>
+                <Link href="/properties" className={primary}>
+                    Browse properties
+                </Link>
+            </main>
+        );
     }
 
     return (
@@ -628,6 +926,19 @@ export default function BookingsPage() {
                     <h1 className="text-2xl font-bold">Bookings</h1>
                 </div>
 
+                {loadError && (
+                    <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+                        {loadError}{" "}
+                        <button
+                            type="button"
+                            onClick={() => void loadBookings()}
+                            className="font-semibold underline"
+                        >
+                            Try again
+                        </button>
+                    </div>
+                )}
+
                 <div className="bookings-filters mb-5 flex flex-wrap justify-center gap-2">
                     {(
                         [
@@ -649,7 +960,11 @@ export default function BookingsPage() {
                     ))}
                 </div>
 
-                {visible.length === 0 ? (
+                {isBookingsLoading && bookings.length === 0 ? (
+                    <p className="py-16 text-center text-gray-500 dark:text-gray-400">
+                        Loading bookings...
+                    </p>
+                ) : visible.length === 0 ? (
                     <p className="py-16 text-center text-gray-500 dark:text-gray-400">
                         No bookings here.{" "}
                         <Link href="/properties" className="underline">
@@ -661,26 +976,24 @@ export default function BookingsPage() {
                         {visible.map((booking) => {
                             const TypeIcon =
                                 booking.type === "Online" ? Video : MapPin;
-                            const seekerLocked =
-                                role === "seeker" &&
-                                booking.status === "accepted";
+                            const bookingRole = bookingRoleOf(booking);
                             const hasNote = booking.note.trim().length > 0;
                             const noteSender = noteSenderOf(booking);
                             const noteName = noteSenderName(booking);
-                            const isNoteSender = hasNote && role === noteSender;
-                            const isNoteReceiver =
-                                hasNote && role !== noteSender;
+                            const senderNote = isNoteSender(booking);
+                            const receiverNote = isNoteReceiver(booking);
+                            const participant = isBookingParticipant(booking);
                             const statusMessage =
                                 booking.status === "accepted"
-                                    ? role === "advertiser"
+                                    ? bookingRole === "advertiser"
                                         ? "You accepted this booking. It's confirmed!"
-                                        : role === "seeker"
+                                        : bookingRole === "seeker"
                                             ? "The advertiser accepted your booking. It's all set!"
                                             : "The advertiser accepted this booking."
                                     : booking.status === "rejected"
-                                        ? role === "advertiser"
+                                        ? bookingRole === "advertiser"
                                             ? "You rejected this booking."
-                                            : role === "seeker"
+                                            : bookingRole === "seeker"
                                                 ? "The advertiser rejected your booking. Please explore other listings."
                                                 : "The advertiser rejected this booking."
                                         : null;
@@ -693,20 +1006,16 @@ export default function BookingsPage() {
                                     }`}
                                 >
                                     <Link
-                                        href={`/properties/${booking.id}`}
+                                        href={`/properties/${booking.propertyId}`}
                                         aria-label={`View ${booking.property}`}
                                         className="relative block h-64 w-full overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800 md:h-60"
                                     >
                                         <img
-                                            src={
-                                                booking.image ||
-                                                fallbackRoomImage
-                                            }
+                                            src={booking.image || fallbackRoomImage}
                                             alt={`Room at ${booking.property}`}
                                             className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
                                             onError={(event) => {
-                                                const image =
-                                                    event.currentTarget;
+                                                const image = event.currentTarget;
                                                 image.onerror = null;
                                                 image.src = fallbackRoomImage;
                                             }}
@@ -714,9 +1023,7 @@ export default function BookingsPage() {
                                         <span
                                             className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold shadow-md"
                                             style={
-                                                statusBadgeStyles[
-                                                    booking.status
-                                                    ]
+                                                statusBadgeStyles[booking.status]
                                             }
                                         >
                                             {statusStyles[booking.status].label}
@@ -741,8 +1048,7 @@ export default function BookingsPage() {
                                                     }
                                                     onClick={() =>
                                                         setMenuOpen(
-                                                            menuOpen ===
-                                                            booking.id
+                                                            menuOpen === booking.id
                                                                 ? null
                                                                 : booking.id,
                                                         )
@@ -752,8 +1058,7 @@ export default function BookingsPage() {
                                                     <MoreVertical
                                                         size={18}
                                                         className={`transition-transform duration-200 ${
-                                                            menuOpen ===
-                                                            booking.id
+                                                            menuOpen === booking.id
                                                                 ? "rotate-90"
                                                                 : ""
                                                         }`}
@@ -767,7 +1072,7 @@ export default function BookingsPage() {
                                                             : "invisible scale-95 opacity-0 pointer-events-none"
                                                     }`}
                                                 >
-                                                    {!hasNote && (
+                                                    {participant && !hasNote && (
                                                         <button
                                                             type="button"
                                                             onClick={() =>
@@ -784,7 +1089,7 @@ export default function BookingsPage() {
                                                         </button>
                                                     )}
 
-                                                    {isNoteSender && (
+                                                    {senderNote && (
                                                         <button
                                                             type="button"
                                                             onClick={() =>
@@ -801,7 +1106,7 @@ export default function BookingsPage() {
                                                         </button>
                                                     )}
 
-                                                    {isNoteReceiver && (
+                                                    {receiverNote && (
                                                         <button
                                                             type="button"
                                                             onClick={() =>
@@ -819,26 +1124,20 @@ export default function BookingsPage() {
                                                         </button>
                                                     )}
 
-                                                    {role !== "seeker" && (
+                                                    {canRespondToBooking(booking) && (
                                                         <>
                                                             <button
                                                                 type="button"
                                                                 disabled={
                                                                     booking.status ===
-                                                                    "accepted"
+                                                                    "accepted" ||
+                                                                    isSubmitting
                                                                 }
-                                                                onClick={() => {
-                                                                    setMenuOpen(null);
-                                                                    update(
-                                                                        booking.id,
-                                                                        {
-                                                                            status: "accepted",
-                                                                        },
-                                                                    );
-                                                                    finish(
-                                                                        "Booking accepted.",
-                                                                    );
-                                                                }}
+                                                                onClick={() =>
+                                                                    acceptBooking(
+                                                                        booking,
+                                                                    )
+                                                                }
                                                                 className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-green-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-green-400 dark:hover:bg-gray-800"
                                                             >
                                                                 <Check size={16} />
@@ -873,51 +1172,53 @@ export default function BookingsPage() {
                                                         </>
                                                     )}
 
-                                                    {role !== "advertiser" &&
-                                                        !seekerLocked && (
-                                                            <>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        open(
-                                                                            "edit",
-                                                                            booking.id,
-                                                                        )
-                                                                    }
-                                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                                >
-                                                                    <Pencil size={16} />
-                                                                    Edit
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        open(
-                                                                            "delete",
-                                                                            booking.id,
-                                                                        )
-                                                                    }
-                                                                    className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
-                                                                >
-                                                                    <Trash2 size={16} />
-                                                                    Delete
-                                                                </button>
-                                                            </>
-                                                        )}
+                                                    {canEditBooking(booking) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "edit",
+                                                                    booking.id,
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                        >
+                                                            <Pencil size={16} />
+                                                            Edit
+                                                        </button>
+                                                    )}
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            open(
-                                                                "chat",
-                                                                booking.id,
-                                                            )
-                                                        }
-                                                        className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                    >
-                                                        <MessageCircle size={16} />
-                                                        Chat ({booking.chat.length})
-                                                    </button>
+                                                    {canDeleteBooking(booking) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "delete",
+                                                                    booking.id,
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-800"
+                                                        >
+                                                            <Trash2 size={16} />
+                                                            Delete
+                                                        </button>
+                                                    )}
+
+                                                    {participant && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                open(
+                                                                    "chat",
+                                                                    booking.id,
+                                                                )
+                                                            }
+                                                            className="flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm font-medium transition hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                        >
+                                                            <MessageCircle size={16} />
+                                                            Chat ({booking.chat.length})
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -974,13 +1275,13 @@ export default function BookingsPage() {
 
                                         <div
                                             className={`mt-4 grid ${
-                                                role === "admin"
+                                                bookingRole === "admin"
                                                     ? "grid-cols-2"
                                                     : "grid-cols-1"
                                             } gap-3 border-t border-gray-100 pt-4 dark:border-gray-700`}
                                         >
-                                            {(role === "seeker" ||
-                                                role === "admin") && (
+                                            {(bookingRole === "seeker" ||
+                                                bookingRole === "admin") && (
                                                 <PersonInfo
                                                     label="Posted by"
                                                     person={{
@@ -992,8 +1293,8 @@ export default function BookingsPage() {
                                                 />
                                             )}
 
-                                            {(role === "advertiser" ||
-                                                role === "admin") && (
+                                            {(bookingRole === "advertiser" ||
+                                                bookingRole === "admin") && (
                                                 <PersonInfo
                                                     label="Booked by"
                                                     person={{
@@ -1031,7 +1332,7 @@ export default function BookingsPage() {
                                             </p>
                                         ) : (
                                             <p className="mt-4 rounded-xl bg-gray-100 p-3 text-sm italic text-gray-500 dark:bg-gray-800 dark:text-gray-400">
-                                                {role === "advertiser"
+                                                {bookingRole === "advertiser"
                                                     ? "Pending for your response"
                                                     : "Pending for advertiser to respond"}
                                             </p>
@@ -1069,10 +1370,10 @@ export default function BookingsPage() {
                                                     ? `Reply to ${firstName(noteSenderName(active))}`
                                                     : "Add a note",
                                         chat:
-                                            role === "admin"
+                                            bookingRoleOf(active) === "admin"
                                                 ? "Booking chat"
                                                 : `Chat with ${
-                                                    role === "seeker"
+                                                    bookingRoleOf(active) === "seeker"
                                                         ? active.advertiser
                                                         : active.seeker
                                                 }`,
@@ -1141,8 +1442,12 @@ export default function BookingsPage() {
                                     <option>Online</option>
                                 </select>
 
-                                <button type="submit" className={primary}>
-                                    Save changes
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className={primary}
+                                >
+                                    {isSubmitting ? "Saving..." : "Save changes"}
                                 </button>
                             </>
                         )}
@@ -1155,9 +1460,10 @@ export default function BookingsPage() {
                                 </p>
                                 <button
                                     type="submit"
-                                    className="cursor-pointer rounded-full bg-red-600 py-2.5 text-sm font-semibold text-white"
+                                    disabled={isSubmitting}
+                                    className="cursor-pointer rounded-full bg-red-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                                 >
-                                    Delete booking
+                                    {isSubmitting ? "Deleting..." : "Delete booking"}
                                 </button>
                             </>
                         )}
@@ -1179,10 +1485,16 @@ export default function BookingsPage() {
                                     }
                                     className={field}
                                 />
-                                <button type="submit" className={primary}>
-                                    {dialog.kind === "reject"
-                                        ? "Reject booking"
-                                        : "Send request"}
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className={primary}
+                                >
+                                    {isSubmitting
+                                        ? "Sending..."
+                                        : dialog.kind === "reject"
+                                            ? "Reject booking"
+                                            : "Send request"}
                                 </button>
                             </>
                         )}
@@ -1203,12 +1515,18 @@ export default function BookingsPage() {
                                     }
                                     className={field}
                                 />
-                                <button type="submit" className={primary}>
-                                    {dialog.noteMode === "edit"
-                                        ? "Save note"
-                                        : dialog.noteMode === "reply"
-                                            ? "Send reply"
-                                            : "Add note"}
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className={primary}
+                                >
+                                    {isSubmitting
+                                        ? "Saving..."
+                                        : dialog.noteMode === "edit"
+                                            ? "Save note"
+                                            : dialog.noteMode === "reply"
+                                                ? "Send reply"
+                                                : "Add note"}
                                 </button>
                             </>
                         )}
@@ -1216,16 +1534,13 @@ export default function BookingsPage() {
                         {dialog.kind === "chat" && (
                             <div className="flex min-h-0 flex-1 flex-col gap-4">
                                 <div className="min-h-32 flex-1 space-y-3 overflow-y-auto">
-                                    {active.chat.map((message, index) => {
+                                    {active.chat.map((message) => {
                                         const isOwnMessage =
-                                            message.from ===
-                                            (role === "admin"
-                                                ? "advertiser"
-                                                : role);
+                                            message.senderId === userId;
 
                                         return (
                                             <div
-                                                key={index}
+                                                key={message.id}
                                                 className={`flex flex-col ${
                                                     isOwnMessage
                                                         ? "items-end"
@@ -1242,13 +1557,17 @@ export default function BookingsPage() {
                                                     {message.text}
                                                 </p>
                                                 <span className="text-[11px] text-gray-500">
-                                                    {role === "admin" &&
+                                                    {bookingRoleOf(active) ===
+                                                        "admin" &&
                                                         `${
 
                                                             message.from ===
                                                             "seeker"
                                                                 ? active.seeker
-                                                                : active.advertiser
+                                                                : message.from ===
+                                                                "advertiser"
+                                                                    ? active.advertiser
+                                                                    : "Admin"
                                                         } · `}
                                                     {message.time}
                                                 </span>
@@ -1262,7 +1581,7 @@ export default function BookingsPage() {
                                     )}
                                 </div>
 
-                                {role !== "admin" && (
+                                {bookingRoleOf(active) !== "admin" && (
                                     <div className="flex shrink-0 gap-2">
                                         <input
                                             type="text"
@@ -1273,18 +1592,22 @@ export default function BookingsPage() {
                                             onKeyDown={(event) => {
                                                 if (event.key === "Enter") {
                                                     event.preventDefault();
-                                                    sendChatMessage();
+                                                    void sendChatMessage();
                                                 }
                                             }}
                                             aria-label="Write a message"
                                             placeholder="Write a message..."
                                             autoComplete="off"
                                             autoFocus
+                                            disabled={isSubmitting}
                                             className={field}
                                         />
                                         <button
                                             type="button"
-                                            onClick={sendChatMessage}
+                                            onClick={() => void sendChatMessage()}
+                                            disabled={
+                                                isSubmitting || !chatText.trim()
+                                            }
                                             aria-label="Send"
                                             className={primary}
                                         >
@@ -1295,11 +1618,10 @@ export default function BookingsPage() {
 
                                 <Link
                                     href={
-                                        role === "admin"
+                                        bookingRoleOf(active) === "admin"
                                             ? `/messages?booking=${active.id}`
-                                            : `/messages?booking=${active.id}&as=${role}`
+                                            : `/messages?booking=${active.id}&as=${bookingRoleOf(active)}`
                                     }
-                                    onClick={continueToMessages}
                                     className="shrink-0 text-center text-sm font-semibold underline"
                                 >
                                     Open chat page
