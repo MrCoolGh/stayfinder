@@ -1112,13 +1112,9 @@ function Sidebar({
 
     return (
         <aside
-            className={`lg:sticky lg:top-24 z-50 mt-8 ml-8 mr-4 mb-4 flex h-[calc(100vh-7rem)] w-[250px] shrink-0 self-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:top-0 max-lg:m-0 max-lg:h-screen max-lg:rounded-none max-lg:border-0 ${
+            className={`sf-sidebar lg:sticky lg:top-24 z-50 mt-8 ml-8 mr-4 mb-4 flex h-[calc(100vh-7rem)] w-[250px] shrink-0 self-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.12)] transition-all duration-300 hover:shadow-[0_16px_45px_rgba(15,23,42,0.16)] dark:border-gray-700 dark:bg-gray-900 dark:shadow-[0_10px_35px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_16px_45px_rgba(0,0,0,0.6)] ${
                 minimized ? "lg:w-20" : ""
-            } ${
-                open
-                    ? "max-lg:flex max-lg:translate-x-0 max-lg:opacity-100 max-lg:pointer-events-auto"
-                    : "max-lg:hidden max-lg:pointer-events-none"
-            }`}
+            } ${open ? "sf-open" : ""}`}
         >
             <div
                 className={`flex h-14 shrink-0 items-center justify-end gap-2 px-5 ${
@@ -1297,8 +1293,8 @@ function Topbar({
                     <button
                         type="button"
                         onClick={onMenuClick}
-                        aria-label="Open sidebar"
-                        className="cursor-pointer text-slate-500 transition-colors hover:text-slate-800 dark:text-gray-300 dark:hover:text-white lg:hidden"
+                        aria-label="Toggle sidebar"
+                        className="-m-2 cursor-pointer p-2 text-slate-500 transition-colors hover:text-slate-800 dark:text-gray-300 dark:hover:text-white lg:hidden"
                     >
                         <Menu size={22} />
                     </button>
@@ -1778,7 +1774,8 @@ function UserFormModal({
                                         <EyeOff size={18} />
                                     ) : (
                                         <Eye size={18} />
-                                    )}                                </button>
+                                    )}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1865,7 +1862,6 @@ function UserFormModal({
         </div>
     );
 }
-
 function ViewUserModal({
                            user,
                            onClose,
@@ -3107,7 +3103,8 @@ function AnnouncementsPage({
             {viewingAnnouncement && typeof document !== "undefined"
                 ? createPortal(
                     <div
-                        className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"                        style={{ zIndex: 200000, overflow: "hidden" }}
+                        className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
+                        style={{ zIndex: 200000, overflow: "hidden" }}
                         onClick={(event) => {
                             if (event.target === event.currentTarget) {
                                 setViewingAnnouncement(null);
@@ -3175,7 +3172,6 @@ function AnnouncementsPage({
         </main>
     );
 }
-
 function ReportActionsMenu({
                                report,
                                title,
@@ -4410,7 +4406,6 @@ function RejectVerificationModal({
         document.body,
     );
 }
-
 export default function AdminDashboardPage() {
     const [users, setUsers] = useState<UserRow[]>([]);
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -4514,7 +4509,8 @@ export default function AdminDashboardPage() {
                     ? user.verified
                     : !user.verified);
             const matchesStatus = !statusFilter || user.status === statusFilter;
-            const matchesSearch =                !query ||
+            const matchesSearch =
+                !query ||
                 user.name.toLowerCase().includes(query) ||
                 user.email.toLowerCase().includes(query) ||
                 user.phone.toLowerCase().includes(query);
@@ -5570,18 +5566,62 @@ export default function AdminDashboardPage() {
 
     return (
         <div className="min-h-screen w-full bg-[#f5f6fa] font-sans text-slate-700 transition-colors dark:bg-gray-900 dark:text-gray-100">
-            {sidebarOpen && (
-                <button
-                    type="button"
-                    aria-label="Close sidebar"
-                    className="fixed inset-0 z-40 bg-slate-900/30 dark:bg-black/50 lg:hidden"
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
+            <style>{`
+                .sf-backdrop { display: none; }
+
+                @media (max-width: 1023.98px) {
+                    .sf-sidebar.sf-sidebar {
+                        position: fixed;
+                        top: 64px;
+                        left: 0;
+                        bottom: auto;
+                        margin: 0;
+                        height: calc(100vh - 64px);
+                        height: calc(100dvh - 64px);
+                        max-width: 85vw;
+                        border: 0;
+                        border-radius: 0;
+                        transform: translateX(-100%);
+                        visibility: hidden;
+                        transition: transform 0.3s ease, visibility 0.3s;
+                    }
+
+                    .sf-sidebar.sf-sidebar.sf-open {
+                        transform: translateX(0);
+                        visibility: visible;
+                    }
+
+                    .sf-backdrop {
+                        display: block;
+                        position: fixed;
+                        top: 64px;
+                        right: 0;
+                        bottom: 0;
+                        left: 0;
+                        z-index: 30;
+                        background: rgba(15, 23, 42, 0.4);
+                        opacity: 0;
+                        visibility: hidden;
+                        transition: opacity 0.3s, visibility 0.3s;
+                    }
+
+                    .sf-backdrop.sf-open {
+                        opacity: 1;
+                        visibility: visible;
+                    }
+                }
+            `}</style>
+
+            <button
+                type="button"
+                aria-label="Close sidebar"
+                className={`sf-backdrop ${sidebarOpen ? "sf-open" : ""}`}
+                onClick={() => setSidebarOpen(false)}
+            />
 
             <Topbar
                 onMenuClick={() => {
-                    setSidebarOpen(true);
+                    setSidebarOpen((current) => !current);
                     setIsNotificationsOpen(false);
                 }}
                 search={search}
